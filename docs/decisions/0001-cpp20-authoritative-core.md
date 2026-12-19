@@ -2,8 +2,10 @@
 
 ## 要約
 
+- 目的: 権威的なゲーム状態とルールを実装する言語を決める。
 - 状態: 採用
 - 日付: 2026-12-19
+- 最終確認日: 2026-12-19
 - 関連: [C++ Core Migration](../cpp-core-migration.md)、[C++ Headless Runtime](../cpp-headless-runtime.md)、[設計書の目次](../README.md)
 
 ## 背景
