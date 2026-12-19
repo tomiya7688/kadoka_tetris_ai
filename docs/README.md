@@ -73,6 +73,7 @@
 ## 判断記録
 
 - [ADR-0001: 権威的コアはC++20を継続する](decisions/0001-cpp20-authoritative-core.md)（2026-12-19）
+- [ADR-0002: ゲームはC++で実装し、Pythonは AI ツールに限る。GUI は SDL2](decisions/0002-cpp-game-python-tooling-sdl2-gui.md)（2026-12-19）
 
 ## 英語版（任意）
 
