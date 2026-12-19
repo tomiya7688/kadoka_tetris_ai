@@ -28,6 +28,7 @@ add_library(kadoka_tetris_core
     core/src/board.cpp
     core/src/combat_rules.cpp
     core/src/game_state.cpp
+    core/src/gravity_policy.cpp
     core/src/seven_bag.cpp
     core/src/tetromino.cpp
     core/src/versus_session.cpp
@@ -97,6 +98,8 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_game_state_tests tests_cpp/game_state_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_gravity_policy_tests tests_cpp/gravity_policy_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_headless_runtime_tests tests_cpp/headless_runtime_test.cpp
         kadoka_tetris_runtime)

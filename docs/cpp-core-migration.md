@@ -128,7 +128,7 @@ Implemented in C++:
 Still authoritative in the legacy Python runtime until migrated/integrated:
 
 - complete versus combat coordination/attack dispatch;
-- gravity/lock-delay progression and C++ AI backend boundary;
+- C++ AI backend boundary（重力とロック待ちは Python・C++ とも未実装だったため、C++ 側に `GravityPolicy` として新規実装した）;
 - application/runtime integration;
 - observation integration into the AI/backend and Python bridge;
 - GUI/runtime bridge;

@@ -1,0 +1,161 @@
+#include "kadoka/tetris/game_state.hpp"
+#include "kadoka/tetris/gravity_policy.hpp"
+
+#include <cassert>
+#include <cstdint>
+#include <stdexcept>
+#include <tuple>
+#include <vector>
+
+using namespace kadoka::tetris;
+
+namespace {
+
+// 操作中ミノを、これ以上下へ動けなくなるまで落とす（ロックはしない）。
+void drop_to_floor(GameState& game) {
+    while (game.move(0, 1)) {
+    }
+}
+
+// 1tickごとの観測値。同じ入力なら、この列が完全に一致する必要がある。
+using Trace = std::vector<std::tuple<int, int, int, std::uint64_t, bool, int>>;
+
+// 固定の入力列を与えながら、設定と乱数seedが同じ2回の実行で同じ観測列を返す。
+Trace run_fixed_inputs(std::uint64_t seed) {
+    GameState game(seed);
+    GravityPolicy policy(4, 6, 3);
+    Trace trace;
+    for (int tick = 0; tick < 300 && !game.game_over(); ++tick) {
+        if (tick % 5 == 0) {
+            game.move(tick % 2 == 0 ? -1 : 1, 0);
+        }
+        if (tick % 7 == 0) {
+            game.rotate(1);
+        }
+        const std::optional<LockEvent> event = policy.step(game);
+        trace.emplace_back(game.active().x, game.active().y, game.active().rotation, game.pieces_locked(),
+                           event.has_value(), event.has_value() ? event->lines : -1);
+    }
+    return trace;
+}
+
+} // namespace
+
+int main() {
+    {
+        // 落下: 重力カウンタが gravity_interval_ticks に達した tick に、ミノが1行落下する。
+        // 不正な設定値は std::invalid_argument で拒否する。
+        bool rejected = false;
+        try {
+            GravityPolicy bad(0, 30, 15);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        assert(rejected);
+
+        rejected = false;
+        try {
+            GravityPolicy bad(30, 0, 15);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        assert(rejected);
+
+        rejected = false;
+        try {
+            GravityPolicy bad(30, 30, -1);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        assert(rejected);
+
+        GravityPolicy policy(3, 30, 15);
+        GameState game(1);
+        const int start_y = game.active().y;
+
+        // 3tick目まではカウンタが進むだけで、落下しない。
+        assert(!policy.step(game).has_value());
+        assert(policy.gravity_counter() == 1);
+        assert(game.active().y == start_y);
+        assert(!policy.step(game).has_value());
+        assert(policy.gravity_counter() == 2);
+        assert(game.active().y == start_y);
+
+        // 3tick目で1行落下し、カウンタは0に戻る。
+        assert(!policy.step(game).has_value());
+        assert(game.active().y == start_y + 1);
+        assert(policy.gravity_counter() == 0);
+    }
+
+    {
+        // ロック: 接地後、lock_delay_ticks の tick が経過した時点でロックされ LockEvent が返る。
+        GravityPolicy policy(1000, 3, 15);
+        GameState game(1);
+        drop_to_floor(game);
+        const std::uint64_t locked_before = game.pieces_locked();
+
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 1);
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 2);
+
+        // 3tick目でロックし、LockEvent が返る。
+        const std::optional<LockEvent> event = policy.step(game);
+        assert(event.has_value());
+        assert(event->lock_id == locked_before + 1);
+        assert(game.pieces_locked() == locked_before + 1);
+        assert(policy.lock_counter() == 0);
+    }
+
+    {
+        // リセットと上限: 接地中の移動でロック待ちが0に戻るが、max_lock_resets 回を超えると戻らない。
+        GravityPolicy policy(1000, 5, 2);
+        GameState game(1);
+        drop_to_floor(game);
+
+        // 出現直後の tick。ロック待ちは1になる。
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 1);
+
+        // 1回目のリセット。
+        assert(game.move(-1, 0));
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 0);
+        assert(policy.lock_resets() == 1);
+
+        // 2回目のリセット。上限(2回)に達する。
+        assert(game.move(1, 0));
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 0);
+        assert(policy.lock_resets() == 2);
+
+        // 上限到達後の移動では、ロック待ちが0に戻らない。
+        assert(game.move(-1, 0));
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 1);
+        assert(policy.lock_resets() == 2);
+
+        // 残りの tick でロックされる（5tick目に到達）。
+        assert(!policy.step(game).has_value());
+        assert(!policy.step(game).has_value());
+        assert(!policy.step(game).has_value());
+        assert(policy.step(game).has_value());
+    }
+
+    {
+        // 決定性: 同じ入力列と同じ設定なら、2回の実行で観測結果が一致する。
+        const Trace first = run_fixed_inputs(11);
+        const Trace second = run_fixed_inputs(11);
+        assert(!first.empty());
+        assert(first == second);
+
+        // ロックが実際に起きていることも確認し、比較を空振りにしない。
+        bool any_lock = false;
+        for (const auto& entry : first) {
+            any_lock = any_lock || std::get<4>(entry);
+        }
+        assert(any_lock);
+    }
+
+    return 0;
+}
