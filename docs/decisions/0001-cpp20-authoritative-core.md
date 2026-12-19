@@ -4,7 +4,7 @@
 
 - 状態: 採用
 - 日付: 2026-12-19
-- 関連: [C++ Core Migration](../cpp-core-migration.md)、[C++ Headless Runtime](../cpp-headless-runtime.md)、[判断記録の目次](README.md)
+- 関連: [C++ Core Migration](../cpp-core-migration.md)、[C++ Headless Runtime](../cpp-headless-runtime.md)、[設計書の目次](../README.md)
 
 ## 背景
 
