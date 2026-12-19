@@ -20,19 +20,53 @@ std::string_view semantic_action_name(SemanticAction action) noexcept {
     return {};
 }
 
+/*
+{
+  "責務": { "HeadlessRuntime::HeadlessRuntime": "プレイヤーごとの盤面と、任意の重力設定を用意する" },
+  "処理": [
+    "seedsが空なら拒否する",
+    "seedごとにGameStateを作る",
+    "重力が有効なら、プレイヤーごとにGravityPolicyを設定値で作る"
+  ],
+  "引数": {
+    "seeds": "プレイヤーごとの乱数seed。1件以上必要",
+    "width": "盤面の幅",
+    "visible_height": "盤面の可視の高さ",
+    "hidden_rows": "盤面の隠し行数",
+    "next_count": "NEXTの数",
+    "gravity": "重力設定。既定は無効（RuntimeGravityOptions）"
+  },
+  "戻り値": [],
+  "エラー": {
+    "std::invalid_argument": "seedsが空の場合、または重力が有効で設定値が範囲外の場合"
+  },
+  "補足": ["重力が無効な場合はGravityPolicyを作らず、従来の挙動と同一になる"]
+}
+*/
 HeadlessRuntime::HeadlessRuntime(
     const std::vector<std::uint64_t>& seeds,
     int width,
     int visible_height,
     int hidden_rows,
-    std::size_t next_count
-) {
+    std::size_t next_count,
+    RuntimeGravityOptions gravity
+) : gravity_options_(gravity) {
     if (seeds.empty()) {
         throw std::invalid_argument("runtime requires at least one player seed");
     }
     games_.reserve(seeds.size());
     for (const auto seed : seeds) {
         games_.emplace_back(seed, width, visible_height, hidden_rows, next_count);
+    }
+    // 無効時は検証も構築もしない。有効時の範囲外はここで拒否する
+    if (gravity_options_.enabled) {
+        gravity_policies_.reserve(games_.size());
+        for (std::size_t player = 0; player < games_.size(); ++player) {
+            gravity_policies_.emplace_back(
+                gravity_options_.gravity_interval_ticks,
+                gravity_options_.lock_delay_ticks,
+                gravity_options_.max_lock_resets);
+        }
     }
 }
 
@@ -113,6 +147,24 @@ void HeadlessRuntime::submit_proposals(
     }
 }
 
+/*
+{
+  "責務": { "HeadlessRuntime::advance": "現在tickの入力を適用し、有効な重力を1tick分進めて次のtickへ進める" },
+  "処理": [
+    "現在tickのコマンドを、プレイヤー順・sequence順に適用する",
+    "重力が有効なら、終了していないプレイヤーごとにGravityPolicy::stepを1回呼ぶ",
+    "current_tickを1進める"
+  ],
+  "引数": [],
+  "戻り値": { "TickResult": "処理したtickと、適用したコマンド数" },
+  "副作用": { "games": "入力と重力により盤面・操作中ミノが変わる。ロックはGameState::lockが行い、LockEventはlast_lock_eventに記録される" },
+  "補足": [
+    "重力が無効な場合は、従来どおり入力の適用のみ行う",
+    "GravityPolicy::stepが返すLockEventは、GameState::lockが既に記録しているため使わない（ロック経路を増やさない）",
+    "ライン消去・攻撃算出はGameState::lockの中で行われる"
+  ]
+}
+*/
 TickResult HeadlessRuntime::advance() {
     const auto found = pending_.find(current_tick_);
     std::size_t processed = 0;
@@ -126,6 +178,19 @@ TickResult HeadlessRuntime::advance() {
             ++processed;
         }
         pending_.erase(found);
+    }
+
+    // 重力は入力の後、ライン消去（GameState::lock内）より前に1tick分だけ進める
+    if (gravity_options_.enabled) {
+        for (std::size_t player = 0; player < games_.size(); ++player) {
+            auto& game = games_[player];
+            // 終了済みの盤面は進めない（apply()と同じ扱い）
+            if (game.game_over()) {
+                continue;
+            }
+            // 戻り値のLockEventは、GameState::lockが記録済みのため破棄する
+            (void)gravity_policies_[player].step(game);
+        }
     }
 
     const TickResult result{current_tick_, processed};

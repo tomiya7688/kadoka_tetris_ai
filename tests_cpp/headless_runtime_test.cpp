@@ -127,6 +127,29 @@ int main() {
         assert(left.game(0).board().occupied_cells() == right.game(0).board().occupied_cells());
     }
 
+    {
+        // 既定（重力無効）では、何tick進めても操作中ミノは落下しない
+        HeadlessRuntime runtime({5});
+        const int start_y = runtime.game(0).active().y;
+        for (int tick = 0; tick < 100; ++tick) {
+            (void)runtime.advance();
+        }
+        assert(runtime.game(0).active().y == start_y);
+    }
+
+    {
+        // 重力を有効にし interval=2 の時、2tick後に操作中ミノが1行落下する
+        RuntimeGravityOptions gravity;
+        gravity.enabled = true;
+        gravity.gravity_interval_ticks = 2;
+        HeadlessRuntime runtime({5}, 10, 20, 2, 5, gravity);
+        const int start_y = runtime.game(0).active().y;
+        (void)runtime.advance();
+        assert(runtime.game(0).active().y == start_y);
+        (void)runtime.advance();
+        assert(runtime.game(0).active().y == start_y + 1);
+    }
+
     assert(semantic_action_name(SemanticAction::HardDrop) == "hard_drop");
     return 0;
 }
