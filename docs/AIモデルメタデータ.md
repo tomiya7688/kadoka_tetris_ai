@@ -1,5 +1,13 @@
 # AIモデルメタデータ
 
+## 要約
+
+- 目的: 兄弟プロジェクト共通のモデル/AI横断メタデータ形式 `kadoka.ai_metadata.v1` を定める。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [兄弟プロジェクト整合](sibling-project-alignment.md)、[開発AI用チートシート](AI用チートシート.md)
+
 Kadoka Tetris AI は兄弟プロジェクト共通の `kadoka.ai_metadata.v1` を採用する。
 
 これは **モデル/AIの横断メタデータ** であり、現在のPython設定形式や将来のC++ Runtime用model/package形式そのものを固定するものではない。ゲーム固有の重み、探索設定、planner、実行モデル等はTetrisに適した形式を使ってよい。

@@ -1,5 +1,13 @@
 # C++ Headless Runtime（初期境界）
 
+## 要約
+
+- 目的: 意味的コマンドを決定論的に実行するC++ headless runtimeの初期境界を定める。
+- 状態: 実装済み
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [C++ Core移行方針](cpp-core-migration.md)
+
 `kadoka_tetris_runtime` はC++ Coreの上位に置く決定論的な意味的コマンド実行層。各プレイヤーのcanonical stateはC++ `GameState` が所有し、Runtimeはその状態を直接書き換えるAI APIを公開せず、const参照で読み取る。
 
 ## コマンド

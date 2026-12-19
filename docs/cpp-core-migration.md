@@ -1,5 +1,13 @@
 # C++ Core Migration
 
+## 要約
+
+- 目的: 権威的なゲーム状態とルールをC++ Coreへ移行する方針と順序を定める。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [C++ Headless Runtime（初期境界）](cpp-headless-runtime.md)
+
 ## Direction
 
 Kadoka Tetris AI follows the runtime architecture already established by the sibling Othello and Shougi projects.
