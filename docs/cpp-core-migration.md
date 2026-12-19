@@ -123,6 +123,7 @@ Implemented in C++:
 - Linux/Windows CMake build and CTest integration.
 - Initial C++ `HeadlessRuntime` with semantic command validation, deterministic tick ordering, per-player GameState ownership, and headless CTest.
 - C++ player-visible observation snapshot with visible-coordinate cells and no bag/RNG references.
+- C++ attack table (`attack_for_clear`: T-Spin/normal table, B2B, combo, perfect clear) and `cancel_attack`, as pure functions in `core/include/kadoka/tetris/attack_rules.hpp` with tests matching the Python expectations.
 
 Still authoritative in the legacy Python runtime until migrated/integrated:
 

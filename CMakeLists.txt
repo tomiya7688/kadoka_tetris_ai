@@ -24,6 +24,7 @@ endif()
 
 add_library(kadoka_tetris_core
     core/src/active_piece.cpp
+    core/src/attack_rules.cpp
     core/src/board.cpp
     core/src/combat_rules.cpp
     core/src/game_state.cpp
@@ -90,6 +91,8 @@ if(BUILD_TESTING)
         tests_cpp/assertions_enabled_test.cpp)
     kadoka_add_cpp_test(kadoka_tetris_c_api_tests tests_cpp/c_api_test.cpp
         kadoka_tetris_bridge kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_attack_rules_tests tests_cpp/attack_rules_test.cpp
+        kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_game_state_tests tests_cpp/game_state_test.cpp
