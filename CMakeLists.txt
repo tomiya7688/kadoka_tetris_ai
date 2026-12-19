@@ -30,6 +30,7 @@ add_library(kadoka_tetris_core
     core/src/game_state.cpp
     core/src/seven_bag.cpp
     core/src/tetromino.cpp
+    core/src/versus_session.cpp
 )
 
 target_include_directories(kadoka_tetris_core
@@ -101,6 +102,8 @@ if(BUILD_TESTING)
         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_observation_tests tests_cpp/observation_test.cpp
         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_versus_session_tests tests_cpp/versus_session_test.cpp
+        kadoka_tetris_core)
 
     add_test(
         NAME kadoka_tetris_runtime_benchmark_smoke
