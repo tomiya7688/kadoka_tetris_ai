@@ -94,7 +94,16 @@ int32_t KT_CALL kt_create(const uint64_t* seeds, uint32_t count, kt_runtime** ou
     });
 }
 
-void KT_CALL kt_destroy(kt_runtime* runtime) { delete runtime; }
+// {
+//   責務: [kt_destroy: kt_createで作成したruntimeハンドルの所有を解放する]
+//   処理: [1: 生ポインタを unique_ptr へ移し、スコープ終了時に解放する 2: nullptr は何もしない]
+//   引数: [runtime: kt_createで返されたハンドル。nullptr可]
+//   戻り値: [なし]
+// }
+void KT_CALL kt_destroy(kt_runtime* runtime) {
+    // 所有権を unique_ptr に引き継ぎ、生の delete を使わない。
+    std::unique_ptr<kt_runtime> owner(runtime);
+}
 
 int32_t KT_CALL kt_observe(const kt_runtime* runtime, uint32_t player,
                          kt_observation* output, uint32_t size) {

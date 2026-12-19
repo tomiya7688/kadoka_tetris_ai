@@ -1,0 +1,21 @@
+---
+# C++ 所有権（メモリ所有）検査の設定。
+# 対象は core/ と runtime/ のソースで、tests_cpp/ は検査対象外とする。
+# 検査は CI の cpp-ownership ワークフローと、ローカルの clang-tidy 実行で使う。
+Checks: >-
+  -*,
+  cppcoreguidelines-owning-memory,
+  cppcoreguidelines-no-malloc,
+  bugprone-use-after-move,
+  bugprone-dangling-handle,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.*
+WarningsAsErrors: >-
+  cppcoreguidelines-owning-memory,
+  cppcoreguidelines-no-malloc,
+  bugprone-use-after-move,
+  bugprone-dangling-handle,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.*
+HeaderFilterRegex: '(core|runtime)/(include|src)/'
+FormatStyle: none
