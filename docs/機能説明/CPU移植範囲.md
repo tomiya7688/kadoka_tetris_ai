@@ -45,6 +45,11 @@
 4. 攻撃プランナーと準備度を移す。
 5. 戦略（攻守の切替、操作列、冷却）を移し、旧版と同じ操作列になることを確かめる。
 
+## 実装の状況
+
+- 段階1（盤面評価）: `BoardEvaluator` は実装済みです。占有セルの変換（`occupied_cells_for_evaluator`）と、盤面から評価点を得る `score_board` も追加しました。標準 CPU の重みは `standard_cpu.json` から `weights_from_cpu_config` で写せます。
+- 段階2 以降（配置探索、攻撃配置、準備度、戦略）は未実装です。
+
 ## 未確認の点
 
 - C++ 側のキック表の内容と `Board::clear_full_rows` の本体。

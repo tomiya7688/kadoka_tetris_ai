@@ -28,6 +28,7 @@ add_library(kadoka_tetris_core
     core/src/board.cpp
     core/src/board_evaluator.cpp
     core/src/board_occupancy.cpp
+    core/src/board_scoring.cpp
     core/src/placement_rules.cpp
     core/src/combat_rules.cpp
     core/src/game_state.cpp
@@ -52,6 +53,8 @@ add_library(kadoka_tetris_runtime
     runtime/src/config_file.cpp
     runtime/src/input_config.cpp
     runtime/src/jsonl_request.cpp
+    runtime/src/jsonl_dispatch.cpp
+    runtime/src/cpu_weights.cpp
     runtime/src/headless_runtime.cpp
     runtime/src/observation.cpp
 )
@@ -115,6 +118,14 @@ if(BUILD_TESTING)
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_board_layout_tests tests_cpp/board_layout_test.cpp
         kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_hud_layout_tests tests_cpp/hud_layout_test.cpp
+        kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_board_scoring_tests tests_cpp/board_scoring_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_jsonl_dispatch_tests tests_cpp/jsonl_dispatch_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_weights_tests tests_cpp/cpu_weights_test.cpp
+        kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_placement_rules_tests tests_cpp/placement_rules_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_json_min_tests tests_cpp/json_min_test.cpp
@@ -156,7 +167,7 @@ endif()
 # SDL2 の最小ウィンドウは、SDL2 の開発パッケージが見つかったときだけビルドする。
 # 見つからない環境では既存のビルドを止めず、状態だけを表示する。
 # 盤面の描画位置を計算する部分。SDL に依存しないため、SDL の有無に関係なくテストできる
-add_library(kadoka_tetris_view STATIC app/view/board_layout.cpp)
+add_library(kadoka_tetris_view STATIC app/view/board_layout.cpp app/view/hud_layout.cpp)
 target_include_directories(kadoka_tetris_view PUBLIC app/view)
 target_link_libraries(kadoka_tetris_view PUBLIC kadoka_tetris_core)
 
