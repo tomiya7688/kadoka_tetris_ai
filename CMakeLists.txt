@@ -42,6 +42,7 @@ target_include_directories(kadoka_tetris_core
 target_compile_features(kadoka_tetris_core PUBLIC cxx_std_20)
 
 add_library(kadoka_tetris_runtime
+    runtime/src/data_paths.cpp
     runtime/src/headless_runtime.cpp
     runtime/src/observation.cpp
 )
@@ -95,6 +96,8 @@ if(BUILD_TESTING)
         kadoka_tetris_bridge kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_attack_rules_tests tests_cpp/attack_rules_test.cpp
         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_data_paths_tests tests_cpp/data_paths_test.cpp
+        kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_game_state_tests tests_cpp/game_state_test.cpp
