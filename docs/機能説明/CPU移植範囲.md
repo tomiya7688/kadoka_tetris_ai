@@ -49,7 +49,7 @@
 
 - 段階1（盤面評価）: `BoardEvaluator` は実装済みです。占有セルの変換（`occupied_cells_for_evaluator`）と、盤面から評価点を得る `score_board` も追加しました。標準 CPU の重みは `standard_cpu.json` から `weights_from_cpu_config` で写せます。
 - 段階2（配置探索）: ハードドロップで到達する配置候補の列挙（`enumerate_hard_drop_placements`）と、配置後に消える行数（`lines_cleared_if_placed`）を追加しました。横移動の途中経路は見ていません。
-- 段階3（配置評価の最良手）: 配置候補ごとに消去後の盤面を `score_board` で評価し、最良の配置を選ぶ `best_placement` を追加しました。同点は列挙順の先頭を選び、置けない盤面は空を返します。攻守の切替（モード判定と重み倍率）は純関数 `select_versus_mode`・`mode_weights`・`scale_board_weights` として実装しました。探索の深さと準備度は未実装です。
+- 段階3（配置評価の最良手）: 配置候補ごとに消去後の盤面を `score_board` で評価し、最良の配置を選ぶ `best_placement` を追加しました。同点は列挙順の先頭を選び、置けない盤面は空を返します。攻守の切替（モード判定と重み倍率）は純関数 `select_versus_mode`・`mode_weights`・`scale_board_weights` として実装しました。探索の深さ（easy 1 手・normal 2 手・hard 3 手、行動間隔と先読みの割引）は `search_profile_for` として純関数で実装しました。準備度と、探索の深さを実際の配置探索に使う部分は未実装です。
 - 段階4（攻撃量）: 配置候補ごとの消去行数と攻撃量を返す `attack_placements` を追加しました。T-Spin・コンボ・B2B・パーフェクトクリアは未対応で、false・0 として扱います。
 - 段階5 以降（準備度、戦略）は未実装です。
 
@@ -64,3 +64,4 @@
 - 2026-12-20: 初版。調査結果から作成。
 - 2026-12-20: 段階3（最良手）と段階4（攻撃量）の実装状況を追記。
 - 2026-12-20: 攻守切替（段階3）の純関数を追記。
+- 2026-12-20: 探索プロファイル（段階3）の純関数を追記。
