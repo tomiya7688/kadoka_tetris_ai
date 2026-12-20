@@ -150,6 +150,66 @@ int main() {
         assert(runtime.game(0).active().y == start_y + 1);
     }
 
+    {
+        // 重力を有効にし、200tick進める。自然落下で接地し、ロック待ちの後にロックが起きること、
+        // 同じseedと設定の2回の実行で、tickごとの観測列が一致すること（決定性）を確認する
+        /*
+        {
+          "責務": { "TraceEntry": "1tick後にプレイヤー0から観測する値を1件分保持する" },
+          "フィールド": {
+            "pieces_locked": "PlayerObservation::pieces_locked（ロック済みミノ数）",
+            "active_y": "GameState::active().y（操作中ミノの行）",
+            "game_over": "PlayerObservation::game_over（終了フラグ）"
+          }
+        }
+        */
+        struct TraceEntry {
+            std::uint64_t pieces_locked{};
+            int active_y{};
+            bool game_over{};
+        };
+        const auto run_trace = []() {
+            RuntimeGravityOptions gravity;
+            gravity.enabled = true;
+            gravity.gravity_interval_ticks = 1;
+            gravity.lock_delay_ticks = 2;
+            gravity.max_lock_resets = 0;
+            HeadlessRuntime runtime({5}, 10, 20, 2, 5, gravity);
+            std::vector<TraceEntry> trace;
+            for (int tick = 0; tick < 200; ++tick) {
+                (void)runtime.advance();
+                const PlayerObservation observation = runtime.observe(0);
+                trace.push_back({
+                    observation.pieces_locked,
+                    runtime.game(0).active().y,
+                    observation.game_over,
+                });
+            }
+            return trace;
+        };
+
+        const std::vector<TraceEntry> first = run_trace();
+        const std::vector<TraceEntry> second = run_trace();
+        assert(first.size() == second.size());
+        for (std::size_t i = 0; i < first.size(); ++i) {
+            assert(first[i].pieces_locked == second[i].pieces_locked);
+            assert(first[i].active_y == second[i].active_y);
+            assert(first[i].game_over == second[i].game_over);
+        }
+
+        // 最初のロックが起きるまでに、操作中ミノは自然落下している（tick0より後に最初のロックが起きる）
+        std::size_t first_lock_index = first.size();
+        for (std::size_t i = 0; i < first.size(); ++i) {
+            if (first[i].pieces_locked > 0) {
+                first_lock_index = i;
+                break;
+            }
+        }
+        assert(first_lock_index > 0);
+        assert(first_lock_index < first.size());
+        assert(first.back().pieces_locked >= 1);
+    }
+
     assert(semantic_action_name(SemanticAction::HardDrop) == "hard_drop");
     return 0;
 }
