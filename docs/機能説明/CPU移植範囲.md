@@ -1,0 +1,54 @@
+# CPU 移植範囲
+
+## 要約
+
+- 目的: 旧 Python の CPU（`src/tetris/cpu/`）を C++ に移すとき、どこまでが既存 C++ で代替でき、どこから新規実装が必要かを定める。
+- 状態: 提案
+- 最終確認日: 2026-12-20
+- 親ページ: [../README.md](../README.md)
+- 関連: [配布入口の切替計画.md](配布入口の切替計画.md)、[../cpp-core-migration.md](../cpp-core-migration.md)
+
+## 結論
+
+- 既存の C++ で代替できるのは、攻撃量の算出（`attack_for_clear`）、T-spin 判定（`is_t_spin_placement`）、盤面の占有取得、衝突判定、ミノの形状だけです。
+- 配置探索、盤面評価、準備度（T-spin・パーフェクトクリア）、攻守の切替、戦略と操作列の管理は、C++ に無く新規に書く必要があります。
+- 旧 CPU は乱数を使いません。C++ 版も乱数に依存させず、同じ盤面で同じ手を選ぶことを確認条件にします。
+
+## 機能ごとの対応
+
+| 旧 Python | 役割 | C++ での扱い |
+|-----------|------|--------------|
+| `standard_cpu_strategy.py` | 行動の決定、操作列の管理、冷却 | 新規。C++ に同等なし |
+| `standard_cpu_config.py`、`standard_cpu_profile.py` | 重みと強さの設定 | 新規。JSON 読込は依存の判断待ち |
+| `visible_placement_planner.py` | 到達可能な配置の BFS、落下、行消去 | 新規。`can_place` と `ActivePiece::cells()` は流用可 |
+| `visible_board_evaluator.py` | 盤面の評価（列高・穴・被覆・凹凸・消去） | 新規。既定の重みは旧版の値 6 個を使う |
+| `visible_attack_placement_planner.py` | 攻撃量を加点したプランナー | 攻撃量は `attack_for_clear` で代替。探索と評価は新規 |
+| `visible_t_spin_readiness.py`、`visible_t_spin_ready_planner.py` | T-spin の準備度 | 判定は `is_t_spin_placement` を流用。候補の全数探索は新規 |
+| `visible_perfect_clear_readiness.py`、`visible_perfect_clear_ready_planner.py` | パーフェクトクリアの準備度 | 新規。盤面の可視セルの扱いに注意が必要 |
+| `versus_standard_cpu_strategy.py` | 攻守の切替（閾値 4 つ） | 新規。`VersusSession` の結果を入力に使う |
+| `visible_cpu_controller.py`、`visible_versus_cpu_controller.py` | 観測を戦略に渡し、操作を返す | 新規。`observe_player` を入口に使える |
+
+## 移植の注意点
+
+- 盤面の y 座標の原点（上端が 0 か）と、可視行と隠し行の範囲を、旧版と C++ 版で揃える必要があります。
+- `GameState::is_t_spin` は現在の盤面に束縛された判定です。旧版は配置ごとに占有を問い合わせるため、そのまま使えません。
+- `Board::clear_full_rows` は盤面を変更します。探索では、消去後の状態を返す純関数の版が必要です。
+- 旧版の `_rotate_state` は回転とキック（dx の順 0, -1, 1, -2, 2）を使います。C++ 版のキック表が同じかを、先に確認する必要があります。
+
+## 段階的な移植（提案）
+
+1. 盤面評価（`visible_board_evaluator` 相当）を C++ に移し、旧版と同じ盤面で同じ点数になることをテストで確かめる。
+2. 純関数の衝突判定と行消去、回転とキックの表を用意する。
+3. 配置探索（BFS とドロップ列挙）を移し、旧版と同じ候補集合になることを確かめる。
+4. 攻撃プランナーと準備度を移す。
+5. 戦略（攻守の切替、操作列、冷却）を移し、旧版と同じ操作列になることを確かめる。
+
+## 未確認の点
+
+- C++ 側のキック表の内容と `Board::clear_full_rows` の本体。
+- 旧版の既存テスト（`tests/`）の内容。移植後に、同じ期待値で再利用できるかを確認する必要があります。
+- 旧版の観測の入力（`PlayerObservation`）と、C++ の `observe_player` の項目が一致するか。
+
+## 変更履歴
+
+- 2026-12-20: 初版。調査結果から作成。
