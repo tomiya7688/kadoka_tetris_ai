@@ -2,3 +2,5 @@ date,model,count,label
 2026-12-20,haiku,4,"並列: SDL重力/HUD, JSONL C ABI, 配置候補, 配置後の消去行数"
 2026-12-20,haiku,3,"並列: S1 配置評価, S3 攻撃量, S2 配布計画の文書"
 2026-12-20,haiku,1,U2: 攻撃量の値を確かめるテスト
+2026-12-20,haiku,3,"R1 攻守切替, R2 探索の深さ, R3 CPUテスト所在（読み取りのみ）"
+2026-12-20,haiku,1,U3: 攻守切替の純関数 versus_mode（規則は旧 versus_standard_cpu_strategy の _select_mode）
