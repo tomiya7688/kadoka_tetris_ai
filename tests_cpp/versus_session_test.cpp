@@ -1,11 +1,29 @@
+#include "kadoka/tetris/attack_rules.hpp"
 #include "kadoka/tetris/versus_session.hpp"
 
 #include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
 #include <stdexcept>
 
 using namespace kadoka::tetris;
 
 namespace {
+
+/*
+{
+  "責務": { "GreedyPlan": "貪欲法が選んだ1ピース分の操作（回転数と横移動量）を保持する" },
+  "フィールド": {
+    "rotations": "ハードドロップ前に回転する回数（0から3）",
+    "shift": "回転後の横移動量（負なら左、正なら右）"
+  }
+}
+*/
+struct GreedyPlan {
+    int rotations{};
+    int shift{};
+};
 
 /*
 {
@@ -70,11 +88,101 @@ bool same_occupancy(const Board& left, const Board& right) {
     return true;
 }
 
+/*
+{
+  "責務": { "stack_height_sum": "盤面の各列の積み上げ高さを合計する" },
+  "処理": [
+    "列ごとに最上の占有行を上から探す",
+    "見つかった行から盤面の高さまでの長さを加える",
+    "占有がない列は 0 として扱う"
+  ],
+  "引数": { "board": "積み上げ高さを数える盤面" },
+  "戻り値": { "sum": "全列の積み上げ高さの合計" }
+}
+*/
+int stack_height_sum(const Board& board) {
+    int sum = 0;
+    for (int x = 0; x < board.width(); ++x) {
+        for (int y = 0; y < board.height(); ++y) {
+            if (board.occupied(x, y)) {
+                sum += board.height() - y;
+                break;
+            }
+        }
+    }
+    return sum;
+}
+
+/*
+{
+  "責務": { "apply_plan": "GreedyPlan の操作を既存の GameState の公開操作だけで実行し、ハードドロップまで行う" },
+  "処理": [
+    "回転を plan.rotations 回行う",
+    "横移動を plan.shift の絶対値回だけ行う（移動できなければそこで止まる）",
+    "hard_drop でロックまで進める"
+  ],
+  "引数": {
+    "game": "操作する GameState（参照で変更する）",
+    "plan": "実行する操作"
+  },
+  "戻り値": { "なし": "GameState の状態を更新するのみ" },
+  "副作用": { "game": "ピースを配置し、消去とスポーンを進める" },
+  "補足": ["同じ plan と同じ状態からは同じ結果になるため、試行の盤面と実際の盤面が一致する"]
+}
+*/
+void apply_plan(GameState& game, GreedyPlan plan) {
+    for (int i = 0; i < plan.rotations; ++i) {
+        (void)game.rotate(1);
+    }
+    const int step = plan.shift < 0 ? -1 : 1;
+    for (int i = 0; i < std::abs(plan.shift); ++i) {
+        (void)game.move(step);
+    }
+    (void)game.hard_drop();
+}
+
+/*
+{
+  "責務": { "choose_greedy_plan": "現在のピースについて回転と横移動の全候補を試し、最良の配置を選ぶ" },
+  "処理": [
+    "回転0から3と、横移動-幅から幅までの組を順に試す",
+    "候補ごとに GameState を値コピーし、apply_plan でハードドロップまで行う",
+    "game_over になる候補は除外する",
+    "消去行数×100から積み上げ高さの合計を引いた点数が最大の候補を選ぶ（同点は先に見つけた候補）"
+  ],
+  "引数": { "base": "現在の GameState（変更しない）" },
+  "戻り値": { "plan": "最良の配置。有効な候補が無ければ std::nullopt" },
+  "補足": ["消去行数を高さより優先する単純な貪欲法で、テストの盤面設定には使わない"]
+}
+*/
+std::optional<GreedyPlan> choose_greedy_plan(const GameState& base) {
+    std::optional<GreedyPlan> best;
+    int best_score = 0;
+    const int width = base.board().width();
+    for (int rotations = 0; rotations < 4; ++rotations) {
+        for (int shift = -width; shift <= width; ++shift) {
+            const GreedyPlan plan{rotations, shift};
+            GameState trial = base;
+            apply_plan(trial, plan);
+            if (trial.game_over()) {
+                continue;
+            }
+            const int cleared = trial.lines() - base.lines();
+            const int score = cleared * 100 - stack_height_sum(trial.board());
+            if (!best.has_value() || score > best_score) {
+                best = plan;
+                best_score = score;
+            }
+        }
+    }
+    return best;
+}
+
 } // namespace
 
 // {
 //   責務: [main: Python の versus テストと同じ期待値を検証する]
-//   処理: [1: ロックから攻撃が積まれることを確認する 2: 同時攻撃の相殺を確認する 3: 保留おじゃまが防御側のロックまで残ることを確認する 4: 同じseedで同じ穴列になることを確認する 5: 溢れで game over になることを確認する 6: 不正な入力の拒否を確認する]
+//   処理: [1: ロックから攻撃が積まれることを確認する 2: 同時攻撃の相殺を確認する 3: 保留おじゃまが防御側のロックまで残ることを確認する 4: 同じseedで同じ穴列になることを確認する 5: 溢れで game over になることを確認する 6: 不正な入力の拒否を確認する 7: 貪欲法の実ロックから advance が攻撃を積むことを確認する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -170,6 +278,61 @@ int main() {
         assert(throws_invalid_argument([&] { session.queue_attack(0, -1); }));
         assert(throws_invalid_argument([&] { (void)session.result(-1); }));
         assert(throws_invalid_argument([&] { (void)session.game(2); }));
+    }
+
+    // 実ロック経路の確認。record_lock は直接呼ばず、貪欲法で GameState の公開操作だけを使う。
+    // 2ライン同時消去のロックの直後に advance を呼び、攻撃量を attack_for_clear の期待値と比べる。
+    // 攻撃量が0でないことも確認する（0 == 0 で通る経路を残さない）。
+    // 上限内に2ライン消去できなければ失敗とし、ピース数と消去行数を標準エラーへ出す。
+    {
+        constexpr int kMaxPieces = 300;
+        constexpr int kTargetLines = 2;
+        VersusSession session(GameState(12345), GameState(54321), 7);
+        bool double_clear = false;
+        int pieces = 0;
+        int total_cleared = 0;
+        int double_clear_lines = 0;
+        while (pieces < kMaxPieces && !double_clear && !session.game(0).game_over()) {
+            const std::optional<GreedyPlan> plan = choose_greedy_plan(session.game(0));
+            if (!plan.has_value()) {
+                break;
+            }
+            const int lines_before = session.result(0).lines_cleared;
+            const int outgoing_before = session.result(0).outgoing_attack;
+            const int incoming_before = session.result(1).incoming_garbage;
+            apply_plan(session.game(0), *plan);
+            ++pieces;
+            session.advance();
+
+            const int cleared = session.result(0).lines_cleared - lines_before;
+            total_cleared = session.result(0).lines_cleared;
+            if (cleared < kTargetLines) {
+                continue;
+            }
+            double_clear = true;
+            double_clear_lines = cleared;
+            const LockEvent event = *session.game(0).last_lock_event();
+            assert(event.lines == cleared);
+            const int expected = attack_for_clear(
+                event.lines, event.combo, event.back_to_back, event.t_spin, event.perfect_clear);
+            const int actual = session.result(0).outgoing_attack - outgoing_before;
+            // 攻撃量が0のままでは検証にならないため、期待値と実測値の両方が0より大きいことを確認する。
+            assert(expected > 0);
+            assert(actual > 0);
+            assert(actual == expected);
+            assert(session.result(1).incoming_garbage - incoming_before == expected);
+            assert(session.result(1).garbage_received == 0);
+        }
+        // 2ライン消去できなかった場合は理由を標準エラーへ出して失敗にする。
+        if (!double_clear) {
+            std::fprintf(stderr,
+                         "実ロック経路の失敗: %d ピースで累計 %d 行消去、2ライン同時消去に到達せず（上限 %d）\n",
+                         pieces, total_cleared, kMaxPieces);
+        } else {
+            std::fprintf(stderr, "実ロック経路: %d ピースで %d 行同時消去（上限 %d）\n",
+                         pieces, double_clear_lines, kMaxPieces);
+        }
+        assert(double_clear);
     }
 
     return 0;
