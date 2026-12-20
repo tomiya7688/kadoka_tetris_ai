@@ -27,6 +27,7 @@ add_library(kadoka_tetris_core
     core/src/attack_rules.cpp
     core/src/board.cpp
     core/src/board_evaluator.cpp
+    core/src/placement_rules.cpp
     core/src/combat_rules.cpp
     core/src/game_state.cpp
     core/src/gravity_policy.cpp
@@ -103,6 +104,8 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_input_bindings_tests tests_cpp/input_bindings_test.cpp
         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_board_evaluator_tests tests_cpp/board_evaluator_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_placement_rules_tests tests_cpp/placement_rules_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
         kadoka_tetris_core)
