@@ -113,6 +113,8 @@ if(BUILD_TESTING)
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_board_occupancy_tests tests_cpp/board_occupancy_test.cpp
         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_board_layout_tests tests_cpp/board_layout_test.cpp
+        kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_placement_rules_tests tests_cpp/placement_rules_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_json_min_tests tests_cpp/json_min_test.cpp
@@ -153,10 +155,15 @@ endif()
 
 # SDL2 の最小ウィンドウは、SDL2 の開発パッケージが見つかったときだけビルドする。
 # 見つからない環境では既存のビルドを止めず、状態だけを表示する。
+# 盤面の描画位置を計算する部分。SDL に依存しないため、SDL の有無に関係なくテストできる
+add_library(kadoka_tetris_view STATIC app/view/board_layout.cpp)
+target_include_directories(kadoka_tetris_view PUBLIC app/view)
+target_link_libraries(kadoka_tetris_view PUBLIC kadoka_tetris_core)
+
 find_package(SDL2 QUIET)
 if(SDL2_FOUND)
     add_executable(kadoka_tetris_sdl_app app/sdl/main_sdl.cpp)
-    target_link_libraries(kadoka_tetris_sdl_app PRIVATE SDL2::SDL2)
+    target_link_libraries(kadoka_tetris_sdl_app PRIVATE SDL2::SDL2 kadoka_tetris_view)
     target_compile_features(kadoka_tetris_sdl_app PRIVATE cxx_std_20)
     message(STATUS "kadoka_tetris_sdl_app: SDL2 を検出したためビルドします")
     if(BUILD_TESTING)

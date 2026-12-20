@@ -3,6 +3,9 @@
 
 #include <SDL.h>
 
+#include "board_layout.hpp"
+#include "kadoka/tetris/game_state.hpp"
+
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
@@ -120,6 +123,16 @@ int main(int argc, char* argv[]) {
     // 描画ループ。SDL_QUIT を受けるか、指定フレーム数に達したら抜ける
     bool running = true;
     std::int64_t frames_drawn = 0;
+
+    // 表示用の盤面を作る。穴の位置をずらしたガベージ行を3段積み、盤面の描画を確かめられるようにする
+    kadoka::tetris::GameState game(1);
+    (void)game.add_garbage({0});
+    (void)game.add_garbage({4});
+    (void)game.add_garbage({9});
+    const int cell_size = 20;
+    const int board_x = (640 - 10 * cell_size) / 2;
+    const int board_y = (480 - 20 * cell_size) / 2;
+
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event) != 0) {
@@ -134,6 +147,13 @@ int main(int argc, char* argv[]) {
         // 背景を黒でクリアして表示する
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
+
+        // 盤面の占有セルを灰色の矩形で描く（座標計算は board_layout が行う）
+        SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
+        for (const auto& cell : kadoka::tetris::view::board_cell_rects(game.board(), cell_size, board_x, board_y)) {
+            SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
+            SDL_RenderFillRect(renderer, &rect);
+        }
         SDL_RenderPresent(renderer);
 
         ++frames_drawn;
