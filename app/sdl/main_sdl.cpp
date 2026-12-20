@@ -5,6 +5,11 @@
 
 #include "board_layout.hpp"
 #include "kadoka/tetris/game_state.hpp"
+#include "kadoka/tetris/runtime/headless_runtime.hpp"
+#include "kadoka/tetris/runtime/input_bindings.hpp"
+
+#include <cctype>
+#include <string>
 
 #include <cerrno>
 #include <cstdint>
@@ -125,10 +130,9 @@ int main(int argc, char* argv[]) {
     std::int64_t frames_drawn = 0;
 
     // 表示用の盤面を作る。穴の位置をずらしたガベージ行を3段積み、盤面の描画を確かめられるようにする
-    kadoka::tetris::GameState game(1);
-    (void)game.add_garbage({0});
-    (void)game.add_garbage({4});
-    (void)game.add_garbage({9});
+    // 1人分の対局を HeadlessRuntime で持つ。盤面の変更は必ずこの経路を通す
+    kadoka::tetris::runtime::HeadlessRuntime runtime({1});
+    std::uint64_t sequence = 0;
     const int cell_size = 20;
     const int board_x = (640 - 10 * cell_size) / 2;
     const int board_y = (480 - 20 * cell_size) / 2;
@@ -138,11 +142,24 @@ int main(int argc, char* argv[]) {
         while (SDL_PollEvent(&event) != 0) {
             if (event.type == SDL_QUIT) {
                 running = false;
+            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0) {
+                // キー名を小文字にして、既定のキー割当（player 0）で操作に変換する
+                std::string name = SDL_GetKeyName(event.key.keysym.sym);
+                for (char& c : name) {
+                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                }
+                const auto action = kadoka::tetris::runtime::action_for_key(0, name);
+                if (action.has_value()) {
+                    runtime.submit({0, runtime.current_tick(), sequence++, *action});
+                }
             }
         }
         if (!running) {
             break;
         }
+
+        // 1フレームにつき1tick進め、受け付けた操作を盤面へ反映する
+        (void)runtime.advance();
 
         // 背景を黒でクリアして表示する
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -150,25 +167,25 @@ int main(int argc, char* argv[]) {
 
         // 盤面の占有セルを灰色の矩形で描く（座標計算は board_layout が行う）
         SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
-        for (const auto& cell : kadoka::tetris::view::board_cell_rects(game.board(), cell_size, board_x, board_y)) {
+        for (const auto& cell : kadoka::tetris::view::board_cell_rects(runtime.game(0).board(), cell_size, board_x, board_y)) {
             SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
             SDL_RenderFillRect(renderer, &rect);
         }
         // 操作中のピースを青で描く（隠し行の部分は描かない）
         SDL_SetRenderDrawColor(renderer, 60, 140, 255, 255);
         for (const auto& cell : kadoka::tetris::view::piece_cell_rects(
-                 game.active(), game.board().hidden_rows(), game.board().visible_height(),
+                 runtime.game(0).active(), runtime.game(0).board().hidden_rows(), runtime.game(0).board().visible_height(),
                  cell_size, board_x, board_y)) {
             SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
             SDL_RenderFillRect(renderer, &rect);
         }
 
         // 次のピースを右側のプレビュー欄に黄色で描く
-        if (!game.next_pieces().empty()) {
+        if (!runtime.game(0).next_pieces().empty()) {
             SDL_SetRenderDrawColor(renderer, 255, 220, 80, 255);
             const int preview_x = board_x + 10 * cell_size + 40;
             for (const auto& cell : kadoka::tetris::view::preview_cell_rects(
-                     game.next_pieces().front(), cell_size, preview_x, board_y)) {
+                     runtime.game(0).next_pieces().front(), cell_size, preview_x, board_y)) {
                 SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
                 SDL_RenderFillRect(renderer, &rect);
             }
