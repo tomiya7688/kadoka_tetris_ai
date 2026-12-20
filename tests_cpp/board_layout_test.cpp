@@ -1,12 +1,18 @@
 #include "board_layout.hpp"
 
+#include "kadoka/tetris/active_piece.hpp"
+
 #include <cstdlib>
 #include <cstdio>
 #include <stdexcept>
 
 using kadoka::tetris::Board;
 using kadoka::tetris::Position;
+using kadoka::tetris::ActivePiece;
+using kadoka::tetris::PieceType;
 using kadoka::tetris::view::board_cell_rects;
+using kadoka::tetris::view::piece_cell_rects;
+using kadoka::tetris::view::preview_cell_rects;
 
 namespace {
 
@@ -58,6 +64,46 @@ int main() {
             thrown = true;
         }
         check(thrown, "cell_size が0のとき std::invalid_argument を投げること");
+    }
+
+    // 操作中ピースは可視行の中で4セルとして描かれる（同じ行に揃う I ミノで確かめる）
+    {
+        ActivePiece piece{PieceType::I, 3, 2, 0};  // 盤面座標 y=2 は隠し行2の直下（可視0）
+        const auto rects = piece_cell_rects(piece, 2, 20, 20, 0, 0);
+        check(rects.size() == 4, "ピースの4セルが描かれること");
+        const int row_y = rects[0].y;
+        bool same_row = true;
+        for (const auto& r : rects) {
+            if (r.y != row_y) {
+                same_row = false;
+            }
+        }
+        check(same_row, "I ミノの基本形は同じ可視行に並ぶこと");
+        // 期待値は cells() の最小 y から求める（隠し行の分 2 を引いた可視行の位置）
+        int min_offset_y = piece.cells()[0].y;
+        for (const auto& o : piece.cells()) {
+            if (o.y < min_offset_y) min_offset_y = o.y;
+        }
+        check(row_y == (piece.y + min_offset_y - 2) * 20, "盤面座標を可視行の座標へ直して描くこと");
+    }
+
+    // 全セルが隠し行にあるピースは描かない
+    {
+        ActivePiece piece{PieceType::I, 3, 0, 0};  // 盤面 y=0 は隠し行の中
+        check(piece_cell_rects(piece, 2, 20, 20, 0, 0).empty(), "隠し行だけのピースは描かないこと");
+    }
+
+    // 次のピースのプレビューは欄の左上を原点とし、4セルを描く
+    {
+        const auto rects = preview_cell_rects(PieceType::T, 10, 50, 60);
+        check(rects.size() == 4, "プレビューは4セルを描くこと");
+        int min_x = rects[0].x;
+        int min_y = rects[0].y;
+        for (const auto& r : rects) {
+            if (r.x < min_x) min_x = r.x;
+            if (r.y < min_y) min_y = r.y;
+        }
+        check(min_x == 50 && min_y == 60, "プレビューは欄の左上に収まること");
     }
 
     std::printf("board_layout tests passed\n");

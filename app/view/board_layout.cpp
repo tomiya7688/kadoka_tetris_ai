@@ -38,4 +38,57 @@ std::vector<CellRect> board_cell_rects(
     return rects;
 }
 
+std::vector<CellRect> piece_cell_rects(
+    const ActivePiece& piece,
+    int hidden_rows,
+    int visible_height,
+    int cell_size,
+    int origin_x,
+    int origin_y) {
+    // 1セルの大きさは1ピクセル以上でなければ描けない
+    if (cell_size < 1) {
+        throw std::invalid_argument("cell_size は1以上である必要があります");
+    }
+
+    std::vector<CellRect> rects;
+    for (const Offset& offset : piece.cells()) {
+        // 盤面座標を可視行の座標へ直す（隠し行の分を引く）
+        const int visible_y = piece.y + offset.y - hidden_rows;
+        // 可視行の外（隠し行）にあるセルは描かない
+        if (visible_y < 0 || visible_y >= visible_height) {
+            continue;
+        }
+        rects.push_back(CellRect{
+            origin_x + (piece.x + offset.x) * cell_size,
+            origin_y + visible_y * cell_size,
+            cell_size,
+        });
+    }
+    return rects;
+}
+
+std::vector<CellRect> preview_cell_rects(
+    PieceType kind,
+    int cell_size,
+    int origin_x,
+    int origin_y) {
+    // 1セルの大きさは1ピクセル以上でなければ描けない
+    if (cell_size < 1) {
+        throw std::invalid_argument("cell_size は1以上である必要があります");
+    }
+
+    // 回転0の基本形を、原点（0,0）に置いて座標を求める
+    const ActivePiece base{kind, 0, 0, 0};
+    std::vector<CellRect> rects;
+    rects.reserve(4);
+    for (const Offset& offset : base.cells()) {
+        rects.push_back(CellRect{
+            origin_x + offset.x * cell_size,
+            origin_y + offset.y * cell_size,
+            cell_size,
+        });
+    }
+    return rects;
+}
+
 }  // namespace kadoka::tetris::view

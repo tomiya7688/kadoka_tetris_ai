@@ -154,6 +154,25 @@ int main(int argc, char* argv[]) {
             SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
             SDL_RenderFillRect(renderer, &rect);
         }
+        // 操作中のピースを青で描く（隠し行の部分は描かない）
+        SDL_SetRenderDrawColor(renderer, 60, 140, 255, 255);
+        for (const auto& cell : kadoka::tetris::view::piece_cell_rects(
+                 game.active(), game.board().hidden_rows(), game.board().visible_height(),
+                 cell_size, board_x, board_y)) {
+            SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
+            SDL_RenderFillRect(renderer, &rect);
+        }
+
+        // 次のピースを右側のプレビュー欄に黄色で描く
+        if (!game.next_pieces().empty()) {
+            SDL_SetRenderDrawColor(renderer, 255, 220, 80, 255);
+            const int preview_x = board_x + 10 * cell_size + 40;
+            for (const auto& cell : kadoka::tetris::view::preview_cell_rects(
+                     game.next_pieces().front(), cell_size, preview_x, board_y)) {
+                SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
+                SDL_RenderFillRect(renderer, &rect);
+            }
+        }
         SDL_RenderPresent(renderer);
 
         ++frames_drawn;
