@@ -47,6 +47,8 @@ add_library(kadoka_tetris_runtime
     runtime/src/data_paths.cpp
     runtime/src/input_bindings.cpp
     runtime/src/json_min.cpp
+    runtime/src/cpu_config.cpp
+    runtime/src/config_file.cpp
     runtime/src/headless_runtime.cpp
     runtime/src/observation.cpp
 )
@@ -109,6 +111,10 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_placement_rules_tests tests_cpp/placement_rules_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_json_min_tests tests_cpp/json_min_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_config_tests tests_cpp/cpu_config_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_config_file_tests tests_cpp/config_file_test.cpp
         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_rotation_kick_parity_tests tests_cpp/rotation_kick_parity_test.cpp
         kadoka_tetris_core)
