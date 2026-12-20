@@ -1,0 +1,132 @@
+# SDL2画面設計
+
+## 要約
+
+- 目的: SDL2 で作り直すゲーム画面について、旧 pygame 画面（`src/tetris/adapters/pygame_app.py`、`pygame_versus_app.py` と、描画を担当する `pygame_view.py`、`pygame_versus_view.py`）の画面構成、描画の要素、入力の経路を整理する。移植計画の材料にする。
+- 状態: 提案
+- 最終確認日: 2026-12-20
+- 親ページ: [../README.md](../README.md)
+- 関連: [../decisions/0002-cpp-game-python-tooling-sdl2-gui.md](../decisions/0002-cpp-game-python-tooling-sdl2-gui.md)（GUI は SDL2 で C++ 実装する）、[../cpp-core-migration.md](../cpp-core-migration.md)、[対戦UIと可視Observation.md](../対戦UIと可視Observation.md)、[配布入口の切替計画.md](配布入口の切替計画.md)
+- 範囲: 画面の構成、描画の要素、キー入力から操作までの経路。対象外: 盤面ルール、CPU の評価、JSONL API の仕様、ベンチマーク（画面を持たない）。
+- 用語: 旧版の入力は `InputAction`（`application/input_action.py`）と `KeyboardBindings`（`adapters/keyboard_bindings.py`）で扱います。依頼文にある `SemanticAction` という名前は、現行コードには無く、同じ役割は `InputAction.action`（文字列）と `SEMANTIC_ACTIONS` が担っています。
+- 根拠: 本ページの記述は、旧 Python 版のソースを読んで確認した内容です。確認していない挙動は「推測」と明記します。
+
+## 画面一覧
+
+旧版には、次の4つの出力モードがあります（`src/tetris/main.py` の分岐に基づく）。
+
+| 画面（旧版の名前） | 起動条件 | 役割 | 遷移 |
+|--------------------|----------|------|------|
+| 1人用画面（`PygameApp`） | 既定。`--versus` が無く、ベンチマーク・スモークテストでない場合 | 1人のプレイヤーが盤面を操作する。`--cpu-level` を指定すると、CPU が同じ盤面を操作し、キーボード入力は無視される | 起動 → 操作中 → 終了（ウィンドウを閉じると `running` が偽になり、`run` が 0 を返して終了） |
+| 対戦画面（`PygameVersusApp`） | `--versus` | 2つの盤面を左右に並べ、プレイヤー 0 と 1 がそれぞれのキーで操作する。`--versus-cpu-level` を指定すると、プレイヤー 1 は CPU になる | 起動 → 対戦中 → 終了（ウィンドウを閉じると終了）。片方が KO になっても画面は閉じず、KO の表示だけが出る |
+| スモークテスト | `--smoke-test` | 画面を開かない。`--api-port` を指定した場合だけ JSONL API の待ち受けを開始して閉じ、終了コード 0 を返す | 起動 → 終了（画面なし） |
+| ベンチマーク | `--benchmark-cpu`、`--benchmark-weight-sweep`、`--benchmark-versus` | 画面を開かず、計測結果を出力する | 対象外（SDL2 画面の対象に含めない） |
+
+### 1人用画面の補足
+
+- 再開、ポーズ、リスタートの操作は無いと確認しました。
+- `GameState.game_over` は立ちますが、1人用画面では描画されず、ゲームオーバーの専用画面も無いと確認しました（推測ではなく、描画コードに該当部分が無いことによる）。
+- ウィンドウの見出しは `Kadoka Tetris` です。
+
+### 対戦画面の補足
+
+- ウィンドウの見出しは `Kadoka Tetris - Versus` です。
+- 対戦の処理（攻撃、おじゃま、KO 判定）は `VersusSession` が担い、画面はその結果を表示します。
+- 1人用画面と違い、KO は画面に `KO` として表示されます。
+
+## 描画の要素一覧
+
+旧版の描画は、`PygameView.draw_state`（1人用）と `PygameVersusView.draw_states`（対戦）で行います。どちらも、毎フレーム画面を塗りつぶし直してから描きます。
+
+### 1人用画面
+
+| 要素 | 描いていた内容 | 色・配置（旧版の値） | 元になる状態 |
+|------|----------------|----------------------|--------------|
+| 背景 | 画面全体を暗い色で塗る | RGB (15, 15, 20) | なし |
+| 盤面領域 | 盤面の可視部分の背景 | RGB (35, 35, 45)、左右の側パネルの間 | `Board` の幅と可視高さ |
+| 固定ブロック | 盤面に固定されたセル | RGB (80, 190, 220)。隠し行（`hidden_rows`）は描かない | `Board.cells()` |
+| 操作中のミノ | 現在操作中のミノの 4 セル | RGB (220, 190, 80) | `GameState.active` |
+| ACTIVE | 操作中のミノ名のラベルと値。無い時は `-` | 左パネル上部 | `active.kind.value` |
+| HOLD | ホールドしているミノ名。無い時は `-` | 左パネル下部 | `GameState.hold` |
+| NEXT | 次に出るミノ名を縦に並べる | 右パネル。1件ごとに 30px ずつ下へ | `GameState.next_pieces` |
+
+- セルは正方形で、1 セルの大きさは既定 24px、側パネルは 6 セル分です。
+- 文字は pygame の既定フォントを、セルの大きさに応じた大きさで描いていました。
+- 文字色は RGB (225, 225, 235) です。
+
+### 対戦画面
+
+| 要素 | 描いていた内容 | 色・配置（旧版の値） | 元になる状態 |
+|------|----------------|----------------------|--------------|
+| 背景 | 画面全体を塗る | RGB (15, 15, 20) | なし |
+| プレイヤー名 | `P1`、`P2` のラベル | 各盤面の左上 | プレイヤー番号 |
+| 盤面領域と固定ブロック | 1人用と同じ | 1 セルは既定 20px | `Board` |
+| 操作中のミノ | 1人用と同じ | RGB (220, 190, 80) | `GameState.active` |
+| ACTIVE、HOLD | 1人用と同じ（ラベルと値） | 左側パネル | `active`、`hold` |
+| NEXT | 次のミノ名 | 右側パネル、1件ごとに 24px | `next_pieces` |
+| GARBAGE | おじゃま予定の行数（受け取る予定の攻撃量） | 右側パネル、NEXT の下 | `VersusSession.results[p].incoming_garbage` |
+| KO | ゲームオーバーの表示。`game_over` のときだけ | 右側パネル、GARBAGE の下 | `GameState.game_over` |
+
+- 2つの盤面の間は 2 セル分の隙間です。
+- 盤面は 2 つとも同じ大きさで、プレイヤー番号の小さい方を左に描きます。
+
+## 入力の流れ
+
+### 経路
+
+旧版の入力は、次の順に流れます（`PygameApp.run` と `PygameVersusApp.run` の 1 フレームの処理に基づく）。
+
+1. **キーイベント取得**: pygame の `KEYDOWN` を読む。`QUIT` は実行を止める合図になる。`KEYDOWN` 以外は捨てる。
+2. **キー名の変換**: `pygame.key.name(event.key)` で、キーの名前（例: `left`、`space`、`z`）を得る。
+3. **割り当ての照会**: `KeyboardBindings.action_for_key(player, key_name)` で、プレイヤーごとの割り当てから操作名を得る。キー名は前後の空白を除き、小文字に直してから照会する。割り当てが無いキーは無視する。
+4. **入力の作成**: `InputAction(player, action)` を作る。`action` は `SEMANTIC_ACTIONS` に含まれる必要があり、外れた値は `ValueError` になる。
+5. **ルーターへの投入**: `InputRouter.submit` が、プレイヤーごとの連番（`sequence`）を付け、現在の `tick` を付けて `Command` にする。
+6. **エンジンへの登録**: `TickEngine.submit` が、過去の tick、同じ `(player, tick, sequence)` の重複を拒否し、その tick の保留リストへ入れる。
+7. **1 tick の実行**: `TickEngine.advance` が、その tick の命令を `(player, sequence)` の順に並べ、対応する `GameState` の操作を呼ぶ。その後、tick を 1 進める。
+8. **描画**: `view.draw_state`（対戦は `draw_states`）で画面を描き直す。
+9. **待機**: `clock.tick(fps)` で、既定 60 fps に合わせる。
+
+### 入力の発生源
+
+1 フレームで、次の 3 つの発生源を順に投入します。
+
+| 発生源 | 旧版の扱い |
+|--------|------------|
+| キーボード | 1人用は、CPU が無いときだけ受け付ける（`accept_actions`）。対戦は、CPU が担当するプレイヤーのキーを無視する |
+| JSONL API | `api_port` を指定したときだけ、`drain()` の結果を投入する。対戦画面では API を使わない（`--versus` と `--api-port` は併用できない） |
+| 内蔵 CPU | `cpu_strategy` があるとき、`choose_action` の結果を投入する。CPU が無い場合は何もしない |
+
+### 操作と割り当て
+
+| 操作名（`SEMANTIC_ACTIONS`） | 既定のキー（プレイヤー 0） | 既定のキー（プレイヤー 1） | `TickEngine.advance` の処理 |
+|------------------------------|----------------------------|----------------------------|-----------------------------|
+| `move_left` | `left` | `a` | `game.move(-1)` |
+| `move_right` | `right` | `d` | `game.move(1)` |
+| `rotate_cw` | `up` | `w` | `game.rotate(1)` |
+| `rotate_ccw` | `z` | `q` | `game.rotate(-1)` |
+| `soft_drop` | `down` | `s` | `game.move(0, 1)` |
+| `hard_drop` | `space` | `f` | `game.hard_drop()` |
+| `hold` | `c` | `e` | `game.hold_piece()` |
+
+- 割り当ての設定ファイルは `input.json` で、`load_keyboard_bindings` が `UserData/Config` から読みます（無ければ既定値で作ります）。
+- 読み込み時に、7 つの操作がすべてそろっているか、未知の操作が無いか、同じキーを 2 回使っていないか、プレイヤー間で同じキーを共有していないかを検証します。
+- 1人用の画面は、`--player` で選んだプレイヤーの割り当てだけを使います。
+
+## 未確定の点
+
+SDL2 側で決める事項です。現行の挙動を写すか、変えるかを、ここで決めます。
+
+- 描画の方式（SDL_Renderer で矩形を描くか、テクスチャを使うか）。
+- 文字の描画方法と、同梱するフォント（SDL_ttf などを使うかを含む）。現行は pygame の既定フォントです。
+- 画面の大きさとセルの大きさ（現行は 1人用が 24px、対戦が 20px。既定値を継承するか）。
+- NEXT の表示件数。現行は `next_pieces` の長さに従いますが、件数の既定値はこのページでは確認していません（推測: 設定や規則で決まる）。
+- ゲームオーバーの表示。1人用は現行では描画が無く、対戦は `KO` の文字だけです。専用の画面を作るかを決めます。
+- 再開、ポーズ、リスタートを作るかどうか。現行には無いと確認しました。
+- キー入力の扱い。現行は `KEYDOWN` だけを使い、キーを離した時やキーリピートは扱っていません。SDL2 では、キーリピートや連続移動（DAS、ARR）を入れるかを決めます。
+- 画面の更新と tick の同期。現行は固定の 60 fps で、フレームごとに 1 tick 進めています。SDL2 では vsync と論理 tick の関係を決めます。
+- CLI のオプション（`--versus`、`--versus-cpu-level`、`--cpu-level`、`--player`、`--api-port`）を、SDL2 版でも同じ意味で残すかを決めます。
+- 入力設定ファイル `input.json` の場所と形式（`UserData/Config`）を、C++ 版でも同じにするかを決めます。
+- 対戦の攻撃や KO を、演出（アニメーション、効果音）付きで見せるかを決めます。現行は数値と文字だけです。
+- 盤面の隠し行（`hidden_rows`）を、SDL2 版でも描画しない扱いにするかを決めます。
+
+合計 12 件です。
