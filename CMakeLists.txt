@@ -110,6 +110,8 @@ if(BUILD_TESTING)
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_json_min_tests tests_cpp/json_min_test.cpp
         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_rotation_kick_parity_tests tests_cpp/rotation_kick_parity_test.cpp
+        kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_game_state_tests tests_cpp/game_state_test.cpp
