@@ -39,6 +39,34 @@ Trace run_fixed_inputs(std::uint64_t seed) {
     return trace;
 }
 
+/*
+{
+  "責務": { "first_lock_tick": "接地したミノを1tickずつ進め、最初にロックが返ったtick番号を返す" },
+  "処理": [
+    "1tick目から max_ticks まで policy.step を1回ずつ呼ぶ",
+    "step が LockEvent を返した tick 番号を返す",
+    "max_ticks まで返らなければ0を返す"
+  ],
+  "引数": {
+    "policy": "step を呼ぶ GravityPolicy。ロック待ちカウンタが進む",
+    "game": "接地済みの GameState。step で変更される",
+    "max_ticks": "調べる最大tick数"
+  },
+  "戻り値": { "tick": "最初にロックが返ったtick番号（1始まり）。返らなければ0" },
+  "副作用": { "policy": "step を呼んだ回数分、内部状態が進む", "game": "ロックされた場合は盤面が固定され、次のミノが出現する" }
+}
+*/
+int first_lock_tick(GravityPolicy& policy, GameState& game, int max_ticks) {
+    // 1tick目から順に、最初に LockEvent が返った tick を探す
+    for (int tick = 1; tick <= max_ticks; ++tick) {
+        if (policy.step(game).has_value()) {
+            return tick;
+        }
+    }
+    // 上限まで返らなければ 0 を返し、テスト側の比較で失敗させる
+    return 0;
+}
+
 } // namespace
 
 int main() {
@@ -155,6 +183,20 @@ int main() {
             any_lock = any_lock || std::get<4>(entry);
         }
         assert(any_lock);
+    }
+
+    {
+        // ロック時刻: lock_delay_ticks = 3 なら、接地した tick から数えて3 tick 目にだけロックが返る。
+        // 根拠: step は「落下（接地中は動かない）→ 接地判定 → 接地中のみロック待ちを+1 → 3に達したtickで lock」の順なので、1・2 tick目は nullopt、3 tick目に値が返る。
+        GravityPolicy policy(1000, 3, 15);
+        GameState game(1);
+        drop_to_floor(game);
+        const std::uint64_t locked_before = game.pieces_locked();
+
+        // 1 tick早くも遅くもなく、3 tick目でロックが返ることを確認する。
+        assert(first_lock_tick(policy, game, 10) == 3);
+        assert(game.pieces_locked() == locked_before + 1);
+        assert(policy.lock_counter() == 0);
     }
 
     return 0;
