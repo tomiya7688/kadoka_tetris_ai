@@ -29,6 +29,8 @@ add_library(kadoka_tetris_core
     core/src/board_evaluator.cpp
     core/src/board_occupancy.cpp
     core/src/board_scoring.cpp
+    core/src/placement_search.cpp
+    core/src/placement_clear.cpp
     core/src/placement_rules.cpp
     core/src/combat_rules.cpp
     core/src/game_state.cpp
@@ -121,6 +123,10 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_hud_layout_tests tests_cpp/hud_layout_test.cpp
         kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_board_scoring_tests tests_cpp/board_scoring_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_placement_search_tests tests_cpp/placement_search_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_placement_clear_tests tests_cpp/placement_clear_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_jsonl_dispatch_tests tests_cpp/jsonl_dispatch_test.cpp
         kadoka_tetris_runtime)

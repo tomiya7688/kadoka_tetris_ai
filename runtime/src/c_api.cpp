@@ -1,10 +1,14 @@
 #include "kadoka/tetris/runtime/c_api.h"
 #include "kadoka/tetris/runtime/headless_runtime.hpp"
+#include "kadoka/tetris/runtime/jsonl_dispatch.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <new>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <vector>
 
 using kadoka::tetris::runtime::HeadlessRuntime;
@@ -31,6 +35,9 @@ static_assert(static_cast<int>(PieceType::I) == 0 && static_cast<int>(PieceType:
     && static_cast<int>(PieceType::T) == 2 && static_cast<int>(PieceType::S) == 3
     && static_cast<int>(PieceType::Z) == 4 && static_cast<int>(PieceType::J) == 5
     && static_cast<int>(PieceType::L) == 6);
+
+// 成功応答 {"ok":true,"queued":true} の25バイトと終端 NUL を収める最小バッファ長。
+constexpr uint32_t kMinJsonlResponseCapacity = 26;
 
 template <typename Operation>
 int32_t guarded(Operation operation) noexcept {
@@ -178,4 +185,46 @@ int32_t KT_CALL kt_advance(kt_runtime* runtime, uint64_t* tick, uint64_t* comman
         *tick = result.tick;
         *commands = result.commands_processed;
     });
+}
+
+// {
+//   責務: [kt_submit_jsonl_line: JSONL 1行を runtime へ投入し、応答 JSON を呼び出し側バッファへ書く]
+//   処理: [1: NULL引数を検査する 2: バッファが26バイト未満なら状態を変えず KT_OUT_OF_RANGE を返す 3: handle_jsonl_line で1行を処理する 4: 応答+NULが収まれば書き、収まらなければ必要長を返す]
+//   引数: [runtime: kt_createのハンドル, line/line_length: 改行を除いた1行のUTF-8, next_sequence: 呼び出し側所有のsequence, response/response_capacity: 応答バッファ, response_length: 応答長の出力先]
+//   戻り値: [KT_OK, KT_INVALID_ARGUMENT, KT_OUT_OF_RANGE, KT_OUT_OF_MEMORY, KT_INTERNAL_ERROR]
+// }
+int32_t KT_CALL kt_submit_jsonl_line(kt_runtime* runtime, const char* line,
+                                     uint32_t line_length, uint64_t* next_sequence,
+                                     char* response, uint32_t response_capacity,
+                                     uint32_t* response_length) {
+    if (!runtime || !line || !next_sequence || !response || !response_length) {
+        return KT_INVALID_ARGUMENT;
+    }
+    // 成功応答が必ず収まるよう、副作用の前にバッファ長を確認する
+    if (response_capacity < kMinJsonlResponseCapacity) {
+        *response_length = kMinJsonlResponseCapacity;
+        return KT_OUT_OF_RANGE;
+    }
+
+    // 応答を文字列として受け取り、例外は guarded で状態コードへ変換する
+    std::string reply;
+    const int32_t status = guarded([&] {
+        reply = kadoka::tetris::runtime::handle_jsonl_line(
+            runtime->value, *next_sequence, std::string_view(line, line_length));
+    });
+    if (status != KT_OK) { return status; }
+
+    // 応答長が uint32_t に収まることを確かめてから変換する
+    if (reply.size() >= std::numeric_limits<uint32_t>::max()) { return KT_INTERNAL_ERROR; }
+    const auto length = static_cast<uint32_t>(reply.size());
+
+    // 成功応答は25バイトで必ず収まるため、ここで収まらないのはエラー応答だけで、エラー応答は副作用がない
+    if (length >= response_capacity) {
+        *response_length = length + 1;
+        return KT_OUT_OF_RANGE;
+    }
+    std::copy(reply.begin(), reply.end(), response);
+    response[length] = '\0';
+    *response_length = length;
+    return KT_OK;
 }

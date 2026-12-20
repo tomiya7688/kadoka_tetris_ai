@@ -4,6 +4,7 @@
 #include <SDL.h>
 
 #include "board_layout.hpp"
+#include "hud_layout.hpp"
 #include "kadoka/tetris/game_state.hpp"
 #include "kadoka/tetris/runtime/headless_runtime.hpp"
 #include "kadoka/tetris/runtime/input_bindings.hpp"
@@ -131,11 +132,20 @@ int main(int argc, char* argv[]) {
 
     // 表示用の盤面を作る。穴の位置をずらしたガベージ行を3段積み、盤面の描画を確かめられるようにする
     // 1人分の対局を HeadlessRuntime で持つ。盤面の変更は必ずこの経路を通す
-    kadoka::tetris::runtime::HeadlessRuntime runtime({1});
+    // 重力を有効にする。落下間隔とロック待ちは docs の既定値（30tick）を使う
+    kadoka::tetris::runtime::RuntimeGravityOptions gravity{};
+    gravity.enabled = true;
+    gravity.gravity_interval_ticks = 30;
+    gravity.lock_delay_ticks = 30;
+    kadoka::tetris::runtime::HeadlessRuntime runtime({1}, 10, 20, 2, 5, gravity);
     std::uint64_t sequence = 0;
     const int cell_size = 20;
     const int board_x = (640 - 10 * cell_size) / 2;
     const int board_y = (480 - 20 * cell_size) / 2;
+    // 残ライン数の HUD は、プレビュー欄の右側に盤面の上端と揃えて置く
+    const int preview_x = board_x + 10 * cell_size + 40;
+    const int hud_x = preview_x + 5 * cell_size;
+    const int hud_y = board_y;
 
     while (running) {
         SDL_Event event;
@@ -183,12 +193,18 @@ int main(int argc, char* argv[]) {
         // 次のピースを右側のプレビュー欄に黄色で描く
         if (!runtime.game(0).next_pieces().empty()) {
             SDL_SetRenderDrawColor(renderer, 255, 220, 80, 255);
-            const int preview_x = board_x + 10 * cell_size + 40;
             for (const auto& cell : kadoka::tetris::view::preview_cell_rects(
                      runtime.game(0).next_pieces().front(), cell_size, preview_x, board_y)) {
                 SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
                 SDL_RenderFillRect(renderer, &rect);
             }
+        }
+
+        // 残ライン数を灰色の正方形の並びで描く（1行10個で折り返す）
+        SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
+        for (const auto& cell : kadoka::tetris::view::lines_bar_rects(runtime.game(0).lines(), cell_size, hud_x, hud_y, 10)) {
+            SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
+            SDL_RenderFillRect(renderer, &rect);
         }
         SDL_RenderPresent(renderer);
 
