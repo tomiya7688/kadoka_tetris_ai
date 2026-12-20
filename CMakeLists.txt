@@ -150,3 +150,20 @@ if(BUILD_TESTING)
             --repeats 3
     )
 endif()
+
+# SDL2 の最小ウィンドウは、SDL2 の開発パッケージが見つかったときだけビルドする。
+# 見つからない環境では既存のビルドを止めず、状態だけを表示する。
+find_package(SDL2 QUIET)
+if(SDL2_FOUND)
+    add_executable(kadoka_tetris_sdl_app app/sdl/main_sdl.cpp)
+    target_link_libraries(kadoka_tetris_sdl_app PRIVATE SDL2::SDL2)
+    target_compile_features(kadoka_tetris_sdl_app PRIVATE cxx_std_20)
+    message(STATUS "kadoka_tetris_sdl_app: SDL2 を検出したためビルドします")
+    if(BUILD_TESTING)
+        # ダミードライバで描画せずにウィンドウを開き、3 フレームで終了することを確かめる。
+        add_test(NAME kadoka_tetris_sdl_app_smoke COMMAND kadoka_tetris_sdl_app --frames 3)
+        set_tests_properties(kadoka_tetris_sdl_app_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+    endif()
+else()
+    message(STATUS "kadoka_tetris_sdl_app: SDL2 が見つからないためスキップします")
+endif()
