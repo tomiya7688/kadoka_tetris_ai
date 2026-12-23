@@ -74,7 +74,8 @@ static bool parse_frame_limit(int argc, char* argv[], std::int64_t* out_frames) 
   "処理": [
     "SDL_Init(SDL_INIT_VIDEO) で映像系を初期化する",
     "640x480 のウィンドウとレンダラを作成する",
-    "イベントを処理し、SDL_QUIT か指定フレーム数に達するまで画面を黒でクリアして表示する",
+    "イベントを処理し、P キーで一時停止と再開を切り替える（停止中は advance を呼ばない）",
+    "SDL_QUIT か指定フレーム数に達するまで画面を黒でクリアして表示する（ゲームオーバー時は盤面に帯を重ねる）",
     "作成したレンダラ・ウィンドウを破棄し、SDL_Quit を呼ぶ"
   ],
   "引数": {
@@ -100,13 +101,8 @@ int main(int argc, char* argv[]) {
     }
 
     // 640x480 のウィンドウを作成する
-    SDL_Window* window = SDL_CreateWindow(
-        "kadoka tetris ai",
-        SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,
-        640,
-        480,
-        SDL_WINDOW_SHOWN);
+    SDL_Window* window = SDL_CreateWindow("kadoka tetris ai", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640, 480,
+                                          SDL_WINDOW_SHOWN);
     if (window == nullptr) {
         std::fprintf(stderr, "SDL_CreateWindow に失敗しました: %s\n", SDL_GetError());
         SDL_Quit();
@@ -129,6 +125,8 @@ int main(int argc, char* argv[]) {
     // 描画ループ。SDL_QUIT を受けるか、指定フレーム数に達したら抜ける
     bool running = true;
     std::int64_t frames_drawn = 0;
+    // 一時停止中は true。P キーで切り替え、停止中は advance を呼ばず操作も受け付けない
+    bool paused = false;
 
     // 表示用の盤面を作る。穴の位置をずらしたガベージ行を3段積み、盤面の描画を確かめられるようにする
     // 1人分の対局を HeadlessRuntime で持つ。盤面の変更は必ずこの経路を通す
@@ -158,9 +156,14 @@ int main(int argc, char* argv[]) {
                 for (char& c : name) {
                     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                 }
-                const auto action = kadoka::tetris::runtime::action_for_key(0, name);
-                if (action.has_value()) {
-                    runtime.submit({0, runtime.current_tick(), sequence++, *action});
+                // P は一時停止の切り替えで、操作の割当には含めない
+                if (name == "p") {
+                    paused = !paused;
+                } else if (!paused) {
+                    const auto action = kadoka::tetris::runtime::action_for_key(0, name);
+                    if (action.has_value()) {
+                        runtime.submit({0, runtime.current_tick(), sequence++, *action});
+                    }
                 }
             }
         }
@@ -168,8 +171,11 @@ int main(int argc, char* argv[]) {
             break;
         }
 
-        // 1フレームにつき1tick進め、受け付けた操作を盤面へ反映する
-        (void)runtime.advance();
+        // 停止中は tick を進めず、盤面も変わらない。再開後に同じ盤面から続ける
+        if (!paused) {
+            // 1フレームにつき1tick進め、受け付けた操作を盤面へ反映する
+            (void)runtime.advance();
+        }
 
         // 背景を黒でクリアして表示する
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -177,24 +183,33 @@ int main(int argc, char* argv[]) {
 
         // 盤面の占有セルを灰色の矩形で描く（座標計算は board_layout が行う）
         SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
-        for (const auto& cell : kadoka::tetris::view::board_cell_rects(runtime.game(0).board(), cell_size, board_x, board_y)) {
+        for (const auto& cell :
+             kadoka::tetris::view::board_cell_rects(runtime.game(0).board(), cell_size, board_x, board_y)) {
             SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
             SDL_RenderFillRect(renderer, &rect);
         }
         // 操作中のピースを青で描く（隠し行の部分は描かない）
         SDL_SetRenderDrawColor(renderer, 60, 140, 255, 255);
         for (const auto& cell : kadoka::tetris::view::piece_cell_rects(
-                 runtime.game(0).active(), runtime.game(0).board().hidden_rows(), runtime.game(0).board().visible_height(),
-                 cell_size, board_x, board_y)) {
+                 runtime.game(0).active(), runtime.game(0).board().hidden_rows(),
+                 runtime.game(0).board().visible_height(), cell_size, board_x, board_y)) {
             SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
+            SDL_RenderFillRect(renderer, &rect);
+        }
+        // ゲームオーバー時は盤面の中央に赤い帯を重ねる（GAME OVER の文字は描けないため、帯で代替する）
+        if (runtime.game(0).game_over()) {
+            const auto banner =
+                kadoka::tetris::view::game_over_banner_rect(board_x, board_y, 10 * cell_size, 20 * cell_size);
+            SDL_SetRenderDrawColor(renderer, 200, 30, 30, 255);
+            SDL_Rect rect{banner.x, banner.y, banner.width, banner.height};
             SDL_RenderFillRect(renderer, &rect);
         }
 
         // 次のピースを右側のプレビュー欄に黄色で描く
         if (!runtime.game(0).next_pieces().empty()) {
             SDL_SetRenderDrawColor(renderer, 255, 220, 80, 255);
-            for (const auto& cell : kadoka::tetris::view::preview_cell_rects(
-                     runtime.game(0).next_pieces().front(), cell_size, preview_x, board_y)) {
+            for (const auto& cell : kadoka::tetris::view::preview_cell_rects(runtime.game(0).next_pieces().front(),
+                                                                             cell_size, preview_x, board_y)) {
                 SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
                 SDL_RenderFillRect(renderer, &rect);
             }
@@ -202,7 +217,8 @@ int main(int argc, char* argv[]) {
 
         // 残ライン数を灰色の正方形の並びで描く（1行10個で折り返す）
         SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
-        for (const auto& cell : kadoka::tetris::view::lines_bar_rects(runtime.game(0).lines(), cell_size, hud_x, hud_y, 10)) {
+        for (const auto& cell :
+             kadoka::tetris::view::lines_bar_rects(runtime.game(0).lines(), cell_size, hud_x, hud_y, 10)) {
             SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
             SDL_RenderFillRect(renderer, &rect);
         }

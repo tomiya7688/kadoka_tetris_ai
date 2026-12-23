@@ -49,6 +49,9 @@
 
 - 段階1（盤面評価）: `BoardEvaluator` は実装済みです。占有セルの変換（`occupied_cells_for_evaluator`）と、盤面から評価点を得る `score_board` も追加しました。標準 CPU の重みは `standard_cpu.json` から `weights_from_cpu_config` で写せます。
 - 段階2（配置探索）: ハードドロップで到達する配置候補の列挙（`enumerate_hard_drop_placements`）と、配置後に消える行数（`lines_cleared_if_placed`）を追加しました。横移動の途中経路は見ていません。
+- 段階3 の追加（2026-12-23）: 到達可能配置（横移動・回転キック）の列挙、T-Spin 準備度（`best_attack`）、パーフェクトクリア準備度（盤面判定）、CPU 制御の入口 `decide_cpu`（攻守切替・探索プロファイル・先読みを 1 回の決定にまとめる）を純関数で追加しました。
+- 段階4 の追加（2026-12-23）: コンボ・B2B・T-Spin を考慮する攻撃量 `resolve_attack_context` を追加しました。mini は normal と同じ攻撃表です。
+- 配置から操作列を作る `placement_to_actions` を追加しました（回転は時計回りのみ、キックの途中経路は扱いません）。
 - 段階3（配置評価の最良手）: 配置候補ごとに消去後の盤面を `score_board` で評価し、最良の配置を選ぶ `best_placement` を追加しました。同点は列挙順の先頭を選び、置けない盤面は空を返します。攻守の切替（モード判定と重み倍率）は純関数 `select_versus_mode`・`mode_weights`・`scale_board_weights` として実装しました。探索の深さ（easy 1 手・normal 2 手・hard 3 手、行動間隔と先読みの割引）は `search_profile_for` として純関数で実装しました。先読み（2 手）の配置探索 `best_placement_lookahead` を追加しました。旧版との差は次のとおりです。（1）根の候補はハードドロップで到達する配置だけです。旧版の横移動・回転キックで到達する配置は未対応です。（2）次のミノを置けない盤面では、旧版に合わせて -1000000 を加点します。（3）ホールドは未対応です。準備度と、探索の深さを使う CPU の制御への接続は未実装です。
 - 段階4（攻撃量）: 配置候補ごとの消去行数と攻撃量を返す `attack_placements` を追加しました。T-Spin・コンボ・B2B・パーフェクトクリアは未対応で、false・0 として扱います。
 - 段階5 以降（準備度、戦略）は未実装です。

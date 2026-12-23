@@ -6,3 +6,4 @@ date,model,count,label
 2026-12-20,haiku,1,U3: 攻守切替の純関数 versus_mode（規則は旧 versus_standard_cpu_strategy の _select_mode）
 2026-12-20,haiku,1,U4: 探索の深さプロファイルの純関数（旧 standard_cpu_profile の値）
 2026-12-23,haiku,1,U6: 先読み探索の純関数 best_placement_lookahead（旧 visible_placement_planner の choose と _root_options）
+2026-12-23,haiku,8,"並列8件: A到達配置, B Tスピン準備度, C PC準備度, D攻撃文脈, E操作列, F SDL HUD等, H CPU制御入口, I ベンチマーク設計書"

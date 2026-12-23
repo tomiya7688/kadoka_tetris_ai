@@ -1,0 +1,69 @@
+#pragma once
+
+#include "kadoka/tetris/board.hpp"
+#include "kadoka/tetris/board_evaluator.hpp"
+#include "kadoka/tetris/cpu_search.hpp"
+#include "kadoka/tetris/search_profile.hpp"
+#include "kadoka/tetris/tetromino.hpp"
+#include "kadoka/tetris/versus_mode.hpp"
+
+#include <optional>
+#include <vector>
+
+namespace kadoka::tetris {
+
+/*
+{
+  "責務": { "CpuDecision": "CPUが1回の決定で得た配置・攻守モード・重み・行動間隔をまとめて保持する" },
+  "フィールド": {
+    "placement": "選ばれた配置候補と評価点。置ける候補が無ければ空",
+    "mode": "状況から選ばれた攻守モード",
+    "mode_weights": "攻守モードに対応する攻撃と準備の重み",
+    "action_interval_ticks": "CPUが次の行動を決めるまでのtick数"
+  },
+  "副作用": { "なし": "値を保持するだけで外部状態を変更しない" },
+  "補足": ["decide_cpu の戻り値として使う単純な集約構造体"]
+}
+*/
+struct CpuDecision {
+    std::optional<ScoredPlacement> placement{};
+    VersusMode mode{VersusMode::Neutral};
+    ModeWeights mode_weights{};
+    int action_interval_ticks{0};
+};
+
+/*
+{
+  "責務": { "decide_cpu": "盤面・ミノ・強さ・攻守の状況から CPU の1回分の決定を純関数として返す" },
+  "処理": [
+    "強さから探索プロファイルを得て、その探索の深さを検査する",
+    "状況から攻守モードを選び、基礎の重みをそのモードの倍率で調整する",
+    "探索の深さが2以上なら次のミノを使う先読みで、1なら現在のミノだけで最良の配置を選ぶ",
+    "攻守モードの重み・行動間隔を決定へ詰めて返す"
+  ],
+  "引数": {
+    "board": "配置先の盤面。変更しない",
+    "current": "操作中のミノの種類",
+    "next": "先読みに使う次のミノの列（先頭から順に使う）",
+    "base_weights": "攻守モードの倍率を掛ける前の盤面評価の重み",
+    "strength": "CPUの強さの段階",
+    "situation": "攻守の切替判定に使う盤面と妨害の状態"
+  },
+  "戻り値": { "decision": "配置・攻守モード・モードの重み・行動間隔をまとめた決定" },
+  "副作用": { "なし": "board・base_weights・situation を変更せず、外部状態も変更しない" },
+  "エラー": {
+    "std::invalid_argument": "探索の深さが1未満の場合（現行の定義では発生しない防御的な検査）",
+    "伝播": "未知のミノ種別などで enumerate_hard_drop_placements 等から std::invalid_argument が伝播する"
+  },
+  "補足": [
+    "置ける候補が無い場合は placement が空になり、例外は送出しない",
+    "行動間隔は search_profile_for の値をそのまま返す",
+    "ホールドは扱わない"
+  ]
+}
+*/
+[[nodiscard]] CpuDecision decide_cpu(const Board& board, PieceType current, const std::vector<PieceType>& next,
+                                     const BoardWeights& base_weights, CpuStrength strength,
+                                     const VersusModeInput& situation);
+
+} // namespace kadoka::tetris
