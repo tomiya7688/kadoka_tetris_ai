@@ -1,3 +1,4 @@
+#include "kadoka/tetris/active_piece.hpp"
 #include "kadoka/tetris/board.hpp"
 #include "kadoka/tetris/reachable_placement.hpp"
 #include "kadoka/tetris/tetromino.hpp"
@@ -6,11 +7,9 @@
 #include <cstdio>
 #include <fstream>
 #include <set>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <exception>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -20,8 +19,8 @@ namespace {
 
 // {
 //   責務: [テスト盤面の寸法と出発点の定数を保持する]
-//   フィールド: [kBoardWidth: 盤面の列数 kBoardHeight: 表示行数 kHiddenRows: 隠し行数 kSpawnX: 出発点の列 kSpawnY: C++座標での出発点の行 kVisibleOffset: 旧版の可視座標からC++座標への行の加算]
-//   処理: [旧版の可視座標（y=0が可視の上端）で書かれた期待値を、隠し行を含むC++の盤面へ写す]
+//   フィールド: [kBoardWidth: 盤面の列数 kBoardHeight: 表示行数 kHiddenRows: 隠し行数 kSpawnX: 出発点の列 kSpawnY: C++座標での出発点の行]
+//   処理: [データファイルの座標（隠し行を含むC++座標）と、列挙の出発点を揃える]
 //   補足: [kSpawnYは旧版の出発点y=0に対応し、C++では隠し行が2行あるため2になる]
 // }
 constexpr int kBoardWidth = 10;
@@ -29,7 +28,6 @@ constexpr int kBoardHeight = 20;
 constexpr int kHiddenRows = 2;
 constexpr int kSpawnX = 3;
 constexpr int kSpawnY = 0 + kHiddenRows;
-constexpr int kVisibleOffset = kHiddenRows;
 
 // {
 //   責務: [kDefaultDataPath: argv[1] が無いときに読むデータファイルのパス]
@@ -39,14 +37,18 @@ constexpr int kVisibleOffset = kHiddenRows;
 constexpr const char* kDefaultDataPath = "tests_cpp/data/reachable_golden.txt";
 
 // {
-//   責務: [Candidate: 比較用の (x, y, rotation) の組]
-//   処理: [集合に入れて差分を取るため、辞書順の比較を持つ組として扱う]
+//   責務: [Cell: 盤面上の1セルの (x, y) の組。隠し行を含むC++座標]
 // }
-using Candidate = std::tuple<int, int, int>;
+using Cell = std::pair<int, int>;
 
 // {
-//   責務: [parse_int: 10進数の文字列を整数へ変換する]
-//   処理: [1: 先頭から整数の区切りまで読む 2: 全文字が数字で、値が int に収まるか確認する]
+//   責務: [CellSet: 1つの最終セル集合。順序を持たない集合として比べる]
+// }
+using CellSet = std::set<Cell>;
+
+// {
+//   責務: [parse_int: 整数の文字列を int へ変換する]
+//   処理: [1: 先頭の符号を許す 2: 残りが数字だけか確認する 3: int の範囲に収まるか確認する]
 //   引数: [text: 変換する文字列]
 //   戻り値: [変換した整数]
 //   エラー: [数字以外を含むか空、または範囲外なら std::invalid_argument を送出する]
@@ -99,41 +101,37 @@ std::vector<std::string> split(const std::string& text, char delimiter) {
 }
 
 // {
-//   責務: [parse_cells: 盤面のセル表記（x,y;...）を旧版の可視座標の組へ変換する]
-//   処理: [1: ;で分ける 2: 各要素を,で分けてxとyにする]
+//   責務: [parse_cell_set: セル表記（x,y;x,y;...）を1つのセル集合へ変換する]
+//   処理: [1: ;で分ける 2: 各要素を,で分けてxとyにする 3: 集合へ入れる]
 //   引数: [text: x,y;x,y の文字列]
-//   戻り値: [(x, y) の一覧]
+//   戻り値: [セル (x, y) の集合]
 //   エラー: [形式が不正なら std::invalid_argument を送出する]
 // }
-std::vector<std::pair<int, int>> parse_cells(const std::string& text) {
-    std::vector<std::pair<int, int>> cells;
+CellSet parse_cell_set(const std::string& text) {
+    CellSet cells;
     for (const std::string& item : split(text, ';')) {
         const std::vector<std::string> xy = split(item, ',');
         if (xy.size() != 2) {
             throw std::invalid_argument("セルの形式が不正: " + item);
         }
-        cells.emplace_back(parse_int(xy[0]), parse_int(xy[1]));
+        cells.emplace(parse_int(xy[0]), parse_int(xy[1]));
     }
     return cells;
 }
 
 // {
-//   責務: [parse_candidates: 候補の表記（x,y,r;...）を比較用の組の集合へ変換する]
-//   処理: [1: ;で分ける 2: 各要素を,で分けて3つの整数にする 3: 集合へ入れる]
-//   引数: [text: x,y,r;x,y,r の文字列]
-//   戻り値: [(x, y, rotation) の集合]
+//   責務: [parse_cell_sets: 旧版のセル集合の一覧（集合を | で区切った文字列）を読む]
+//   処理: [1: |で分ける 2: 各集合を parse_cell_set で読む]
+//   引数: [text: セル集合の一覧の文字列]
+//   戻り値: [セル集合の一覧。空の文字列なら空の一覧]
 //   エラー: [形式が不正なら std::invalid_argument を送出する]
 // }
-std::set<Candidate> parse_candidates(const std::string& text) {
-    std::set<Candidate> candidates;
-    for (const std::string& item : split(text, ';')) {
-        const std::vector<std::string> values = split(item, ',');
-        if (values.size() != 3) {
-            throw std::invalid_argument("候補の形式が不正: " + item);
-        }
-        candidates.emplace(parse_int(values[0]), parse_int(values[1]), parse_int(values[2]));
+std::vector<CellSet> parse_cell_sets(const std::string& text) {
+    std::vector<CellSet> sets;
+    for (const std::string& item : split(text, '|')) {
+        sets.push_back(parse_cell_set(item));
     }
-    return candidates;
+    return sets;
 }
 
 // {
@@ -183,112 +181,125 @@ void lock_cell(Board& board, int x, int y) {
 }
 
 // {
-//   責務: [build_board: 旧版の可視座標のセル一覧からC++の盤面を作る]
-//   処理: [1: 隠し行を含む空の盤面を作る 2: 各セルのyへ隠し行数を加えて占有する]
-//   引数: [cells: 旧版の可視座標 (x, y) の一覧]
+//   責務: [build_board: データの盤面のセル一覧からC++の盤面を作る]
+//   処理: [1: 隠し行を含む空の盤面を作る 2: 各セルを占有する]
+//   引数: [cells: C++座標の盤面のセル集合]
 //   戻り値: [占有済みの盤面]
 //   副作用: [なし]
-//   エラー: [セルが可視盤面の外なら std::invalid_argument を送出する]
+//   エラー: [セルが盤面の外なら std::invalid_argument を送出する]
 // }
-Board build_board(const std::vector<std::pair<int, int>>& cells) {
+Board build_board(const CellSet& cells) {
     Board board{kBoardWidth, kBoardHeight, kHiddenRows};
     for (const auto& [x, y] : cells) {
-        if (x < 0 || x >= kBoardWidth || y < 0 || y >= kBoardHeight) {
-            throw std::invalid_argument("セルが可視盤面の外");
+        if (x < 0 || x >= kBoardWidth || y < 0 || y >= board.height()) {
+            throw std::invalid_argument("セルが盤面の外");
         }
-        lock_cell(board, x, y + kVisibleOffset);
+        lock_cell(board, x, y);
     }
     return board;
 }
 
 // {
-//   責務: [to_legacy_set: C++の候補一覧を旧版の座標の集合へ写す]
-//   処理: [各候補のyから隠し行数を引き、(x, y, rotation)の組にして集合へ入れる]
-//   引数: [candidates: C++の候補一覧]
-//   戻り値: [旧版の可視座標の (x, y, rotation) の集合]
+//   責務: [to_cell_set: 候補の最終セル集合を求める]
+//   処理: [ActivePieceの回転済みの相対座標に候補の基準位置を加え、セル集合にする]
+//   引数: [kind: ミノの種類 candidate: 候補]
+//   戻り値: [C++座標の4セルの集合]
 //   副作用: [なし]
 // }
-std::set<Candidate> to_legacy_set(const std::vector<PlacementCandidate>& candidates) {
-    std::set<Candidate> result;
-    for (const PlacementCandidate& candidate : candidates) {
-        result.emplace(candidate.x, candidate.y - kVisibleOffset, candidate.rotation);
+CellSet to_cell_set(PieceType kind, const PlacementCandidate& candidate) {
+    const ActivePiece shape{kind, 0, 0, candidate.rotation};
+    CellSet cells;
+    for (const Offset& offset : shape.cells()) {
+        cells.emplace(candidate.x + offset.x, candidate.y + offset.y);
     }
-    return result;
+    return cells;
 }
 
 // {
-//   責務: [print_candidates: 候補の集合を差分表示用の文字列へ変換する]
-//   処理: [x,y,r を ; で連結する]
-//   引数: [candidates: 候補の集合]
-//   戻り値: [表示用の文字列。空なら"なし"]
+//   責務: [print_cell_set: セル集合を差分表示用の文字列へ変換する]
+//   処理: [x,y を ; で連結する]
+//   引数: [cells: セル集合]
+//   戻り値: [表示用の文字列]
 //   副作用: [なし]
 // }
-std::string print_candidates(const std::set<Candidate>& candidates) {
-    if (candidates.empty()) {
-        return "なし";
-    }
+std::string print_cell_set(const CellSet& cells) {
     std::string text;
-    for (const auto& [x, y, rotation] : candidates) {
+    for (const auto& [x, y] : cells) {
         if (!text.empty()) {
             text += ";";
         }
-        text += std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(rotation);
+        text += std::to_string(x) + "," + std::to_string(y);
     }
     return text;
 }
 
 // {
 //   責務: [check_line: 1行の期待値とC++の列挙結果を比べ、不一致を標準エラーへ出す]
-//   処理: [1: 行をタブで分けて種類・盤面・候補を読む 2: 盤面を作って列挙する 3: 集合の差分を求める 4: 差分があれば行番号・種類・差分を出す]
+//   処理: [1: 行をタブで分けて種類・盤面・旧版のセル集合の数・セル集合を読む 2: 数が一致するか確認する 3: 盤面を作って列挙し、候補のセル集合（重複除去）を求める 4: 2つの集合の差分を求め、差分があれば行番号・種類・件数・代表を出す]
 //   引数: [line: 1行の文字列 line_number: 1から始まる行番号]
 //   戻り値: [一致すればtrue、不一致なら false]
 //   副作用: [不一致の内容を標準エラーへ書く]
 //   エラー: [行の形式が不正なら std::invalid_argument が伝播する]
+//   補足: [旧版の生の候補数は比較しない。期待値はセル集合の集合として扱う]
 // }
 bool check_line(const std::string& line, std::size_t line_number) {
-    const std::size_t tab = line.find('\t');
-    if (tab == std::string::npos) {
-        throw std::invalid_argument("タブ区切りがない");
+    const std::vector<std::string> fields = split(line, '\t');
+    if (fields.size() != 4) {
+        throw std::invalid_argument("項目数が4ではない");
     }
-    const std::string left = line.substr(0, tab);
-    const std::string expected_text = line.substr(tab + 1);
-
-    const std::size_t space = left.find(' ');
-    const std::string kind_text = left.substr(0, space);
-    const std::string cells_text = space == std::string::npos ? std::string{} : left.substr(space + 1);
+    const std::string& kind_text = fields[0];
+    const std::string& board_text = fields[1];
+    const std::size_t expected_count = static_cast<std::size_t>(parse_int(fields[2]));
+    const std::vector<CellSet> expected_sets = parse_cell_sets(fields[3]);
+    if (expected_sets.size() != expected_count) {
+        throw std::invalid_argument("セル集合の数が一致しない");
+    }
 
     const PieceType kind = parse_kind(kind_text);
-    const Board board = build_board(parse_cells(cells_text));
-    const std::set<Candidate> expected = parse_candidates(expected_text);
-    const std::set<Candidate> actual = to_legacy_set(enumerate_reachable_placements(board, kind, kSpawnX, kSpawnY));
+    const Board board = build_board(parse_cell_set(board_text));
+    const std::vector<PlacementCandidate> candidates = enumerate_reachable_placements(board, kind, kSpawnX, kSpawnY);
 
-    std::set<Candidate> missing;
-    for (const Candidate& candidate : expected) {
-        if (actual.find(candidate) == actual.end()) {
-            missing.insert(candidate);
+    std::set<CellSet> expected(expected_sets.begin(), expected_sets.end());
+    std::set<CellSet> actual;
+    for (const PlacementCandidate& candidate : candidates) {
+        actual.insert(to_cell_set(kind, candidate));
+    }
+
+    std::vector<CellSet> missing;
+    for (const CellSet& cells : expected) {
+        if (actual.find(cells) == actual.end()) {
+            missing.push_back(cells);
         }
     }
-    std::set<Candidate> extra;
-    for (const Candidate& candidate : actual) {
-        if (expected.find(candidate) == expected.end()) {
-            extra.insert(candidate);
+    std::vector<CellSet> extra;
+    for (const CellSet& cells : actual) {
+        if (expected.find(cells) == expected.end()) {
+            extra.push_back(cells);
         }
     }
 
     if (missing.empty() && extra.empty()) {
         return true;
     }
-    std::fprintf(stderr, "不一致: 行=%zu 種類=%s 期待数=%zu 実際数=%zu\n", line_number, kind_text.c_str(),
-                 expected.size(), actual.size());
-    std::fprintf(stderr, "  不足（期待にあり実際になし）: %s\n", print_candidates(missing).c_str());
-    std::fprintf(stderr, "  余分（実際にあり期待になし）: %s\n", print_candidates(extra).c_str());
+    std::fprintf(stderr, "不一致: 行=%zu 種類=%s 期待セル集合数=%zu 実際セル集合数=%zu\n", line_number,
+                 kind_text.c_str(), expected.size(), actual.size());
+    std::fprintf(stderr, "  不足（期待にあり実際になし）: 件数=%zu", missing.size());
+    if (!missing.empty()) {
+        std::fprintf(stderr, " 代表=[%s]", print_cell_set(missing.front()).c_str());
+    }
+    std::fprintf(stderr, "\n");
+    std::fprintf(stderr, "  余分（実際にあり期待になし）: 件数=%zu", extra.size());
+    if (!extra.empty()) {
+        std::fprintf(stderr, " 代表=[%s]", print_cell_set(extra.front()).c_str());
+    }
+    std::fprintf(stderr, "\n");
     return false;
 }
 
 } // namespace
 
 // {
-//   責務: [main: 到達可能配置の期待値データと、C++の列挙結果を照合する]
+//   責務: [main: 到達可能配置の期待値データと、C++の列挙結果のセル集合を照合する]
 //   処理: [1: データファイルを開く（argv[1]、無ければ既定のパス） 2: 各行を照合する 3: 不一致と読み取りエラーを数えて終了コードを決める]
 //   引数: [argc: 引数の数 argv: 引数。argv[1]があればデータファイルのパス]
 //   戻り値: [全行一致なら0、不一致または読み取りエラーがあれば1]
