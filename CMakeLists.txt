@@ -156,6 +156,15 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_cpu_readiness_selection_tests tests_cpp/cpu_readiness_selection_test.cpp         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_cpu_action_runner_tests tests_cpp/cpu_action_runner_test.cpp         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_benchmark_report_tests tests_cpp/benchmark_report_test.cpp         kadoka_tetris_runtime)
+    # 照合テストはデータのパスを引数で受けるため、ヘルパーを使わず登録する。
+    add_executable(kadoka_tetris_tspin_golden_tests tests_cpp/tspin_golden_test.cpp)
+    target_compile_options(kadoka_tetris_tspin_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_tspin_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_tspin_golden_tests COMMAND kadoka_tetris_tspin_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/tspin_golden.txt)
+    add_executable(kadoka_tetris_pc_golden_tests tests_cpp/pc_golden_test.cpp)
+    target_compile_options(kadoka_tetris_pc_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_pc_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_pc_golden_tests COMMAND kadoka_tetris_pc_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/pc_golden.txt)
     kadoka_add_cpp_test(kadoka_tetris_lookahead_search_tests tests_cpp/lookahead_search_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_search_profile_tests tests_cpp/search_profile_test.cpp
