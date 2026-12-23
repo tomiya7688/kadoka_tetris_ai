@@ -1,5 +1,6 @@
 #include "kadoka/tetris/cpu_controller.hpp"
 
+#include "kadoka/tetris/cpu_reachable_search.hpp"
 #include "kadoka/tetris/lookahead_search.hpp"
 
 #include <cmath>
@@ -145,10 +146,11 @@ void test_neutral_equals_base() {
 
 // {
 //   責務: [test_easy_profile: 弱い段階で深さ1・行動間隔6となり、現在のミノだけで配置を選ぶことを確認する]
-//   処理: [1: Easy で決定を得る 2: 行動間隔が6であることを確認する 3: 配置が現在のミノだけの最良配置と一致することを確認する]
+//   処理: [1: Easy で決定を得る 2: 行動間隔が6であることを確認する 3: 配置が出発点から到達可能な配置のうち最良のものと一致することを確認する]
 //   引数: []
 //   戻り値: [なし]
 //   副作用: [不一致の場合は失敗数を増やし、標準エラーへ出力する]
+//   補足: [深さ1の根の候補は、ハードドロップ候補ではなく到達可能配置へ切り替えたため、期待値も best_placement_reachable で求める。出発点は ((盤面の幅 - 4) / 2, 0) で、GameState::spawn と同じ位置]
 // }
 void test_easy_profile() {
     const Board board;
@@ -160,7 +162,9 @@ void test_easy_profile() {
     expect_true("easy.interval", decision.action_interval_ticks == 6);
     expect_true("easy.has_placement", decision.placement.has_value());
     if (decision.placement) {
-        const auto expected = best_placement(board, PieceType::T, scale_board_weights(base, decision.mode));
+        const int spawn_x = (board.width() - 4) / 2;
+        const auto expected =
+            best_placement_reachable(board, PieceType::T, spawn_x, 0, scale_board_weights(base, decision.mode));
         expect_true("easy.placement_has_expected", expected.has_value());
         if (expected) {
             expect_true("easy.placement_candidate", decision.placement->placement == expected->placement);
