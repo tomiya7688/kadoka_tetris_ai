@@ -1,0 +1,396 @@
+#include "kadoka/tetris/board_evaluator.hpp"
+#include "kadoka/tetris/search_profile.hpp"
+#include "kadoka/tetris/runtime/benchmark_report.hpp"
+#include "kadoka/tetris/runtime/benchmark_runner.hpp"
+
+#include <charconv>
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+namespace {
+
+using kadoka::tetris::BoardWeights;
+using kadoka::tetris::CpuStrength;
+using kadoka::tetris::runtime::BenchmarkGameResult;
+using kadoka::tetris::runtime::BenchmarkSingleReport;
+using kadoka::tetris::runtime::EvaluatorReport;
+using kadoka::tetris::runtime::GameReport;
+using kadoka::tetris::runtime::ProfileReport;
+using kadoka::tetris::runtime::SummaryReport;
+
+/*
+{
+  "責務": { "CliOptions": "コマンドラインから受け取った実行条件を保持する" },
+  "フィールド": {
+    "strength": "CPUの強さ（既定は easy）",
+    "games": "ゲーム数（1以上、既定は 10）",
+    "seed": "先頭ゲームの seed。ゲームごとに seed + i を使う（既定は 1）",
+    "max_pieces": "1ゲームの配置数上限（1以上、既定は 100）"
+  },
+  "補足": ["値型として扱い、副作用はない"]
+}
+*/
+struct CliOptions {
+    CpuStrength strength = CpuStrength::Easy;
+    int games = 10;
+    std::uint64_t seed = 1;
+    int max_pieces = 100;
+};
+
+/*
+{
+  "責務": { "usage_text": "使い方の文字列を返す" },
+  "処理": ["オプション名、既定値、強さの選択肢を1つの文字列にまとめる"],
+  "引数": {},
+  "戻り値": { "text": "使い方の文字列（末尾に改行を含む）" },
+  "副作用": "なし",
+  "エラー": "なし",
+  "補足": ["不正な引数の時に標準エラーへ出す"]
+}
+*/
+std::string usage_text() {
+    return "使い方: kadoka_tetris_benchmark [--strength easy|normal|hard] [--games N] [--seed S] [--max-pieces M]\n"
+           "  --strength  CPUの強さ（既定 easy）\n"
+           "  --games     ゲーム数、1以上（既定 10）\n"
+           "  --seed      先頭ゲームの seed。ゲームごとに seed + i を使う（既定 1）\n"
+           "  --max-pieces 1ゲームの配置数上限、1以上（既定 100）\n";
+}
+
+/*
+{
+  "責務": { "parse_strength": "強さの名前を CpuStrength へ対応付ける" },
+  "処理": ["easy・normal・hard の名前だけを受け付ける", "それ以外は例外にする"],
+  "引数": { "name": "強さの名前" },
+  "戻り値": { "strength": "対応する CpuStrength" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "名前が easy・normal・hard のいずれでもない場合" },
+  "補足": ["大文字小文字は区別する"]
+}
+*/
+CpuStrength parse_strength(std::string_view name) {
+    if (name == "easy") {
+        return CpuStrength::Easy;
+    }
+    if (name == "normal") {
+        return CpuStrength::Normal;
+    }
+    if (name == "hard") {
+        return CpuStrength::Hard;
+    }
+    throw std::invalid_argument("--strength は easy、normal、hard のいずれかです");
+}
+
+/*
+{
+  "責務": { "strength_name": "CpuStrength の名前を、出力に使う難易度名へ対応付ける" },
+  "処理": ["Easy は easy、Normal は normal、Hard は hard を返す", "定義外の値は hard と同じ扱いにしない（例外にする）"],
+  "引数": { "strength": "CPUの強さ" },
+  "戻り値": { "name": "難易度名" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "定義外の列挙値が渡された場合" },
+  "補足": ["難易度名は JSON の level と profile.name に使う"]
+}
+*/
+std::string strength_name(CpuStrength strength) {
+    switch (strength) {
+    case CpuStrength::Easy:
+        return "easy";
+    case CpuStrength::Normal:
+        return "normal";
+    case CpuStrength::Hard:
+        return "hard";
+    }
+    throw std::invalid_argument("未知の強さが指定されました");
+}
+
+/*
+{
+  "責務": { "parse_positive_int": "1以上の10進整数を文字列から読む" },
+  "処理": ["文字列全体を整数として読めた場合だけ値を返す", "1未満や int の範囲外、余分な文字を含む場合は例外にする"],
+  "引数": { "text": "読む文字列", "option": "エラーメッセージに出すオプション名" },
+  "戻り値": { "value": "読んだ整数（1以上）" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "整数として読めない、または1未満の場合" },
+  "補足": ["数字の前の符号は受け付けない"]
+}
+*/
+int parse_positive_int(std::string_view text, std::string_view option) {
+    int value = 0;
+    const char* first = text.data();
+    const char* last = text.data() + text.size();
+    const auto result = std::from_chars(first, last, value);
+    if (result.ec != std::errc{} || result.ptr != last || text.empty()) {
+        throw std::invalid_argument(std::string(option) + " は整数で指定してください");
+    }
+    if (value < 1) {
+        throw std::invalid_argument(std::string(option) + " は1以上で指定してください");
+    }
+    return value;
+}
+
+/*
+{
+  "責務": { "parse_seed": "符号なしの10進整数を seed として文字列から読む" },
+  "処理": ["文字列全体を uint64_t として読めた場合だけ値を返す", "負の値や範囲外、余分な文字を含む場合は例外にする"],
+  "引数": { "text": "読む文字列" },
+  "戻り値": { "seed": "読んだ seed" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "整数として読めない場合" },
+  "補足": ["0 も有効な seed とする"]
+}
+*/
+std::uint64_t parse_seed(std::string_view text) {
+    std::uint64_t value = 0;
+    const char* first = text.data();
+    const char* last = text.data() + text.size();
+    const auto result = std::from_chars(first, last, value);
+    if (result.ec != std::errc{} || result.ptr != last || text.empty()) {
+        throw std::invalid_argument("--seed は0以上の整数で指定してください");
+    }
+    return value;
+}
+
+/*
+{
+  "責務": { "parse_args": "コマンドライン引数を CliOptions へ読み取る" },
+  "処理": [
+    "--key value と --key=value の両方を受け付ける",
+    "既知のオプション（--strength、--games、--seed、--max-pieces）以外は例外にする",
+    "値が無いオプションは例外にする",
+    "各値を対応する型へ変換し、範囲外なら例外にする"
+  ],
+  "引数": { "argc": "引数の個数", "argv": "引数の配列" },
+  "戻り値": { "options": "読み取った実行条件" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "不正な引数、未知のオプション、値の欠落、範囲外の値の場合" },
+  "補足": ["--help と -h は呼び出し側で扱うため、ここでは未知のオプションとして扱う"]
+}
+*/
+CliOptions parse_args(int argc, char** argv) {
+    CliOptions options;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg(argv[i]);
+        if (arg.substr(0, 2) != "--") {
+            throw std::invalid_argument("不明な引数です: " + std::string(arg));
+        }
+
+        // "--key=value" の形式なら = で分け、そうでなければ次の引数を値とする
+        std::string_view key = arg;
+        std::string_view value;
+        bool has_value = false;
+        const auto eq = arg.find('=');
+        if (eq != std::string_view::npos) {
+            key = arg.substr(0, eq);
+            value = arg.substr(eq + 1);
+            has_value = true;
+        }
+        if (!has_value) {
+            if (i + 1 >= argc) {
+                throw std::invalid_argument(std::string(key) + " の値がありません");
+            }
+            value = argv[++i];
+        }
+
+        if (key == "--strength") {
+            options.strength = parse_strength(value);
+        } else if (key == "--games") {
+            options.games = parse_positive_int(value, "--games");
+        } else if (key == "--seed") {
+            options.seed = parse_seed(value);
+        } else if (key == "--max-pieces") {
+            options.max_pieces = parse_positive_int(value, "--max-pieces");
+        } else {
+            throw std::invalid_argument("不明なオプションです: " + std::string(key));
+        }
+    }
+    return options;
+}
+
+/*
+{
+  "責務": { "build_summary": "全ゲームの結果から単独ベンチマークの summary を集計する" },
+  "処理": [
+    "総配置数と総消去行数を、各ゲームの値の合計にする",
+    "ゲームオーバー数は game_over が真のゲームの数にする",
+    "1ゲームあたりの平均は合計をゲーム数で割る",
+    "配置あたりの消去行数は総消去行数を総配置数で割る（配置が0の時は0）",
+    "設計書に集計の定義が無い項目は既定値の0のままにする"
+  ],
+  "引数": { "results": "各ゲームの結果（1件以上）" },
+  "戻り値": { "summary": "集計値（SummaryReport）" },
+  "副作用": "なし",
+  "エラー": "なし",
+  "補足": [
+    "攻撃量、T-Spin、パーフェクトクリア、B2B、最大コンボ、tick、判断時間、ピーク時の値は BenchmarkGameResult に無いため 0 のままにする",
+    "平均と割合は小数で扱う"
+  ]
+}
+*/
+SummaryReport build_summary(const std::vector<BenchmarkGameResult>& results) {
+    SummaryReport summary;
+    std::int64_t total_placements = 0;
+    std::int64_t total_lines = 0;
+    std::int64_t game_overs = 0;
+    for (const auto& r : results) {
+        total_placements += r.placements;
+        total_lines += r.lines;
+        if (r.game_over) {
+            ++game_overs;
+        }
+    }
+
+    const auto games = static_cast<double>(results.size());
+    summary.total_placements = total_placements;
+    summary.total_lines = total_lines;
+    summary.game_overs = game_overs;
+    summary.average_placements = static_cast<double>(total_placements) / games;
+    summary.average_lines = static_cast<double>(total_lines) / games;
+    if (total_placements > 0) {
+        summary.lines_per_placement = static_cast<double>(total_lines) / static_cast<double>(total_placements);
+    }
+    return summary;
+}
+
+/*
+{
+  "責務": { "build_game_report": "1ゲームの結果を GameReport へ写す" },
+  "処理": [
+    "配置数、消去行数、ゲームオーバー、上限到達、終了時の盤面指標を写す",
+    "配置あたりの消去行数は配置が0の時は0とする",
+    "設計書に定義が無い項目（攻撃量、T-Spin など）は既定値の0のままにする"
+  ],
+  "引数": { "level": "難易度名", "seed": "このゲームの seed", "result": "ゲームの結果" },
+  "戻り値": { "game": "1ゲーム分の出力（GameReport）" },
+  "副作用": "なし",
+  "エラー": "なし",
+  "補足": ["終了時の盤面指標は、可視盤面の最大列高・穴数・凹凸を指す"]
+}
+*/
+GameReport build_game_report(const std::string& level, std::uint64_t seed, const BenchmarkGameResult& result) {
+    GameReport game;
+    game.level = level;
+    game.seed = static_cast<std::int64_t>(seed);
+    game.placements = result.placements;
+    game.lines = result.lines;
+    if (result.placements > 0) {
+        game.lines_per_placement = static_cast<double>(result.lines) / static_cast<double>(result.placements);
+    }
+    game.game_over = result.game_over;
+    game.reached_piece_limit = result.reached_piece_limit;
+    game.final_stack_height = result.final_metrics.stack_height;
+    game.final_holes = result.final_metrics.holes;
+    game.final_bumpiness = result.final_metrics.bumpiness;
+    return game;
+}
+
+/*
+{
+  "責務": { "build_report": "全ゲームの結果から単独ベンチマークの BenchmarkSingleReport を組み立てる" },
+  "処理": [
+    "mode は single-level、benchmark_schema_version は 3 とする",
+    "profile は強さに対応する探索プロファイルから作り、implementation_id は standard-visible-v5 とする",
+    "evaluator は既定の評価重み（BoardWeights の既定値）から作り、evaluator_id は visible-board-v1 とする",
+    "games は seed + i の順に、各ゲームの結果を並べる",
+    "summary は build_summary で集計する"
+  ],
+  "引数": { "options": "実行条件", "results": "各ゲームの結果（options.games 件）" },
+  "戻り値": { "report": "出力する単独ベンチマークの結果" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "強さが定義外の場合" },
+  "補足": ["run_benchmark_game は既定の BoardWeights を使うため、evaluator.weights も既定値を出す"]
+}
+*/
+BenchmarkSingleReport build_report(const CliOptions& options, const std::vector<BenchmarkGameResult>& results) {
+    BenchmarkSingleReport report;
+    const std::string level = strength_name(options.strength);
+    const auto profile = kadoka::tetris::search_profile_for(options.strength);
+
+    report.benchmark_schema_version = 3;
+    report.mode = "single-level";
+    report.level = level;
+    report.game_count = options.games;
+    report.max_pieces = options.max_pieces;
+
+    ProfileReport profile_report;
+    profile_report.implementation_id = "standard-visible-v5";
+    profile_report.name = level;
+    profile_report.search_depth = profile.search_depth;
+    profile_report.action_interval_ticks = profile.action_interval_ticks;
+    profile_report.lookahead_discount = profile.lookahead_discount;
+    report.profile = profile_report;
+
+    // 既定の評価重みを出力する（run_benchmark_game は既定の BoardWeights を使う）
+    const BoardWeights weights{};
+    EvaluatorReport evaluator;
+    evaluator.evaluator_id = "visible-board-v1";
+    evaluator.weights.cleared_lines = weights.cleared_lines;
+    evaluator.weights.aggregate_height = weights.aggregate_height;
+    evaluator.weights.max_height = weights.max_height;
+    evaluator.weights.holes = weights.holes;
+    evaluator.weights.covered_hole_cells = weights.covered_hole_cells;
+    evaluator.weights.bumpiness = weights.bumpiness;
+    report.evaluator = evaluator;
+
+    report.summary = build_summary(results);
+
+    report.games.reserve(results.size());
+    for (std::size_t i = 0; i < results.size(); ++i) {
+        const std::uint64_t seed = options.seed + static_cast<std::uint64_t>(i);
+        report.games.push_back(build_game_report(level, seed, results[i]));
+    }
+    return report;
+}
+
+} // namespace
+
+/*
+{
+  "責務": { "main": "単独ベンチマークの CLI を実行し、結果を JSON の1行として標準出力へ出す" },
+  "処理": [
+    "引数を読み、不正なら使い方を標準エラーに出して終了コード2を返す",
+    "games 回、seed + i を使って run_benchmark_game を実行する",
+    "結果を build_report で集計し、benchmark_report_to_json で1行の JSON にして標準出力へ出す"
+  ],
+  "引数": { "argc": "引数の個数", "argv": "引数の配列（--strength、--games、--seed、--max-pieces）" },
+  "戻り値": { "exit_code": "成功なら0、不正な引数なら2、実行時の例外なら1" },
+  "副作用": { "標準出力": "JSON を1行出す", "標準エラー": "不正な引数や実行時の例外のメッセージを出す" },
+  "エラー": { "終了コード2": "不正な引数の場合", "終了コード1": "実行時に例外が発生した場合" },
+  "補足": ["--help または -h は使い方を標準出力に出し、終了コード0を返す"]
+}
+*/
+int main(int argc, char** argv) {
+    if (argc == 2 && (std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h")) {
+        std::cout << usage_text();
+        return 0;
+    }
+
+    CliOptions options;
+    try {
+        options = parse_args(argc, argv);
+    } catch (const std::invalid_argument& e) {
+        std::cerr << e.what() << '\n' << usage_text();
+        return 2;
+    }
+
+    try {
+        // ゲームごとに seed + i を使い、同じ入力には同じ結果を返す
+        std::vector<BenchmarkGameResult> results;
+        results.reserve(static_cast<std::size_t>(options.games));
+        for (int i = 0; i < options.games; ++i) {
+            const std::uint64_t seed = options.seed + static_cast<std::uint64_t>(i);
+            results.push_back(kadoka::tetris::runtime::run_benchmark_game(seed, options.strength, options.max_pieces));
+        }
+
+        const BenchmarkSingleReport report = build_report(options, results);
+        std::cout << kadoka::tetris::runtime::benchmark_report_to_json(report) << '\n';
+    } catch (const std::exception& e) {
+        std::cerr << "ベンチマークの実行に失敗しました: " << e.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

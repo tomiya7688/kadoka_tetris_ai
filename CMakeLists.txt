@@ -169,6 +169,12 @@ if(BUILD_TESTING)
     add_test(NAME kadoka_tetris_pc_golden_tests COMMAND kadoka_tetris_pc_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/pc_golden.txt)
     kadoka_add_cpp_test(kadoka_tetris_input_file_loader_tests tests_cpp/input_file_loader_test.cpp         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_benchmark_runner_tests tests_cpp/benchmark_runner_test.cpp         kadoka_tetris_runtime)
+    add_executable(kadoka_tetris_benchmark_cli app/benchmark/main_benchmark.cpp)
+    target_link_libraries(kadoka_tetris_benchmark_cli PRIVATE kadoka_tetris_runtime)
+    add_executable(kadoka_tetris_reachable_golden_tests tests_cpp/reachable_golden_test.cpp)
+    target_compile_options(kadoka_tetris_reachable_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_reachable_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_reachable_golden_tests COMMAND kadoka_tetris_reachable_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/reachable_golden.txt)
     kadoka_add_cpp_test(kadoka_tetris_lookahead_search_tests tests_cpp/lookahead_search_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_search_profile_tests tests_cpp/search_profile_test.cpp
