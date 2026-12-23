@@ -38,17 +38,20 @@ Board place_and_clear(const Board& board, PieceType kind, const PlacementCandida
 
 // {
 //   責務: [best_future_value: 次のミノ next[index] の最良の先読み評価点を、再帰的に求める]
-//   処理: [1: next[index] の配置候補が無ければ旧版の値 -1000000.0 を返す 2: 候補ごとに消去後の盤面を評価し、depthが2以上でnextが残るなら再帰の値に割引率を掛けて加える 3: 最良の評価点を返す]
+//   処理: [1: next[index] を出発点 ((盤面の幅 - 4) / 2, 0) から到達可能な配置候補を列挙し、無ければ旧版の値 -1000000.0 を返す 2: 候補ごとに消去後の盤面を評価し、depthが2以上でnextが残るなら再帰の値に割引率を掛けて加える 3: 最良の評価点を返す]
 //   引数: [board: 先読みの起点となる盤面（変更しない） next: 先読みするミノの列 index: next内の現在位置 depth: 残りの探索の深さ（1以上） weights: 盤面評価の重み lookahead_discount: 割引率]
 //   戻り値: [next[index]を置いた後の最良の評価点（割引込み）]
 //   副作用: [なし]
 //   エラー: [配置や評価で std::invalid_argument が伝播することがある]
-//   補足: [呼び出し元が index < next.size() かつ depth >= 1 を保証する]
+//   補足: [次のミノの候補も根と同じく到達可能配置（enumerate_reachable_placements）にそろえる。呼び出し元が index < next.size() かつ depth >= 1 を保証する]
 // }
 double best_future_value(const Board& board, const std::vector<PieceType>& next, std::size_t index, int depth,
                          const BoardWeights& weights, double lookahead_discount) {
     const PieceType kind = next[index];
-    const std::vector<PlacementCandidate> candidates = enumerate_hard_drop_placements(board, kind);
+    // 次のミノの出発点も GameState::spawn と同じ位置にする。
+    const int spawn_x = (board.width() - 4) / 2;
+    const int spawn_y = 0;
+    const std::vector<PlacementCandidate> candidates = enumerate_reachable_placements(board, kind, spawn_x, spawn_y);
     if (candidates.empty()) {
         return kNoPlacementValue;
     }
@@ -79,8 +82,8 @@ double best_future_value(const Board& board, const std::vector<PieceType>& next,
 //   引数: [board: 配置先の盤面（変更しない） current: 操作中ミノの種類 next: 先読みする次のミノの列 weights: 盤面評価の重み depth: 探索の深さ（1以上） lookahead_discount: 先読みの評価点に掛ける割引率]
 //   戻り値: [最良候補と評価点の組。置ける候補が無ければstd::nullopt]
 //   副作用: [なし]
-//   エラー: [depthが0以下ならstd::invalid_argumentを送出する。未知のミノ種類はenumerate_hard_drop_placementsから伝播する]
-//   補足: [根の候補は横移動と回転キックで到達できる配置（enumerate_reachable_placements）。次のミノの候補は従来どおりハードドロップ候補。depth=1またはnextが空のときは best_placement_reachable と同じ結果になる。出発点は GameState::spawn と同じ ((盤面の幅 - 4) / 2, 0)。旧Python版 visible_placement_planner.py の choose と _best_future_score の式に合わせている。ホールドは扱わない]
+//   エラー: [depthが0以下ならstd::invalid_argumentを送出する。未知のミノ種類はenumerate_reachable_placementsから伝播する]
+//   補足: [根の候補は横移動と回転キックで到達できる配置（enumerate_reachable_placements）。次のミノの候補も到達可能配置（同じ出発点から列挙）。depth=1またはnextが空のときは best_placement_reachable と同じ結果になる。出発点は GameState::spawn と同じ ((盤面の幅 - 4) / 2, 0)。旧Python版 visible_placement_planner.py の choose と _best_future_score の式に合わせている。ホールドは扱わない]
 // }
 std::optional<ScoredPlacement> best_placement_lookahead(const Board& board, PieceType current,
                                                         const std::vector<PieceType>& next, const BoardWeights& weights,

@@ -59,7 +59,7 @@ void expect_same_as_best_placement(const std::optional<ScoredPlacement>& expecte
 
 // {
 //   責務: [main: 先読み探索の純関数としての性質を検証する]
-//   処理: [1: depth=1 と next が空の depth=2 が best_placement_reachable と一致することを確認する 2: depth=2 の評価点が、到達可能な根の基礎点と次のミノの最良値（ハードドロップ）の割引加算に一致することを独立計算で確認する 3: 置けない盤面でnulloptになることを確認する 4: 入力の盤面と不正な深さの扱いを確認する]
+//   処理: [1: depth=1 と next が空の depth=2 が best_placement_reachable と一致することを確認する 2: depth=2 の評価点が、到達可能な根の基礎点と次のミノの到達可能配置の最良値の割引加算に一致することを独立計算で確認する 3: 置けない盤面でnulloptになることを確認する 4: 入力の盤面と不正な深さの扱いを確認する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -102,7 +102,8 @@ int main() {
     }
 
     // depth=2 で next があるとき、各候補の評価点は「基礎点 + 割引率 × 次のミノの最良値」になる。
-    // 根はテスト側で enumerate_reachable_placements から得て、次のミノはハードドロップで求める。
+    // 根と次のミノは、どちらもテスト側で enumerate_reachable_placements から得る。
+    // 次のミノの出発点は盤面の幅から求める GameState::spawn と同じ位置。
     // 期待値はテスト側で候補ごとに独立に求め、列挙順の先頭で最良を選ぶ。
     for (const Board& board : boards) {
         const int spawn_x = (board.width() - 4) / 2;
@@ -114,7 +115,8 @@ int main() {
                 const Board after = place_on_copy(board, kind, candidate);
                 double future = 0.0;
                 bool has_future = false;
-                for (const PlacementCandidate& next_candidate : enumerate_hard_drop_placements(after, PieceType::O)) {
+                for (const PlacementCandidate& next_candidate :
+                     enumerate_reachable_placements(after, PieceType::O, spawn_x, spawn_y)) {
                     const double value = score_board(place_on_copy(after, PieceType::O, next_candidate), weights);
                     if (!has_future || value > future) {
                         future = value;
