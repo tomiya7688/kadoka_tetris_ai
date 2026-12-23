@@ -2,8 +2,10 @@
 
 #include "kadoka/tetris/active_piece.hpp"
 #include "kadoka/tetris/board_scoring.hpp"
+#include "kadoka/tetris/cpu_reachable_search.hpp"
 #include "kadoka/tetris/cpu_search.hpp"
 #include "kadoka/tetris/placement_search.hpp"
+#include "kadoka/tetris/reachable_placement.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -57,7 +59,7 @@ void expect_same_as_best_placement(const std::optional<ScoredPlacement>& expecte
 
 // {
 //   責務: [main: 先読み探索の純関数としての性質を検証する]
-//   処理: [1: depth=1 と next が空の depth=2 が best_placement と一致することを確認する 2: depth=2 の評価点が、基礎点と次のミノの最良値の割引加算に一致することを独立計算で確認する 3: 置けない盤面でnulloptになることを確認する 4: 入力の盤面と不正な深さの扱いを確認する]
+//   処理: [1: depth=1 と next が空の depth=2 が best_placement_reachable と一致することを確認する 2: depth=2 の評価点が、到達可能な根の基礎点と次のミノの最良値（ハードドロップ）の割引加算に一致することを独立計算で確認する 3: 置けない盤面でnulloptになることを確認する 4: 入力の盤面と不正な深さの扱いを確認する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -78,11 +80,16 @@ int main() {
     const std::vector<PieceType> one_next{PieceType::O};
     const std::vector<PieceType> two_next{PieceType::T, PieceType::I};
 
+    // 根の候補は到達可能配置に切り替えたため、期待値は best_placement（ハードドロップ）ではなく
+    // best_placement_reachable で求める。出発点は GameState::spawn と同じ ((盤面の幅 - 4) / 2, 0)。
     for (const Board& board : boards) {
+        const int spawn_x = (board.width() - 4) / 2;
+        const int spawn_y = 0;
         for (const PieceType kind : kinds) {
-            const std::optional<ScoredPlacement> base = best_placement(board, kind, weights);
+            const std::optional<ScoredPlacement> base =
+                best_placement_reachable(board, kind, spawn_x, spawn_y, weights);
 
-            // depth=1 は次のミノがあっても best_placement と同じ結果になる。
+            // depth=1 は次のミノがあっても best_placement_reachable と同じ結果になる。
             expect_same_as_best_placement(base, best_placement_lookahead(board, kind, {}, weights, 1, discount));
             expect_same_as_best_placement(base, best_placement_lookahead(board, kind, two_next, weights, 1, discount));
 
@@ -95,12 +102,15 @@ int main() {
     }
 
     // depth=2 で next があるとき、各候補の評価点は「基礎点 + 割引率 × 次のミノの最良値」になる。
+    // 根はテスト側で enumerate_reachable_placements から得て、次のミノはハードドロップで求める。
     // 期待値はテスト側で候補ごとに独立に求め、列挙順の先頭で最良を選ぶ。
     for (const Board& board : boards) {
+        const int spawn_x = (board.width() - 4) / 2;
+        const int spawn_y = 0;
         for (const PieceType kind : kinds) {
             bool has_expected = false;
             ScoredPlacement expected{};
-            for (const PlacementCandidate& candidate : enumerate_hard_drop_placements(board, kind)) {
+            for (const PlacementCandidate& candidate : enumerate_reachable_placements(board, kind, spawn_x, spawn_y)) {
                 const Board after = place_on_copy(board, kind, candidate);
                 double future = 0.0;
                 bool has_future = false;

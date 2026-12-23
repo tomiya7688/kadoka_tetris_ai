@@ -10,13 +10,12 @@
 #include "kadoka/tetris/runtime/headless_runtime.hpp"
 #include "kadoka/tetris/runtime/input_bindings.hpp"
 #include "kadoka/tetris/runtime/input_config.hpp"
+#include "kadoka/tetris/runtime/input_file_loader.hpp"
 
 #include <cctype>
 #include <exception>
 #include <filesystem>
-#include <fstream>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -81,123 +80,6 @@ static bool parse_frame_limit(int argc, char* argv[], std::int64_t* out_frames) 
 
 /*
 {
-  "責務": { "normalize_key_name": "キー名の前後のASCII空白を除き、小文字に変換する" },
-  "処理": [
-    "前後の空白（半角スペース・タブ・改行類）を除く",
-    "残りの各文字を unsigned char 経由で小文字にする"
-  ],
-  "引数": { "name": "正規化するキー名" },
-  "戻り値": { "normalized": "正規化したキー名。空白だけの入力は空文字" },
-  "補足": ["rt::action_for_key と同じ規則で、input.json のキー名と SDL のキー名を比べるために使う"]
-}
-*/
-static std::string normalize_key_name(std::string_view name) {
-    // 前後の空白の位置を探し、空白だけなら空を返す
-    const std::size_t first = name.find_first_not_of(" \t\r\n\f\v");
-    if (first == std::string_view::npos) {
-        return {};
-    }
-    const std::size_t last = name.find_last_not_of(" \t\r\n\f\v");
-    std::string normalized(name.substr(first, last - first + 1));
-    // 負の値による未定義動作を避けるため unsigned char へ変換してから小文字にする
-    for (char& c : normalized) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    return normalized;
-}
-
-/*
-{
-  "責務": { "load_player0_key_config": "input.json を読んで検証し、player 0 のキー割当を返す。使えない時は空を返す" },
-  "処理": [
-    "作業ディレクトリを基点に resolve_data_root と config_dir で設定ディレクトリを求め、input.json のパスを組み立てる",
-    "input.json が存在しなければ何も出さずに空を返す",
-    "存在するのに通常ファイルとして読めない、または parse_input_config が失敗したら、理由を1行標準エラーに出して空を返す",
-    "読めて検証に通ったら player 0 のキー割当を返す"
-  ],
-  "引数": {},
-  "戻り値": { "keys": "player 0 の7操作のキー割当。空なら既定の割当（rt::action_for_key）を使う" },
-  "副作用": { "標準エラー": "パスの決定・読込・検証に失敗した時に理由を1行出す。ファイルは作成も書換えもしない" },
-  "補足": ["input.json が無い場合は、従来どおり既定の割当で動く"]
-}
-*/
-static std::optional<rt::PlayerKeyConfig> load_player0_key_config() {
-    // 設定ディレクトリのパスを作る。作業ディレクトリが取れない場合は既定の割当を使う
-    std::string path;
-    try {
-        const std::string root =
-            rt::resolve_data_root(std::nullopt, false, std::string{}, std::filesystem::current_path().string());
-        path = rt::config_dir(root) + "/input.json";
-    } catch (const std::exception& e) {
-        std::fprintf(stderr, "input.json の場所を決められないため既定の割当を使います: %s\n", e.what());
-        return std::nullopt;
-    }
-
-    // ファイルの有無を確認する。無ければ従来どおり既定の割当を使う
-    std::error_code ec;
-    const bool present = std::filesystem::exists(path, ec);
-    if (ec) {
-        std::fprintf(stderr, "input.json を確認できないため既定の割当を使います: %s\n", path.c_str());
-        return std::nullopt;
-    }
-    if (!present) {
-        return std::nullopt;
-    }
-
-    // 通常ファイルとして開けるかを確かめてから全体を読む
-    const bool regular = std::filesystem::is_regular_file(path, ec) && !ec;
-    std::ifstream in(path, std::ios::binary);
-    if (!regular || !in) {
-        std::fprintf(stderr, "input.json を読めないため既定の割当を使います: %s\n", path.c_str());
-        return std::nullopt;
-    }
-    std::ostringstream buffer;
-    buffer << in.rdbuf();
-
-    // 検証に通った設定のうち player 0 の割当を返す。失敗時は理由を出して既定の割当を使う
-    try {
-        const rt::InputConfig config = rt::parse_input_config(buffer.str());
-        return config.players[0];
-    } catch (const std::exception& e) {
-        std::fprintf(stderr, "input.json の検証に失敗したため既定の割当を使います: %s\n", e.what());
-        return std::nullopt;
-    }
-}
-
-/*
-{
-  "責務": { "action_for_config_key": "読み込んだ player 0 のキー割当から、キー名に対応する意味操作を引く" },
-  "処理": [
-    "キー名と割当のキー名を normalize_key_name で正規化し、キー名が空なら空を返す",
-    "添字0から6の操作を順に、割当のキー名と正規化後の値が一致するか調べる",
-    "一致した最初の操作を返す"
-  ],
-  "引数": {
-    "keys": "player 0 の7操作のキー割当",
-    "key_name": "SDL から得たキー名（大文字小文字と前後の空白は無視する）"
-  },
-  "戻り値": { "action": "割り当てられた意味操作。割り当てが無ければ空" },
-  "補足": ["割当のキー名は parse_input_config が空でないことを確認済みである"]
-}
-*/
-static std::optional<rt::SemanticAction> action_for_config_key(const rt::PlayerKeyConfig& keys,
-                                                               std::string_view key_name) {
-    // 比較用にキー名を正規化する
-    const std::string normalized = normalize_key_name(key_name);
-    if (normalized.empty()) {
-        return std::nullopt;
-    }
-    // 操作の添字順に割当を調べ、最初に一致した操作を返す
-    for (std::size_t i = 0; i < rt::kSemanticActionCount; ++i) {
-        if (normalize_key_name(keys.key_names[i]) == normalized) {
-            return static_cast<rt::SemanticAction>(i);
-        }
-    }
-    return std::nullopt;
-}
-
-/*
-{
   "責務": "SDL の初期化、ウィンドウとレンダラの作成、描画ループの実行、後始末までを行う",
   "処理": [
     "input.json を読み、使えれば player 0 のキー割当に使う（使えなければ既定の割当）",
@@ -223,8 +105,21 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
-    // input.json が使えれば player 0 の割当に使う。使えない時は既定の割当（rt::action_for_key）で続行する
-    const std::optional<rt::PlayerKeyConfig> player0_keys = load_player0_key_config();
+    // input.json の設定ディレクトリを求め、読込結果を受けて player 0 の割当を決める。
+    // 使えない時は既定の割当（rt::action_for_key）で続行し、失敗した時だけ理由を1行標準エラーに出す
+    std::optional<rt::PlayerKeyConfig> player0_keys;
+    try {
+        const std::string root =
+            rt::resolve_data_root(std::nullopt, false, std::string{}, std::filesystem::current_path().string());
+        const rt::InputFileLoadResult loaded = rt::load_player0_key_config(rt::config_dir(root));
+        if (loaded.status == rt::InputFileStatus::kLoaded) {
+            player0_keys = loaded.keys;
+        } else if (loaded.status == rt::InputFileStatus::kFailed) {
+            std::fprintf(stderr, "%s。既定の割当を使います\n", loaded.reason.c_str());
+        }
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "input.json の場所を決められないため既定の割当を使います: %s\n", e.what());
+    }
 
     // 映像系のみを初期化する
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -292,7 +187,7 @@ int main(int argc, char* argv[]) {
                 if (name == "p") {
                     paused = !paused;
                 } else if (!paused) {
-                    const auto action = player0_keys.has_value() ? action_for_config_key(*player0_keys, name)
+                    const auto action = player0_keys.has_value() ? rt::action_for_config_key(*player0_keys, name)
                                                                  : rt::action_for_key(0, name);
                     if (action.has_value()) {
                         runtime.submit({0, runtime.current_tick(), sequence++, *action});

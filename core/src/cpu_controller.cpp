@@ -13,7 +13,7 @@ namespace kadoka::tetris {
   "処理": [
     "強さから探索プロファイルを得て、その探索の深さを検査する",
     "状況から攻守モードを選び、基礎の重みをそのモードの倍率で調整する",
-    "探索の深さが2以上なら次のミノを使う先読みで、ハードドロップ候補から最良の配置を選ぶ",
+    "探索の深さが2以上なら、到達可能な配置（横移動と回転キック）を根の候補として、次のミノを使う先読みで最良の配置を選ぶ",
     "探索の深さが1なら、出発点から到達可能な配置（横移動と回転キック）から最良の配置を選ぶ",
     "攻守モードの重み・行動間隔を決定へ詰めて返す"
   ],
@@ -35,7 +35,7 @@ namespace kadoka::tetris {
     "置ける候補が無い場合は placement が空になり、例外は送出しない",
     "行動間隔は search_profile_for の値をそのまま返す",
     "深さ1の出発点は GameState::spawn と同じ ((盤面の幅 - 4) / 2, 0) とする",
-    "深さ2以上の先読みの根の候補は未対応のため、今はハードドロップ候補のままにする（到達可能配置への切替は別作業）",
+    "深さ2以上の先読みの根の候補も到達可能な配置（横移動と回転キック）とし、深さ1と同じ候補集合を使う（次のミノの候補はハードドロップ候補のまま）",
     "ホールドは扱わない"
   ]
 }
@@ -57,7 +57,7 @@ CpuDecision decide_cpu(const Board& board, PieceType current, const std::vector<
     decision.mode_weights = mode_weights(mode);
     decision.action_interval_ticks = profile.action_interval_ticks;
 
-    // 深さが2以上なら次のミノを使う先読みで選ぶ。根の候補は未対応のため、従来どおりハードドロップ候補のままにする。
+    // 深さが2以上なら次のミノを使う先読みで選ぶ。根の候補は到達可能な配置とし、次のミノの候補はハードドロップ候補のままにする。
     if (profile.search_depth >= 2) {
         decision.placement = best_placement_lookahead(board, current, next, scaled_weights, profile.search_depth,
                                                       profile.lookahead_discount);

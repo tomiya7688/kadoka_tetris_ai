@@ -74,6 +74,7 @@ add_library(kadoka_tetris_runtime
     runtime/src/observation.cpp
     runtime/src/benchmark_report.cpp
     runtime/src/cpu_action_runner.cpp
+    runtime/src/input_file_loader.cpp
     core/src/placement_actions.cpp
 )
 
@@ -165,6 +166,7 @@ if(BUILD_TESTING)
     target_compile_options(kadoka_tetris_pc_golden_tests PRIVATE -UNDEBUG)
     target_link_libraries(kadoka_tetris_pc_golden_tests PRIVATE kadoka_tetris_core)
     add_test(NAME kadoka_tetris_pc_golden_tests COMMAND kadoka_tetris_pc_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/pc_golden.txt)
+    kadoka_add_cpp_test(kadoka_tetris_input_file_loader_tests tests_cpp/input_file_loader_test.cpp         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_lookahead_search_tests tests_cpp/lookahead_search_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_search_profile_tests tests_cpp/search_profile_test.cpp
