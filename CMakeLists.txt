@@ -35,6 +35,9 @@ add_library(kadoka_tetris_core
     core/src/versus_mode.cpp
     core/src/search_profile.cpp
     core/src/lookahead_search.cpp
+    core/src/benchmark_metrics.cpp
+    core/src/cpu_reachable_search.cpp
+    core/src/cpu_readiness_selection.cpp
     core/src/reachable_placement.cpp
     core/src/tspin_readiness.cpp
     core/src/perfect_clear_readiness.cpp
@@ -69,6 +72,8 @@ add_library(kadoka_tetris_runtime
     runtime/src/cpu_weights.cpp
     runtime/src/headless_runtime.cpp
     runtime/src/observation.cpp
+    runtime/src/benchmark_report.cpp
+    runtime/src/cpu_action_runner.cpp
     core/src/placement_actions.cpp
 )
 
@@ -146,6 +151,11 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_cpu_controller_tests tests_cpp/cpu_controller_test.cpp         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_placement_actions_tests tests_cpp/placement_actions_test.cpp         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_status_layout_tests tests_cpp/status_layout_test.cpp         kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_benchmark_metrics_tests tests_cpp/benchmark_metrics_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_reachable_search_tests tests_cpp/cpu_reachable_search_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_readiness_selection_tests tests_cpp/cpu_readiness_selection_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_action_runner_tests tests_cpp/cpu_action_runner_test.cpp         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_benchmark_report_tests tests_cpp/benchmark_report_test.cpp         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_lookahead_search_tests tests_cpp/lookahead_search_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_search_profile_tests tests_cpp/search_profile_test.cpp

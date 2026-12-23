@@ -7,3 +7,4 @@ date,model,count,label
 2026-12-20,haiku,1,U4: 探索の深さプロファイルの純関数（旧 standard_cpu_profile の値）
 2026-12-23,haiku,1,U6: 先読み探索の純関数 best_placement_lookahead（旧 visible_placement_planner の choose と _root_options）
 2026-12-23,haiku,8,"並列8件: A到達配置, B Tスピン準備度, C PC準備度, D攻撃文脈, E操作列, F SDL HUD等, H CPU制御入口, I ベンチマーク設計書"
+2026-12-23,haiku,8,"並列8件: A1到達探索, A2準備度の重み, A3得点レベルAPI, A4操作列の実行, A5ベンチ盤面指標, A6ベンチ出力, A7Tスピン照合, A8PC照合"
