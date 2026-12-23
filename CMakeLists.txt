@@ -34,6 +34,7 @@ add_library(kadoka_tetris_core
     core/src/cpu_search.cpp
     core/src/versus_mode.cpp
     core/src/search_profile.cpp
+    core/src/lookahead_search.cpp
     core/src/attack_planner.cpp
     core/src/placement_rules.cpp
     core/src/combat_rules.cpp
@@ -131,6 +132,8 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_placement_search_tests tests_cpp/placement_search_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_placement_clear_tests tests_cpp/placement_clear_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_lookahead_search_tests tests_cpp/lookahead_search_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_search_profile_tests tests_cpp/search_profile_test.cpp
         kadoka_tetris_core)

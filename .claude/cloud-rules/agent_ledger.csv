@@ -5,3 +5,4 @@ date,model,count,label
 2026-12-20,haiku,3,"R1 攻守切替, R2 探索の深さ, R3 CPUテスト所在（読み取りのみ）"
 2026-12-20,haiku,1,U3: 攻守切替の純関数 versus_mode（規則は旧 versus_standard_cpu_strategy の _select_mode）
 2026-12-20,haiku,1,U4: 探索の深さプロファイルの純関数（旧 standard_cpu_profile の値）
+2026-12-23,haiku,1,U6: 先読み探索の純関数 best_placement_lookahead（旧 visible_placement_planner の choose と _root_options）
