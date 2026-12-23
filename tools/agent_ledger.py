@@ -3,7 +3,9 @@
 
 使い方:
   python3 tools/agent_ledger.py record <haiku|sonnet|opus> <件数> <内容>
-      起動前に実行する。sonnet/opus で比率が上限を超える場合は記録せず終了コード1にする。
+      起動前に実行する。1回の記録は1回の並列起動（同じメッセージで同時に起動する一式）に対応する。
+      件数が8未満の記録は拒否する（終了コード1）。依存しない単位が8件に届くまで分けて切り出してから起動する。
+      sonnet/opus で比率が上限を超える場合は記録せず終了コード1にする。
   python3 tools/agent_ledger.py status
       累計と比率を表示する。sonnet が5%を超えていれば終了コード1。
 
@@ -16,6 +18,7 @@ import sys
 
 LEDGER = pathlib.Path(__file__).resolve().parent.parent / ".claude" / "cloud-rules" / "agent_ledger.csv"
 LIMITS = {"sonnet": 0.05, "opus": 0.0}  # opus は利用者が指示した場合だけ（上限0）
+MIN_BATCH = 8  # 1回の並列起動の下限（目安8件。これ未満は拒否する）
 MODELS = {"haiku", "sonnet", "opus"}
 
 
@@ -37,6 +40,9 @@ def totals(rows):
 
 def record(model, count, label):
     """起動件数を追記する。比率の上限を超える場合は記録しない。"""
+    if count < MIN_BATCH:
+        print(f"拒否: 並列起動が {count} 件です。下限は {MIN_BATCH} 件です。依存しない単位を {MIN_BATCH} 件に切り出してから起動してください。")
+        return 1
     rows = read_rows()
     counts, total = totals(rows)
     new_total = total + count
