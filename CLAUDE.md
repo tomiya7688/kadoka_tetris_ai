@@ -23,6 +23,8 @@
 - **除外（クラウドでは適用しない）**: Eドライブのworktree規則、共通キュー、学習キュー、Codex経由のWeb調査、複数AIレビューの起動手順（これらはローカル環境の仕組み）。
 <!-- /tomiya-common-rules -->
 
+- **出典調査**: 仕様・数値の出典は、ユーザーに聞く前に自分で調べる。詳細は .claude/cloud-rules/RESEARCH_RULES.md。
+
 ## サブエージェントのモデル配分
 <!-- model-tier -->
 
