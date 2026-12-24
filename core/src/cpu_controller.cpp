@@ -154,13 +154,47 @@ CpuDecision decide_cpu_with_hold(const Board& board, PieceType current, const st
     "行動間隔は search_profile_for の値をそのまま返す",
     "深さ1の出発点は GameState::spawn と同じ ((盤面の幅 - 4) / 2, 0) とする",
     "深さ2以上の先読みの根の候補も到達可能な配置（横移動と回転キック）とし、深さ1と同じ候補集合を使う（次のミノの候補はハードドロップ候補のまま）",
-    "ホールドは扱わない"
+    "保有ミノ情報を持たないため、HoldContext{}（保有なし・ホール不可）を指定した decide_cpu と同じ結果になり、hold は常に偽"
   ]
 }
 */
 CpuDecision decide_cpu(const Board& board, PieceType current, const std::vector<PieceType>& next,
                        const BoardWeights& base_weights, CpuStrength strength, const VersusModeInput& situation) {
     return decide_cpu_with_hold(board, current, next, base_weights, strength, situation, HoldContext{});
+}
+
+// ホールを選べる版。判断は decide_cpu_with_hold に委譲し、戻り値をそのまま返す。
+/*
+{
+  "責務": { "decide_cpu": "保有ミノとホール可否を受け取り、decide_cpu_with_hold へ委譲して CPU の1回分の決定を返す（ホールを選べる版）" },
+  "処理": [
+    "hold_context を decide_cpu_with_hold へそのまま渡す",
+    "戻り値の決定をそのまま返す（hold が真なら配置は入れ替え後のミノのもの）"
+  ],
+  "引数": {
+    "board": "配置先の盤面。変更しない",
+    "current": "操作中のミノの種類",
+    "next": "先読みに使う次のミノの列（先頭から順に使う）",
+    "base_weights": "攻守モードの倍率を掛ける前の盤面評価の重み",
+    "strength": "CPUの強さの段階",
+    "situation": "攻守の切替判定に使う盤面と妨害の状態",
+    "hold_context": "保有ミノ（held）とホール可否（can_hold）をまとめた HoldContext"
+  },
+  "戻り値": { "decision": "配置・攻守モード・モードの重み・行動間隔・hold をまとめた決定" },
+  "副作用": { "なし": "board・base_weights・situation・next を変更せず、外部状態も変更しない" },
+  "エラー": {
+    "std::invalid_argument": "decide_cpu_with_hold から伝播する（探索の深さが不正、未知のミノ種別など）"
+  },
+  "補足": [
+    "既存の6引数版は HoldContext{} を使うため、この版で hold_context を渡した時だけホールが選ばれ得る",
+    "判断規則は decide_cpu_with_hold の定義に従う"
+  ]
+}
+*/
+CpuDecision decide_cpu(const Board& board, PieceType current, const std::vector<PieceType>& next,
+                       const BoardWeights& base_weights, CpuStrength strength, const VersusModeInput& situation,
+                       const HoldContext& hold_context) {
+    return decide_cpu_with_hold(board, current, next, base_weights, strength, situation, hold_context);
 }
 
 } // namespace kadoka::tetris

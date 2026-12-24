@@ -5,9 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <map>
-#include <set>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace kadoka::tetris {
 
@@ -59,6 +60,43 @@ std::array<Tetromino, kRotationCount> make_rotated_pieces(PieceType kind) {
     }
     return pieces;
 }
+
+// {
+//   責務: [StateKeyHash: 訪問済み集合で使う(x, y, 回転)の3要素配列のハッシュ値を求める]
+//   処理: [各要素を順にハッシュへ混ぜる]
+//   引数: [key: (x, y, 回転)の3要素配列]
+//   戻り値: [std::unordered_setの鍵に使うハッシュ値]
+//   副作用: [なし]
+//   補足: [結果は探索の順序に影響しない。訪問済みの判定だけに使うため、ハッシュ値の具体的な値は結果を変えない]
+// }
+struct StateKeyHash {
+    std::size_t operator()(const std::array<int, 3>& key) const {
+        std::size_t seed = 0;
+        for (const int value : key) {
+            seed ^= std::hash<int>{}(value) + 0x9e3779b9U + (seed << 6U) + (seed >> 2U);
+        }
+        return seed;
+    }
+};
+
+// {
+//   責務: [CellKeyHash: 最終セル集合の鍵のハッシュ値を求める]
+//   処理: [4セルの(x, y)を順にハッシュへ混ぜる]
+//   引数: [key: 整列済みの4セルの組の配列]
+//   戻り値: [std::unordered_mapの鍵に使うハッシュ値]
+//   副作用: [なし]
+//   補足: [代表候補の選び方は鍵の等しさだけで決まる。ハッシュ値は結果の順序に影響しない（列挙の後に全体を整列する）]
+// }
+struct CellKeyHash {
+    std::size_t operator()(const CellKey& key) const {
+        std::size_t seed = 0;
+        for (const auto& cell : key) {
+            seed ^= std::hash<int>{}(cell.first) + 0x9e3779b9U + (seed << 6U) + (seed >> 2U);
+            seed ^= std::hash<int>{}(cell.second) + 0x9e3779b9U + (seed << 6U) + (seed >> 2U);
+        }
+        return seed;
+    }
+};
 
 // {
 //   責務: [fits: 状態の位置と回転でミノを置けるかを判定する]
@@ -156,7 +194,7 @@ std::array<Position, 4> absolute_cells(const Tetromino& piece, int x, int y) {
 //   責務: [to_key: 整列済みの4セルを比較用の組の配列へ写す]
 //   処理: [各セルの(x, y)を同じ順序で組にする]
 //   引数: [cells: absolute_cellsが返した整列済みのセル]
-//   戻り値: [std::mapの鍵に使える4組の配列]
+//   戻り値: [std::unordered_mapの鍵に使える4組の配列]
 // }
 CellKey to_key(const std::array<Position, 4>& cells) {
     CellKey key{};
@@ -202,13 +240,17 @@ std::vector<PlacementCandidate> enumerate_reachable_placements(const Board& boar
     }
 
     // 訪問済みの状態。同じ(x, y, 回転)を二度展開しない。
-    std::set<std::array<int, 3>> visited{state_key(spawn)};
+    std::unordered_set<std::array<int, 3>, StateKeyHash> visited;
+    visited.reserve(256);
+    visited.insert(state_key(spawn));
     // BFSのキュー。先頭からheadで読み、末尾へ追加する。
     std::vector<SearchState> queue;
+    queue.reserve(256);
     queue.push_back(spawn);
 
-    // 最終セル集合ごとの代表候補。
-    std::map<CellKey, PlacementCandidate> representatives;
+    // 最終セル集合ごとの代表候補。結果は後で全体を整列するため、反復順序には依存しない。
+    std::unordered_map<CellKey, PlacementCandidate, CellKeyHash> representatives;
+    representatives.reserve(256);
 
     for (std::size_t head = 0; head < queue.size(); ++head) {
         const SearchState state = queue[head];

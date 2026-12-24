@@ -6,6 +6,7 @@
 #   2. ctest
 #   3. python3 tools/check_docs.py docs
 #   4. python3 tools/check_links.py（変更のあった docs/*.md のみ）
+#   5. python3 -m unittest で tests/test_learning_*.py を実行（無ければ省略）
 #
 # 失敗したら、その時点で終了コード 1 を返し、失敗した工程を 1 行で表示する。
 # 全工程が通ったら終了コード 0 を返す。
@@ -98,14 +99,42 @@ run_docs_checks() {
         || fail "check_links.py (結果: $TMP_DIR/pre_pr_links.json)"
 }
 
+# 責務: 学習のテスト（tests/test_learning_*.py）を unittest で実行する。
+# 処理: tests/test_learning_*.py を集め、ファイルパスをモジュール名（tests.test_learning_*）に変換して python3 -m unittest に渡す。
+#       該当ファイルが 1 つも無ければ、その旨を 1 行表示して成功扱いで戻る。
+# 引数: なし
+# 戻り値: なし（テスト失敗時は fail で終了）
+run_learning_tests() {
+    echo "[pre_pr_check] 5/5 学習のテスト（tests/test_learning_*.py）"
+    local modules=()
+    local path
+    for path in tests/test_learning_*.py; do
+        # glob が一致しない場合はリテラル文字列が残るため、実在確認で除外する
+        [ -f "$path" ] || continue
+        modules+=("${path%.py}")
+    done
+    if [ "${#modules[@]}" -eq 0 ]; then
+        echo "[pre_pr_check] 学習のテストはありません。省略します。"
+        return 0
+    fi
+    # パス区切りをモジュール区切りに変換する（tests/test_x.py → tests.test_x）
+    local names=()
+    local m
+    for m in "${modules[@]}"; do
+        names+=("${m//\//.}")
+    done
+    python3 -m unittest "${names[@]}" || fail "学習のテスト (unittest: ${names[*]})"
+}
+
 # 責務: 全工程を順に実行する。
-# 処理: prepare、build と test、docs 検査の順に呼ぶ。途中で失敗すれば fail で終了する。
+# 処理: prepare、build と test、docs 検査、学習のテストの順に呼ぶ。途中で失敗すれば fail で終了する。
 # 引数: なし
 # 戻り値: 全工程が通れば終了コード 0
 main() {
     prepare
     run_build_and_test
     run_docs_checks
+    run_learning_tests
     echo "[pre_pr_check] 結果: 全工程が通りました"
     return 0
 }

@@ -388,6 +388,47 @@ void test_hold_without_swapped_placement() {
     expect_true("no_swapped.current_kept", decision.placement.has_value());
 }
 
+// {
+//   責務: [test_decide_cpu_hold_overload: 保有ミノを渡す decide_cpu がホールを選べ、保有を渡さない従来版は選ばないことを確認する]
+//   処理: [1: 井戸の盤面で、保有のIを渡す decide_cpu の結果が decide_cpu_with_hold と一致することを確認する 2: hold が真であることを確認する 3: 従来の6引数 decide_cpu は hold が偽であることを確認する 4: ホール不可の時は従来版と同じ決定になることを確認する]
+//   引数: []
+//   戻り値: [なし]
+//   副作用: [不一致の場合は失敗数を増やし、標準エラーへ出力する]
+//   補足: [6引数版は HoldContext{} で判断するため、ホールは選ばれない。Hard の深さ3を使う]
+// }
+void test_decide_cpu_hold_overload() {
+    const Board board = make_well_board();
+    const BoardWeights base{};
+    const VersusModeInput situation{};
+    const std::vector<PieceType> next{PieceType::O, PieceType::T};
+
+    const CpuDecision via_overload =
+        decide_cpu(board, PieceType::O, next, base, CpuStrength::Hard, situation, HoldContext{PieceType::I, true});
+    const CpuDecision via_hold = decide_cpu_with_hold(board, PieceType::O, next, base, CpuStrength::Hard, situation,
+                                                      HoldContext{PieceType::I, true});
+    expect_true("overload.hold_chosen", via_overload.hold);
+    expect_true("overload.same_hold", via_overload.hold == via_hold.hold);
+    expect_true("overload.has_placement", via_overload.placement.has_value() && via_hold.placement.has_value());
+    if (via_overload.placement && via_hold.placement) {
+        expect_true("overload.same_candidate", via_overload.placement->placement == via_hold.placement->placement);
+        expect_near("overload.same_score", via_overload.placement->score, via_hold.placement->score);
+    }
+
+    // 従来の6引数版は保有情報を持たないため、ホールを選ばない。
+    const CpuDecision plain = decide_cpu(board, PieceType::O, next, base, CpuStrength::Hard, situation);
+    expect_true("overload.plain_no_hold", !plain.hold);
+
+    // ホール不可なら、7引数版も従来版と同じ決定になる。
+    const CpuDecision blocked =
+        decide_cpu(board, PieceType::O, next, base, CpuStrength::Hard, situation, HoldContext{PieceType::I, false});
+    expect_true("overload.blocked_no_hold", !blocked.hold);
+    expect_true("overload.blocked_same", blocked.placement.has_value() == plain.placement.has_value());
+    if (blocked.placement && plain.placement) {
+        expect_true("overload.blocked_candidate", blocked.placement->placement == plain.placement->placement);
+        expect_near("overload.blocked_score", blocked.placement->score, plain.placement->score);
+    }
+}
+
 } // namespace
 
 // {
@@ -409,6 +450,7 @@ int main() {
     test_hold_tie_keeps_current();
     test_hold_empty_uses_next_front();
     test_hold_without_swapped_placement();
+    test_decide_cpu_hold_overload();
 
     if (failures != 0) {
         std::fprintf(stderr, "cpu_controller tests failed: %d\n", failures);
