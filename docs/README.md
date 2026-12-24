@@ -52,6 +52,7 @@
 | 外部コマンド契約 | 外部から入力するコマンドの契約 | [information/外部コマンド契約.md](information/外部コマンド契約.md) | 提案 | 2026-12-19 |
 | Python学習ブリッジ | Python学習側との橋渡し | [python-learning-bridge.md](python-learning-bridge.md) | 提案（転送方式は計測後に選ぶ） | 2026-12-19 |
 | Python学習bridge（Issue #37） | 学習側の入出力、JSONL APIとC ABIの使い分け、比較案と採用案 | [機能説明/Python学習bridge.md](機能説明/Python学習bridge.md) | 提案（採用案は暫定） | 2026-12-24 |
+| GPU学習 | デバイス選択、精度、勾配累積、チェックポイント、メモリ不足時の対策の順序（GPU実機は未検証） | [機能説明/GPU学習.md](機能説明/GPU学習.md) | 提案（実機未検証） | 2026-12-24 |
 | Python到達不能コード検査 | Pythonの到達不能コード検査 | [python-reachability.md](python-reachability.md) | 実装済み | 2026-12-19 |
 | PythonのCA監査 | CA bundleとTLS信頼の確認 | [python-trust.md](python-trust.md) | 実装済み | 2026-12-19 |
 | 兄弟プロジェクト連携 | 兄弟プロジェクトとの連携方針 | [sibling-project-alignment.md](sibling-project-alignment.md) | 提案 | 2026-12-19 |

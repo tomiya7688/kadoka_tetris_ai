@@ -14,3 +14,4 @@ date,model,count,label
 2026-12-24,haiku,8,統合テスト8件（対戦の攻撃量・各担当が新規ファイル1つずつ）
 2026-12-24,haiku,8,"並列8件（別種の作業）: 対戦統合テスト, 単独得点, ベンチJSON省略, ベンチHold, JSONL仕様書, 配布計画更新, ベンチCLI引数, attack_context命名"
 2026-12-24,haiku,8,"並列8件（維持）: A CPU Hold設計, B HUD得点, C JSONL大文字小文字, D JSONL TCP設計, E 旧版差分表, F ベンチ対戦文脈, G 単独得点境界, H PC統合"
+2026-12-24,haiku,8,"GPU学習8件: U1設計, U2デバイス, U3オフロード, U4設定, U5CUDA実行, U6テスト, U7テスト, U8テスト"
