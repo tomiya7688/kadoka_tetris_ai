@@ -396,7 +396,7 @@ void test_help_mentions_versus(const std::string& binary, Tally& tally) {
   "戻り値": { "exit_code": "失敗が無ければ0、失敗があれば1" },
   "副作用": { "標準出力": "検査件数と失敗件数を出す", "プロセス": "CLI を複数回起動する" },
   "エラー": { "なし": "例外は送出しない" },
-  "補足": ["g++ で直接ビルドし、CMake には登録しない"]
+  "補足": ["CMake の ctest から、引数1で kadoka_tetris_benchmark_cli の実行ファイルのパスを受け取る", "引数が無い時は build-cpp/kadoka_tetris_benchmark_cli を使う"]
 }
 */
 int main(int argc, char** argv) {

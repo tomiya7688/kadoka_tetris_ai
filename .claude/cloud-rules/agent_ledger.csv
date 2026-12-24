@@ -20,3 +20,4 @@ date,model,count,label
 2026-12-24,haiku,8,"並列8件（在庫から）: V1 証明書棚卸し, V2 CI必須ゲート, V3 CPU自動操作, V4 色設定, V5 C++移行残作業, V6 AGENTS.md整理, V7 Registry schema_version, V8 AIBackend transport設計"
 2026-12-24,haiku,8,"並列8件（完結単位）: N1 Hold接続, N2 レベル表示と切替計画, N3 切替計画の再設計, N4 自動対戦ループ, N5 単独得点の出典, N6 攻撃量の旧版照合, N7 JSONコメントCI, N8 Issue優先度整理"
 2026-12-24,haiku,8,"並列8件（完結単位・次）: M1 Hold後操作, M2 自動対戦の統合テストとCLI, M3 Mini T-Spin, M4 単独得点の再調査, M5 SDL対戦盤面, M6 P0 Issue96, M7 教師データ生成, M8 配布入口段階0"
+2026-12-24,haiku,8,"並列8件（次）: S1 段階0のC3決定, S2 対戦仕様, S3 versus CLIのCMake登録, S4 Hold 7引数への移行, S5 Authenticode設計, S6 重力規則R11, S7 観測R24, S8 旧版テスト対応表"

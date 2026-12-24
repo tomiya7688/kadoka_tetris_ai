@@ -231,6 +231,18 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_versus_session_tests tests_cpp/versus_session_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_versus_autoplay_tests tests_cpp/versus_autoplay_test.cpp kadoka_tetris_runtime)
+    # {
+    #   責務: [--versus の CLI 出力を検査するテストを ctest に登録する]
+    #   処理: [1: テスト実行ファイルを定義する 2: CLI への依存を明示する 3: CLI の実行ファイルのパスを引数で渡して ctest に登録する]
+    #   引数: [なし]
+    #   戻り値: [なし]
+    # }
+    add_executable(kadoka_tetris_versus_autoplay_cli_tests tests_cpp/versus_autoplay_cli_test.cpp)
+    add_dependencies(kadoka_tetris_versus_autoplay_cli_tests kadoka_tetris_benchmark_cli)
+    add_test(
+        NAME kadoka_tetris_versus_autoplay_cli_tests
+        COMMAND kadoka_tetris_versus_autoplay_cli_tests $<TARGET_FILE:kadoka_tetris_benchmark_cli>
+    )
 
     add_test(
         NAME kadoka_tetris_runtime_benchmark_smoke

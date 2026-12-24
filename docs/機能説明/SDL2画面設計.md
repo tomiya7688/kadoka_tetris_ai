@@ -131,6 +131,26 @@
 - 起動時に設定ディレクトリの `input.json` を読み、player 0 のキー割当に反映します。読み込みは `runtime/src/input_file_loader.cpp` にあり、無ければ既定の割当、不正なら理由を1行出して既定の割当で続行します。P キーは一時停止に固定で、`input.json` で割り当てても一時停止が優先されます。
 - 得点の表示は上の欄で実装済みです。レベルの表示も実装済みです。`app/sdl/main_sdl.cpp` が累計の消去行数（ロックごとに `LockEvent::lines` を積算）から `solo_level_for_lines`（`core/include/kadoka/tetris/solo_level.hpp`）でレベルを求め、得点の欄の下に同じ数字描画で描きます。欄の寸法は `level_field_rect`（テスト付き）が求め、表示は3桁を上限に丸めます。レベルの式（1 + 消去行数 / 10）は未検証の暫定式です。表示用の盤面はガベージ行を3段積んだ固定の状態です。
 
+## 決定事項
+
+SDL の対戦表示で、相手盤面の入力元を次のとおり決める。根拠は C++ の既存 API（`core/include/kadoka/tetris/versus_session.hpp`、`board_occupancy.hpp`、`app/view/opponent_layout.hpp`、`runtime/src/versus_autoplay.cpp`）である。
+
+1. 保持: 対戦の盤面は `kadoka::tetris::VersusSession` の1個だけが持つ。自分の番号を `me`、相手を `1 - me` とする。
+   - 理由: 攻撃とおじゃまの処理は `VersusSession` が行うため、画面が別に盤面を持つと二重管理になる。
+2. 構築: `VersusSession(GameState(seed), GameState(seed + 1000), seed)` とする。ベンチ CLI の `--versus` と同じ規則である（[CPUベンチマーク移植.md](CPUベンチマーク移植.md) の決定事項3）。
+   - 理由: `run_versus_autoplay` と同じ組み合わせにすると、同じ seed で同じ盤面の組になる。
+3. 相手盤面の取り出し: `session.game(1 - me)`（const 参照）から `board()` を得て、`occupied_cells_for_evaluator(board)` で可視行の占有セルにする。描画は `opponent_board_layout` で外枠と1セルの大きさを求め、`opponent_cell_rects` で矩形へ写す。`visible_height` は `board.visible_height()` を渡す（隠し行を含まない）。
+   - 理由: この順に既存 API がそろっている。新しい API は作らない。const 参照の読み取りなので、相手の盤面を変えない。
+4. 入力: 自分の盤面への操作は `session.game(me)` の非 const 参照に対して行う。相手の参照には書き込まない。
+   - 理由: `VersusSession` の仕様では、盤面の操作は `GameState` 側で行う。
+5. 進行: 1 tick で、両プレイヤーの操作を適用してから `session.advance()` を1回呼び、その後に描画する。
+   - 理由: `run_versus_autoplay` が1ラウンドごとに同じ順で呼んでいる。`advance` が両者の新しいロックを集計する。
+6. KO と GARBAGE: KO は各盤面の `session.game(p).game_over()` で判定する。GARBAGE は `session.result(me).incoming_garbage` を使う。
+   - 理由: `game_over()` は操作の直後に変わる。`result(p).defeated` は次の `advance` まで古いままになる。
+7. 相手盤面に出すもの: 固定セル（`occupied_cells_for_evaluator` の結果）だけを出す。相手の操作中のミノ、ホールド、NEXT は初版では出さない。
+   - 理由: `opponent_layout` の入力は占有セルだけで、相手の情報をどこまで出すかは設計されていない。
+8. 位置: 相手盤面は画面の右上に縮小して置く（本書「実装の状況」の既存の記述と同じ）。
+
 ## 未確定の点
 
 SDL2 側で決める事項です。現行の挙動を写すか、変えるかを、ここで決めます。
@@ -147,5 +167,9 @@ SDL2 側で決める事項です。現行の挙動を写すか、変えるかを
 - 入力設定ファイル `input.json` の場所と形式（`UserData/Config`）を、C++ 版でも同じにするかを決めます。
 - 対戦の攻撃や KO を、演出（アニメーション、効果音）付きで見せるかを決めます。現行は数値と文字だけです。
 - 盤面の隠し行（`hidden_rows`）を、SDL2 版でも描画しない扱いにするかを決めます。
+- 未確認: 相手の操作中のミノ、ホールド、NEXT を出すかどうか（[決定事項](#決定事項) 7 の見直し）。次の SDL 接続で、`opponent_layout` の入力を広げるかを決める必要がある。
+- 未確認: 人間と CPU の対戦で、CPU 担当プレイヤーの操作をどこで作るか（`--versus-cpu-level` の扱い）。
+- 未確認: 対戦の seed をどの CLI オプションで指定し、既定値をいくつにするか。
+- 未確認: 対戦で `HeadlessRuntime` を使うか。1人前提の有無は読んでいない。次の SDL 接続で確認する。
 
-合計 12 件です。
+合計 16 件です。

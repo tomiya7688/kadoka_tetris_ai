@@ -4,7 +4,7 @@
 
 - 目的: 旧 Python の CPU ベンチマーク（`src/tetris/benchmark/`）が何を測り、どの形式で出力するかを整理し、C++ 版で同じ項目を測るための範囲と順序を定める。
 - 状態: 提案
-- 最終確認日: 2026-12-23
+- 最終確認日: 2026-12-24
 - 親ページ: [../README.md](../README.md)
 - 関連: [CPU移植範囲.md](CPU移植範囲.md)、[../cpp-core-migration.md](../cpp-core-migration.md)
 
@@ -139,7 +139,7 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 2. 単独ゲームの実行器を作る。戦略（段階5）が必要なので、旧版と同じ操作列になるまでは、結果の一致を確認条件にしない。
 3. 重み掃引を作る。単独の実行器と、候補の作り方（倍率と絶対幅）を移す。
 4. 比較を作る。単独の実行器を 3 回呼ぶだけである。
-5. 対戦を作る。`VersusSession` と同じ進行（garbage の seed、KO の判定）が C++ 側にあるかを先に確認する（[未確認の点](#未確認の点)）。
+5. 対戦を作る。C++ 側には `VersusSession` と `run_versus_autoplay` があるため、それを使う（[決定事項](#決定事項)）。座席を入れ替えた 2 leg は後から足す（[未確認の点](#未確認の点)）。
 6. CLI を作る。既定値は上の表と同じにする。
 
 ### 後回しにする範囲
@@ -204,17 +204,100 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 | L63〜90 | CLI `--benchmark-weight-sweep easy --benchmark-games 1 --benchmark-max-pieces 1 --benchmark-seed 90 --benchmark-weight-step 0.1` | 終了コード 0。`UserData/Logs/cpu-weight-sweep.json` に出力。`mode` は `weight-sweep`、`step_fraction` は 0.1、`candidate_count` は 13、`candidates[0].report.games[0].seed` は 90 |
 | L92〜102 | CLI で `--benchmark-cpu easy --benchmark-weight-sweep easy` を同時に指定する | `SystemExit`（モードは排他） |
 
+## 決定事項
+
+C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める。根拠は `app/benchmark/main_benchmark.cpp` の実装と、その検査（`tests_cpp/versus_autoplay_cli_test.cpp`）である。
+
+1. 引数: `--versus` は値を取らない指定。`--strength`（easy・normal・hard、既定 easy）、`--seed`（既定 1）、`--max-pieces`（既定 100、両者の総ピース数の上限）と組み合わせる。`--games` と同時に指定すると終了コード 2。`--help` と `-h` は使い方を出す。
+   - 理由: `parse_args` と `usage_text` が既にこの形で実装され、CLI の検査で確かめられている。
+2. 出力: 標準出力に JSON を1行出す。キーの順は「C++ 版 CLI の `--versus`」の節のとおり。旧版の `legs` と `summary` は出さず、停止理由（`stop_reason`）と判断時間も出さない。
+   - 理由: `versus_report_to_json` が1行の形式だけを出している。
+3. 局の組み立て: 1局だけ実行し、座席は入れ替えない。プレイヤー0の盤面の seed は `seed`、プレイヤー1は `seed + 1000`、おじゃまの穴列の seed は `seed`。両者の強さは同じ。
+   - 理由: `run_versus_autoplay`（`runtime/include/kadoka/tetris/runtime/versus_autoplay.hpp`）の仕様と実装がこの規則である。SDL の対戦も同じ規則を使う（[SDL2画面設計.md](SDL2画面設計.md) の決定事項2）。
+4. 勝者: 片方だけが敗北したら、もう片方が勝者（`winner` は勝者の番号）。両者が敗北した場合と、両者が生存した場合（上限到達を含む）は `null`。
+   - 理由: `decide_versus_winner` の定義がこの規則である。
+5. 終了コード: 成功は 0、不正な引数は 2、実行時の例外は 1。
+   - 理由: `main` と `run_versus_cli` の実装。
+6. 旧版との違い: C++ 版は強さを1つだけ受け取り、上限は両者の総ピース数で数える。旧版の `level_a`、`level_b`、`max_pieces_per_player` は使わない。
+   - 理由: 依頼で、既に実装済みの形を正とした。
+
+## テストの対応
+
+### 要約
+
+- 目的: 旧版（Python）の CPU 関連テストと、C++ 版のテストの対応を示し、対応していない箇所を明記する。
+- 対象: 探索、評価、Hold、攻撃、対戦に関わる `tests/*.py`（18 ファイル、`def test_` の合計 89 件）。AI バックエンド通信、ネイティブ ABI、学習、画面のテストは対象外とする。
+- 結果: 対応済み 2 ファイル、部分 12 ファイル、未対応 4 ファイル。未対応の一覧は「次に書く C++ テスト」の節に優先度の順で置く。
+
+### 確認方法と状態の定義
+
+- 旧版: `tests/*.py` の `def test_` の名前で件数を数えた（正確な件数）。
+- C++ 版: `CMakeLists.txt` の `kadoka_add_cpp_test` と `add_test` の登録を確認した。`tests_cpp/*.cpp` は全て登録済みである。各ファイルの `main` の責務コメントと `assert` の文脈を読み、関数名または検証の観点で対応を決めた。`assert` の件数は概数である。
+- 状態: 対応済み は、旧版と同じ観点の期待値を C++ テストが確かめるもの。部分 は、一部の観点だけを確かめるもの。未対応 は、対応する C++ テストが無いもの、または対応を確かめられなかったもの。
+
+### 対応表
+
+| 旧版のテスト | 件数 | 対象 | C++ の対応テスト | 状態 | 備考 |
+|--------------|------|------|-----------------|------|------|
+| `tests/test_attack.py` | 2 | 攻撃表（`test_clear_table_and_combo`）、相殺（`test_cancel`） | `tests_cpp/attack_rules_test.cpp`（`main`。責務コメントに「Python の攻撃表・相殺テストと同じ期待値」）。`assert` 約26件 | 対応済み | 同じ期待値で確認している |
+| `tests/test_game_state.py` | 2 | Hold（`test_hold_once_per_piece`）。移動と回転（`test_move_rotate_drop_locks`）は CPU の範囲外 | `tests_cpp/game_state_test.cpp`（`main` の hold 関連の `assert`、L29〜38） | 対応済み | Hold の1件だけを対象にする |
+| `tests/test_ai.py` | 2 | 旧版の `HeuristicEvaluator`（空盤面は 0、消去行を加点） | 対応する名前は無い。`tests_cpp/board_evaluator_test.cpp` は C++ の `BoardEvaluator` を対象にする | 未対応 | 旧版の評価器に当たる部品が C++ に無い |
+| `tests/test_kadoka_ai.py` | 5 | 速度倍率、seed による変動、平らな面の優先、`choose` の契約 | `tests_cpp/lookahead_search_test.cpp`（平らな面と凹凸の語を含む。対応する検証は確認していない） | 部分 | 速度倍率は画面寄りの仕様である。対応は未確認 |
+| `tests/test_monte_carlo_planner.py` | 3 | 同じ seed と観測で同じ手、NEXT の範囲で先読み、ロールアウト数の検証 | 無し | 未対応 | モンテカルロ探索は未着手（`docs/機能説明/C++移行の残作業.md` の R42） |
+| `tests/test_reachable_placement_search.py` | 5 | ミノ形状、O の左右の壁への到達、spawn の不正値、計画操作の再生、降下後の移動 | `tests_cpp/reachable_placement_test.cpp`（`main`。包含、盤面不変、出発点不正、順序）、`tests_cpp/cpu_reachable_search_test.cpp`（`main`。`best_placement_reachable`）、`tests_cpp/cpu_action_runner_test.cpp`（`placement_to_actions`） | 部分 | ミノ形状、壁への到達、計画操作の再生は、対応する検証を確認していない |
+| `tests/test_standard_cpu.py` | 7 | 探索強度のプロファイル、穴の罰、計画の共通操作、Hold の選択、空の Hold で NEXT を使う、行動間隔、共通入力ルータ経由の1手 | `tests_cpp/cpu_controller_test.cpp`（`test_easy_profile`、`test_hard_profile`、`test_hold_chosen_when_held_is_better`、`test_hold_empty_uses_next_front`）、`tests_cpp/cpu_action_runner_test.cpp`（行動間隔の tick の `assert`）、`tests_cpp/board_evaluator_test.cpp`（穴の語を含む。対応は未確認） | 部分 | Hold の選択と空の Hold は対応済み。入力ルータ経由の1手は、対応する C++ テストが無い |
+| `tests/test_standard_cpu_config.py` | 5 | 既定の重み、カスタム重み、未知の項目・欠落・非有限値の拒否 | `tests_cpp/cpu_config_test.cpp`（`is_rejected`、`main` の既定往復、カスタム読込、検証違反の拒否）、`tests_cpp/cpu_weights_test.cpp`（`main` の既定一致と単一項目の変化） | 部分 | 非有限値と欠落の拒否は、対応する入力の有無を確認していない |
+| `tests/test_visible_attack_planner.py` | 14 | 可視の攻撃配置、T-Spin 準備、パーフェクトクリア準備、攻守の重み、既定の planner | `tests_cpp/attack_planner_test.cpp`（`main`。消去行数、攻撃量、盤面不変）、`tests_cpp/tspin_readiness_test.cpp`（`expect_attack`）、`tests_cpp/perfect_clear_readiness_test.cpp`（`main`。`assert` 約14件）、`tests_cpp/cpu_readiness_selection_test.cpp`（`test_mode_weights`、`test_defense_ignores_perfect_clear`、`test_negative_inputs`）、`tests_cpp/versus_mode_test.cpp`（`test_mode_weights`） | 部分 | 隠し行を占有行と見なさないこと、既定 planner が PC 準備版を使うこと、有限値の重み検証は、対応を確認していない |
+| `tests/test_versus_cpu.py` | 6 | 攻守モードの判定（中立、防御、圧力）、防御の優先、重みの変化、対戦の観測の作成 | `tests_cpp/versus_mode_test.cpp`（`test_mode_boundaries`、`test_mode_weights`、`test_scale_board_weights`）、`tests_cpp/cpu_controller_test.cpp`（`test_defense_scales_weights`、`test_neutral_equals_base`） | 部分 | 防御の優先と、対戦の観測の作成は、対応する C++ テストを確認していない |
+| `tests/test_visible_versus_observation.py` | 3 | 対戦の可視観測（表示の状態とおじゃまゲージ、内部値の非公開、ゲージ値の検証） | 対応する検証を確認していない（`tests_cpp/observation_test.cpp` は存在する） | 未対応 | 確認が済むまで未対応とする |
+| `tests/test_combat_events.py` | 6 | T-Spin のロックイベント、回転後の横移動による T-Spin の無効化、コンボ・B2B・PC の追跡、攻撃表、ロックからの攻撃、同時攻撃の相殺 | `tests_cpp/versus_session_test.cpp`（`main`。責務コメントの「ロックから攻撃、同時攻撃の相殺、同じ seed の穴列」）、`tests_cpp/attack_context_test.cpp`（コンボと B2B の語を含む）、`tests_cpp/versus_attack_pipeline_test.cpp`（`execute_candidate`） | 部分 | T-Spin のロックイベントの正規化と、回転後の横移動の無効化は、対応を確認していない |
+| `tests/test_garbage.py` | 6 | 盤面へのおじゃま追加、はみ出し、保留の待機、同じ seed の穴列、相殺 | `tests_cpp/core_board_test.cpp`（`add_garbage`）、`tests_cpp/game_state_test.cpp`（`add_garbage` の溢れ）、`tests_cpp/versus_session_test.cpp`（保留、同じ seed、相殺） | 部分 | 盤面の上への押し出し量（`test_board_reports_cells_pushed_above_top`）は、対応を確認していない |
+| `tests/test_versus.py` | 2 | 2人の対戦で攻撃が相手に積まれる。2人未満は拒否 | `tests_cpp/versus_session_test.cpp`（`main`。責務コメントに「Python の versus テストと同じ期待値」） | 部分 | 2人未満の拒否は、対応する検証を確認していない（`throws_invalid_argument` は攻撃の入力の検証で使われている） |
+| `tests/test_cpu_benchmark.py` | 9 | 盤面指標、単独の実行、複数 seed の集計、重みの記録、3 level の比較、CLI の JSON、`standard_cpu.json` の重み、CLI の全 level 比較、不正な上限 | `tests_cpp/benchmark_metrics_test.cpp`（`main`。高さ 3、穴 1、凹凸 3）、`tests_cpp/benchmark_runner_test.cpp`（`main`。決定性、上限、ゲームオーバー、不正な上限の拒否）、`tests_cpp/benchmark_report_test.cpp`（schema 4 のキーと順序）、`tests_cpp/cpu_config_test.cpp`、`tests_cpp/versus_autoplay_cli_test.cpp`（`test_existing_mode_unchanged`） | 部分 | 対応済みは盤面指標と不正な上限の2件。複数 seed の集計、3 level の比較、重みの記録、CLI の全 level 比較は未対応 |
+| `tests/test_cpu_benchmark_combat_metrics.py` | 1 | 1ゲームの攻撃量、T-Spin、PC、B2B、最大コンボの項目、`summary` の合計 | `tests_cpp/benchmark_report_test.cpp`（`test_omits_unmeasured_keys`、`test_nested_key_order`、`attack_per_line` を含む） | 部分 | 項目の存在は一部だけ確認した。`summary` の合計の一致は、対応を確認していない |
+| `tests/test_cpu_versus_benchmark.py` | 6 | 座席を入れ替えた2 leg、対戦の JSON、seed 範囲の再現、CLI の JSON、モードの排他、不正な上限 | `tests_cpp/versus_autoplay_test.cpp`（`test_winner_rule`、`test_determinism`、`test_piece_limit_bound`、`test_invalid_limit`）、`tests_cpp/versus_autoplay_cli_test.cpp`（`test_json_keys`、`test_same_args_same_output`、`test_invalid_args_exit_two`、`test_help_mentions_versus`） | 部分 | 座席の入れ替え、seed 範囲の連続性、`summary` の集計（`total_garbage_received`、`mode_plan_counts`）は未対応。C++ CLI のオプションは旧版と異なる（`--strength`、`--games`） |
+| `tests/test_cpu_weight_sweep.py` | 6 | 基準と候補（13件）、重み 0 の絶対幅、`step_fraction` の検証、CLI の既定出力、モードの排他 | 無し（`sweep` を含む C++ テストは無い） | 未対応 | 重み掃引は C++ に実装も検証も無い |
+
+件数の注記: `test_game_state.py` は Hold の1件だけを数えた。件数の合計 89 は `def test_` の数で、正確である。`assert` の件数は概数である。
+
+### 集計
+
+| 状態 | ファイル数 | 該当 |
+|------|-----------|------|
+| 対応済み | 2 | `test_attack.py`、`test_game_state.py`（Hold） |
+| 部分 | 12 | `test_kadoka_ai.py`、`test_reachable_placement_search.py`、`test_standard_cpu.py`、`test_standard_cpu_config.py`、`test_visible_attack_planner.py`、`test_versus_cpu.py`、`test_combat_events.py`、`test_garbage.py`、`test_versus.py`、`test_cpu_benchmark.py`、`test_cpu_benchmark_combat_metrics.py`、`test_cpu_versus_benchmark.py` |
+| 未対応 | 4 | `test_ai.py`、`test_monte_carlo_planner.py`、`test_visible_versus_observation.py`、`test_cpu_weight_sweep.py` |
+
+### 次に書く C++ テスト
+
+優先度の順に並べる。1 件ずつ、旧版の該当テストの期待値を移してから実装する。
+
+1. 対戦ベンチマークの座席入替（2 leg、同じ seed、`mirrored` の真偽）と、seed 範囲の連続性。旧版の `tests/test_cpu_versus_benchmark.py` の L14〜32、L58〜65 に当たる。対戦の公平性を確かめる中心の検証である（案: `tests_cpp/versus_benchmark_legs_test.cpp`）。
+2. 単独ベンチマークの複数 seed の集計と、3 level の比較（同じ seed 範囲）。`tests/test_cpu_benchmark.py` の L45〜61、L74〜86 に当たる。
+3. 重み掃引の全6件。基準と候補の作り方（倍率と絶対幅）、`step_fraction` の検証、候補数 13 を確かめる（案: `tests_cpp/weight_sweep_test.cpp`）。
+4. 旧版の評価器に当たる部品の検証（空盤面は 0、消去行で加点）。`tests/test_ai.py` の2件。移植の要否を先に決める。
+5. T-Spin のロックイベントの正規化と、回転後の横移動による T-Spin の無効化。`tests/test_combat_events.py` の2件。攻撃量に直結する。
+6. 既定の planner が PC 準備版を使うこと、隠し行を占有行と見なさないこと、有限値の重み検証。`tests/test_visible_attack_planner.py` の L44、L72、L239 に当たる。
+7. 防御の優先（攻撃より防御が先）と、対戦の観測の作成。`tests/test_versus_cpu.py` と `tests/test_visible_versus_observation.py`（3件）。
+8. 盤面の押し出し量（`test_board_reports_cells_pushed_above_top`）。`tests/test_garbage.py`。
+9. 2人未満の `VersusSession` の拒否。`tests/test_versus.py` の L7。
+10. `summary` の合計の一致（`total_attack_generated` など）。`tests/test_cpu_benchmark_combat_metrics.py`。
+11. 共通入力ルータ経由の1手。`tests/test_standard_cpu.py` の L130。C++ に入力ルータのテストが無い。
+12. モンテカルロ探索（3件）。R42 は未着手で、仕様の判断が要る。後回しにする。
+13. Kadoka AI の速度倍率と seed による変動（5件）。画面寄りのため優先度は低い。
+
 ## 未確認の点
 
 - `src/tetris/cpu/` の中身（戦略、探索、準備度、観測の受け渡し）は読んでいない。旧版の既定値はファイル名と定数の検索で確認しただけである。
 - `runtime_bridge_benchmark.py` は冒頭と関数の一覧だけを読んだ。本書の対象外とした。
 - `tests/test_runtime_bridge_benchmark.py`、`tests/test_standard_cpu.py`、`tests/test_standard_cpu_config.py`、`tests/test_versus_cpu.py` は読んでいない（依頼の対象外）。
 - `load_standard_cpu_config` と `standard_cpu.json` のスキーマは読んでいない。テストに出る `"version": 1` と `weights` の 6 項目だけを確認した（[test_cpu_benchmark.py](../../tests/test_cpu_benchmark.py) L124〜136）。
-- C++ 側のソースは読んでいない。C++ の状況は [CPU移植範囲.md](CPU移植範囲.md) の記述だけを根拠にした。
-- C++ 側に `VersusSession` と同等の対戦進行、KO の判定、garbage の seed の仕組みがあるかは確認していない。
-- C++ 側で CLI を持つかどうか、出力の JSON をどう書くかは決めていない。
+- C++ 側は対戦に関係するヘッダ（`versus_session.hpp`、`versus_autoplay.hpp`）と `main_benchmark.cpp` だけを読んだ。他の部品は [CPU移植範囲.md](CPU移植範囲.md) の記述を根拠にした。
+- C++ の対戦は1局だけで、座席を入れ替えた 2 leg を持たない（[決定事項](#決定事項) 3）。2 leg を追加する時期と方法は未確認。
+- 旧版の `--benchmark-versus` の 2 レベル指定と、1人あたりの上限（`max_pieces_per_player`）を、C++ の `--strength` と総数の上限へどう対応させるかは未確認。旧版の CLI の形を残すかは決めていない。
 - 対戦の勝敗は `_winner_player`（[standard_cpu_versus_benchmark.py](../../src/tetris/benchmark/standard_cpu_versus_benchmark.py) L228〜234）の定義だけに基づく。`VersusSession` 側の勝敗定義は読んでいない。
 
 ## 変更履歴
 
 - 2026-12-23: 初版。旧版のベンチマークとテストの期待値から作成。
+- 2026-12-24: C++ 版 CLI の `--versus` の仕様を「決定事項」に追加。対戦の未確認の点を更新。

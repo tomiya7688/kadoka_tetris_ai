@@ -151,6 +151,28 @@ action の値は**大文字小文字を区別する完全一致**で照合しま
 - エラー応答は副作用がないため、再試行しても二重投入になりません。バッファ不足で `KT_OUT_OF_RANGE` になった場合も、同じ要求を再試行してかまいません。
 - 同じ runtime に対して番号の重複を防ぐのは呼び出し側の責任です。
 
+## 観測の項目
+
+本節は、公開される観測（C++ の `PlayerObservation`、`runtime/include/kadoka/tetris/runtime/observation.hpp`）と、C ABI の `kt_observation`（`c_api.h`）の項目の対応を定めます。`kt_observe` 自体の要求の形式ではありません。
+
+- 対応の正: 公開観測の項目は、`kt_observation` の項目と値が一致すること。対応がない差分は、下の表の理由で設計どおりとすること。
+- 検査: `tests_cpp/observation_test.cpp` が対応表と差分の一覧を固定し、盤面の範囲とネクストの件数を検査する。値の一致は `tests_cpp/c_api_test.cpp` の `check_snapshot` が検査する。
+
+| 公開観測の項目 | kt_observation の項目 | 区分 | 理由 |
+| --- | --- | --- | --- |
+| `board.locked_cells` | `locked_cells[200]` | 同じ | 行優先の 0 / 1 のバイト列。隠し行は出さない |
+| `board.active_cells` | `active_cells[200]` | 同じ | 同上 |
+| `board.width`、`board.height` | 無し（固定 10 x 20） | 差分（設計） | ABI v1 の盤面は既定の 10 x 20 に固定し、配列の大きさに含める |
+| `active_piece`（kind、x、y、rotation） | `active_kind`、`active_x`、`active_y`、`active_rotation` | 同じ | 操作中のミノが無いとき `active_kind` は -1 |
+| `hold_piece` | `hold_kind` | 同じ | ホールドが無いとき -1 |
+| `hold_used`、`game_over`、`back_to_back_active` | 同名 | 同じ | 値は 0 / 1 |
+| `lines`、`combo`、`pieces_locked` | 同名 | 同じ | 整数 |
+| `next_pieces`（件数可変） | `next_pieces[5]` | 差分（設計） | ABI v1 は先頭 5 件だけを出す。公開観測の件数は 5 以上であることを検査する |
+| 無し | `tick` | 差分（設計） | runtime 全体の時刻で、プレイヤー単位の観測ではない |
+
+- 差分の判断: 盤面の寸法と隠し行は、ABI の固定配列の大きさと「隠し行は出さない」という `c_api.h` の規則に従う。`tick` は runtime 単位の値なので、プレイヤー単位の `PlayerObservation` には含めない。
+- 検査の範囲: 開始状態から終了まで進めた各局面で、盤面が 10 x 20 の内側にあること、ネクストが 5 件以上あること、操作中のミノの有無と `game_over` が一致することを確かめる。
+
 ## 既知の不一致
 
 以前、実装とソースのコメントの間に次の2件の食い違いがありました。どちらも解消済みです。本書は実装の動作を正とします。

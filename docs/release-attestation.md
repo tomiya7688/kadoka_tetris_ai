@@ -62,6 +62,87 @@ Issue #96 の対応です。配布する最終成果物（今は Windows portabl
 3. `verify`: `sha256sum -c` と `gh attestation verify` を両方のファイルに実行します。失敗すると後続の publish は動きません。
 4. `publish`: タグ（`v*`）起動の時だけ、検証済みの2ファイルを下書きReleaseに載せます。`--draft` のため、公開は人が行います。
 
+## 署名（Authenticode・設計）
+
+この節は、Windows の exe・dll に付ける Authenticode 署名の CI 設計です。**未実装**です。workflow は変更していません。鍵・証明書・パスワードの値は、この設計書にもリポジトリにも書きません。
+
+### 対象と範囲
+
+- 対象: zip に入る PE ファイル（`dist/KadokaTetrisAI` 配下の `*.exe`・`*.dll`・`*.pyd`）。一覧は未確認です（下記）。
+- zip 自体と SHA256SUMS.txt は PE ではないため、Authenticode の対象外です。これらは既存の Artifact Attestation で守ります。
+- 署名は zip 化の前に行います。そのため、attestation の対象である zip の中に署名済みの exe が入ります。
+
+### シークレットと変数（設計案）
+
+| 名前 | 種類 | 中身 | 状態 |
+|------|------|------|------|
+| `WINDOWS_CODESIGN_PFX_BASE64` | secret | 証明書（PFX）を base64 化した値 | 未作成。証明書は外部で用意 |
+| `WINDOWS_CODESIGN_PFX_PASSWORD` | secret | PFX のパスワード | 未作成 |
+| `WINDOWS_TIMESTAMP_URL` | variable | RFC 3161 タイムスタンプサーバーの URL | 秘密ではない。提供元は未確認 |
+
+- 署名の手順は `release` という GitHub Environment で実行し、承認者・タグだけという保護ルールを付ける方針です。Environment の有無は未確認です。
+- PFX の代わりに、HSM や管理された署名サービスを使う選択肢もあります。どちらにするかは未決定です。その場合、シークレットの名前は変わります。
+- signtool の `/p` は、パスワードをコマンドラインに載せます。公式文書もログや履歴への露出を避けるよう求めています。そのため、値は環境変数で渡し、ログにはマスクをかけます。
+
+### 署名の手順
+
+`build` ジョブで、`build.bat` の後、zip 化の前に行います（設計案）。
+
+1. `signtool.exe`（Windows SDK）の場所を特定します。hosted runner での場所と版は未確認です。
+2. `WINDOWS_CODESIGN_PFX_BASE64` を `RUNNER_TEMP` 配下の一時ファイルに復元します。
+3. 署名とタイムスタンプを 1 回の `signtool sign` で行います（PE ファイルごとに同じ呼び出しを使います）。
+
+   ```
+   signtool sign /f <復元したPFX> /p <環境変数> /fd SHA256 /tr <WINDOWS_TIMESTAMP_URL> /td SHA256 <PEファイル>
+   ```
+
+   - `/fd SHA256` は署名のダイジェストに SHA-256 を使います。SHA-1 だけの署名は使いません。
+   - `/tr` と `/td SHA256` は RFC 3161 のタイムスタンプを付けます。公式文書は、古い Authenticode のタイムスタンプ（`/t`）より RFC 3161 を勧めています。
+   - タイムスタンプが無いと、証明書の期限切れ後に署名が無効になります。そのため、タイムスタンプは必須とします。
+4. 検証します。各 PE ファイルに `signtool verify /pa /v /tw <PEファイル>` を実行します。
+   - `/pa` は既定の Authenticode 検証の方針を使います。
+   - `/tw` は、タイムスタンプが無い署名を警告にします。
+   - 終了コードは、0 が成功、1 が失敗、2 が警告です。公式文書は、リリースの流れでは警告を失敗として扱うよう勧めています。この設計では 0 以外を失敗とします。
+5. 復元した PFX を `if: always()` の step で削除します。
+6. 以降は既存の流れのとおりです（zip 化、SHA-256、attest、verify、下書きRelease）。
+
+### 失敗時の扱い
+
+| 事象 | 扱い |
+|------|------|
+| シークレットや変数が無い（タグ起動時） | 署名の手前で失敗させる。署名なしで続行しない |
+| PFX の復元失敗、パスワード誤り、証明書の期限切れ | ジョブを失敗させる。未署名の成果物を作らない |
+| タイムスタンプサーバーが応答しない | ジョブを失敗させる。タイムスタンプ無しで続行しない。同じタグで `workflow_dispatch` を再実行する |
+| `signtool verify` が 0 以外（警告の 2 を含む） | ジョブを失敗させる |
+| PE ファイルの一部だけ署名に失敗 | 全体を失敗にする。一部だけ署名された配布物を出さない |
+| 証明書の漏えいが疑われる | 証明書を失効させ、シークレットを更新する。再署名は新しい証明書で行う |
+
+- `build` が失敗すると、attest・verify・publish は動きません。下書きReleaseは作られません。
+- このワークフローは `push`（タグ）と `workflow_dispatch` だけで動きます。fork からの PR では secrets が渡らないため、署名は行えず失敗します。
+
+### 確認状況
+
+確認に使った公式文書（Microsoft Learn、2026-12-24 に取得）:
+
+1. 「Use signtool to sign a file」（`using-signtool-to-sign-a-file`）: `/fd SHA256 /tr … /td SHA256` の例、`signtool verify /pa /v` の例、終了コード 0・1・2、`/f` と `/p` の注意。
+2. 「SignTool.exe（signtool）」のリファレンス: `/tr` は RFC 3161 サーバーの URL、`/tw` の意味、`/td` 省略時の警告。
+3. 「Time Stamping Authenticode Signatures」: `/fd SHA256`、RFC 3161 の推奨、タイムスタンプを必ず付けること。
+
+未確認（6件）:
+
+1. 証明書の種類と入手先（OV・EV・HSM・クラウド署名）、その費用と運用。
+2. タイムスタンプサーバーの提供元と可用性。公式文書の URL は例です。
+3. GitHub-hosted `windows-latest` に signtool があるか、PATH と版。
+4. `/p` によるパスワードの露出リスク（同じランナー内の他プロセスから見えるか）。
+5. `release` Environment の保護ルールの有無（リポジトリ設定は未確認）。
+6. zip 内の PE 一覧（`build.bat` の出力に exe・dll・pyd 以外が無いか）。
+
+### 次の作業
+
+- 証明書と、タイムスタンプの提供元を決める（人が判断する事項）。
+- この手順を workflow に入れる（今回の作業ではしない）。`tools/check_release_attestation.py` に signtool の検査を足す。
+- 完了条件「CI で署名・attestation の検証が成功する」は、上の作業のあとに確かめる。
+
 ## 検査
 
 `python3 tools/check_release_attestation.py` は次を確かめます。

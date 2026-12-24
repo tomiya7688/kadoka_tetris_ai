@@ -227,5 +227,110 @@ int main() {
         assert(policy.lock_counter() == 0);
     }
 
+    {
+        // 既定値: 引数なしの GravityPolicy は、間隔30 tick で1行落下する。
+        // 根拠: 仕様（機能説明/重力とロック待ち.md の設定値の既定値）と GravityPolicy の既定引数に従う。
+        GravityPolicy policy;
+        GameState game(1);
+        const int start_y = game.active().y;
+
+        // 29 tick までは落下しない（接地していないので重力カウンタだけが進む）。
+        for (int tick = 1; tick <= 29; ++tick) {
+            assert(!policy.step(game).has_value());
+            assert(game.active().y == start_y);
+        }
+        assert(policy.gravity_counter() == 29);
+
+        // 30 tick 目に1行落下し、カウンタは0に戻る。
+        assert(!policy.step(game).has_value());
+        assert(game.active().y == start_y + 1);
+        assert(policy.gravity_counter() == 0);
+    }
+
+    {
+        // 既定値: 引数なしの GravityPolicy は、接地してから30 tick 目にロックする。
+        // 根拠: 仕様の既定値 lock_delay_ticks = 30 に従う。
+        GravityPolicy policy;
+        GameState game(1);
+        drop_to_floor(game);
+
+        assert(first_lock_tick(policy, game, 100) == 30);
+    }
+
+    {
+        // 既定値: 引数なしの GravityPolicy は、リセットを15回まで許し、16回目の移動ではロック待ちが0に戻らない。
+        // 根拠: 仕様の既定値 max_lock_resets = 15 に従う。
+        GravityPolicy policy;
+        GameState game(1);
+        drop_to_floor(game);
+
+        // 出現直後の tick。ロック待ちは1になる。
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 1);
+
+        // 1回目から15回目まで、左右に1マスずつ動いてリセットする。
+        for (int reset = 1; reset <= 15; ++reset) {
+            assert(game.move(reset % 2 == 1 ? -1 : 1, 0));
+            assert(!policy.step(game).has_value());
+            assert(policy.lock_counter() == 0);
+            assert(policy.lock_resets() == reset);
+        }
+
+        // 16回目の移動は上限を超えるので、ロック待ちは0に戻らず1のまま進む。
+        assert(game.move(1, 0));
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 1);
+        assert(policy.lock_resets() == 15);
+
+        // 既定のロック遅延30 tick に達するまで（1 tick 分は済んでいるので残り29 tick）ロックしない。
+        assert(first_lock_tick(policy, game, 100) == 29);
+    }
+
+    {
+        // 接地中は重力カウンタが進まない: 接地後は何 tick 進めても落下せず、カウンタも0のままである。
+        GravityPolicy policy(3, 1000, 15);
+        GameState game(1);
+        drop_to_floor(game);
+        const int floor_y = game.active().y;
+
+        for (int tick = 1; tick <= 5; ++tick) {
+            assert(!policy.step(game).has_value());
+            assert(game.active().y == floor_y);
+            assert(policy.gravity_counter() == 0);
+        }
+    }
+
+    {
+        // 接地していない時の移動はロック待ちをリセットしない: 空中で動いてもリセット回数は増えない。
+        GravityPolicy policy(1000, 3, 15);
+        GameState game(1);
+
+        assert(!policy.step(game).has_value());
+        assert(game.move(-1, 0));
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_resets() == 0);
+        assert(policy.lock_counter() == 0);
+    }
+
+    {
+        // 新しいミノでの初期化: ロック後に出現したミノは、前のミノのリセット回数とロック待ちを持ち越さない。
+        GravityPolicy policy(1000, 3, 15);
+        GameState game(1);
+        drop_to_floor(game);
+
+        // 前のミノで1回リセットしてからロックさせる。
+        assert(!policy.step(game).has_value());
+        assert(game.move(-1, 0));
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_resets() == 1);
+        assert(first_lock_tick(policy, game, 10) == 3);
+
+        // 新しいミノの最初の tick で、リセット回数・ロック待ちは0に戻り、落下カウンタだけが1になる。
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_resets() == 0);
+        assert(policy.lock_counter() == 0);
+        assert(policy.gravity_counter() == 1);
+    }
+
     return 0;
 }
