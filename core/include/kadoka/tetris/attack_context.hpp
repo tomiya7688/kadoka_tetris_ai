@@ -45,7 +45,7 @@ struct AttackContextInput {
   "処理": ["attack で相手へ送る攻撃量を表す", "next_combo で消去後のコンボ数を表す", "next_back_to_back で消去後の B2B 状態を表す"],
   "フィールド": {
     "attack": "相手へ送る攻撃量（attack_for_clear と同じ値）",
-    "next_combo": "次の手に引き継ぐコンボ数（消去なしなら 0）",
+    "next_combo": "消去後の連続数（1 連目で 1）。コンボの x は next_combo - 1。消去なしなら 0",
     "next_back_to_back": "次の手に引き継ぐ B2B 状態"
   },
   "副作用": "なし",

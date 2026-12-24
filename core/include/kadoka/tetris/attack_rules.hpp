@@ -10,7 +10,7 @@ namespace kadoka::tetris {
   "処理": ["lines と combo の負値を拒否する", "t_spin の有無で基本攻撃表を選ぶ", "B2Bの加算を判定して加える", "コンボ加算を lines > 0 のとき加える", "パーフェクトクリア加算を lines > 0 のとき加える"],
   "引数": {
     "lines": "消去したライン数（0以上）",
-    "combo": "現在のコンボ数（0以上）",
+    "combo": "消去後の連続数（1 連目で 1）。コンボの x は combo - 1",
     "back_to_back": "直前の難しい消去が続いているか",
     "t_spin": "T-Spin による消去か",
     "perfect_clear": "パーフェクトクリアか"

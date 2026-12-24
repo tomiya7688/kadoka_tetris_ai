@@ -29,9 +29,11 @@ AttackContextResult resolve(int lines, TSpinKind t_spin = TSpinKind::none, bool 
 } // namespace
 
 int main() {
-    // 旧版 test_attack.py: attack_for_clear(4)=4、attack_for_clear(2, 3)=3 の再現。
+    // attack_for_clear(4)=4。
     assert(resolve(4).attack == 4);
-    assert(resolve(2, TSpinKind::none, false, 2).attack == 3);
+    // 二重消去（base 1）で直前 2 → 今回 combo 3、x = 3 - 1 = 2。
+    // 倍率: base * (4 + x) / 4 = 1 * (4 + 2) / 4 = 6 / 4 = 1（整数の切り捨て）。
+    assert(resolve(2, TSpinKind::none, false, 2).attack == 1);
 
     // 旧版 test_combat_events.py: T-spin single は lines=1 で攻撃 2、コンボは 1。
     const AttackContextResult t_single = resolve(1, TSpinKind::normal);
@@ -67,10 +69,11 @@ int main() {
     assert(no_clear.attack == 0);
     assert(no_clear.next_combo == 0);
 
-    // コンボの継続: 直前 2 の単発消去は今回 3 となり、攻撃は combo 加算の 2。
+    // コンボの継続: 直前 2 の単発消去は今回 3 となる。単発の base は 0 なので対数式を使う。
+    // x = 3 - 1 = 2、攻撃 = floor(ln(1 + 1.25 * 2)) = floor(ln(3.5)) = floor(1.2528...) = 1。
     const AttackContextResult combo_continue = resolve(1, TSpinKind::none, false, 2);
     assert(combo_continue.next_combo == 3);
-    assert(combo_continue.attack == 2);
+    assert(combo_continue.attack == 1);
 
     // コンボの途切れ: 直前 3 でも消去がない手は次のコンボを 0 にする。
     const AttackContextResult combo_break = resolve(0, TSpinKind::none, false, 3);

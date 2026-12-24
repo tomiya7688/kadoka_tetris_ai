@@ -1,6 +1,7 @@
 #include "kadoka/tetris/attack_rules.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace kadoka::tetris {
@@ -8,7 +9,7 @@ namespace kadoka::tetris {
 /*
 {
   "責務": { "attack_for_clear": "ライン消去結果から決定的な攻撃量を求める" },
-  "処理": ["lines と combo の負値を拒否する", "t_spin の有無で基本攻撃表を選ぶ", "B2Bの加算を判定して加える", "コンボ加算を lines > 0 のとき加える", "パーフェクトクリア加算を lines > 0 のとき加える"],
+  "処理": ["lines と combo の負値を拒否する", "t_spin の有無で基本攻撃表を選ぶ", "難しい消去かつ B2B なら base に 1 加算する（倍率の前）", "lines > 0 のとき x = combo - 1（それ以外は 0）を求める", "x = 0 なら base をそのまま攻撃量とする", "base >= 1 かつ x >= 1 なら base * (4 + x) / 4 を整数の切り捨てで求める", "base = 0 かつ x >= 1 なら floor(ln(1 + 1.25 * x)) を求める", "perfect_clear かつ lines > 0 なら倍率の後に 10 を加える"],
   "引数": {
     "lines": "消去したライン数（0以上）",
     "combo": "現在のコンボ数（0以上）",
@@ -18,7 +19,7 @@ namespace kadoka::tetris {
   },
   "戻り値": { "attack": "相手へ送る攻撃量" },
   "エラー": { "std::invalid_argument": "lines または combo が負の値" },
-  "補足": ["Python の combat_rules.attack_for_clear と同じ式・同じ値を返す", "乱数や外部状態は使わない"]
+  "補足": ["旧版（Python）とは式が異なる。攻撃量は TETR.IO の式（コンボ倍率、B2B は倍率の前、PC は倍率の後）に寄せた。基本表は未検証の仮の値", "乱数や外部状態は使わない"]
 }
 */
 int attack_for_clear(
@@ -57,19 +58,33 @@ int attack_for_clear(
         difficult_clear = lines >= 4;
     }
 
-    // B2B は難しい消去が連続している時だけ 1 加算する。
+    // B2B は難しい消去が連続している時だけ、倍率の前の base に 1 加算する。
     if (back_to_back && difficult_clear) {
         base += 1;
     }
-    // コンボは 2 連目以降の分を加算する。
-    if (lines > 0) {
-        base += std::max(0, combo - 1);
+    // コンボ指数 x。消去がない時は 0、1 連目は combo = 1 なので x = 0。
+    const int x = lines > 0 ? std::max(0, combo - 1) : 0;
+
+    // 倍率を掛けた攻撃量を求める。
+    int attack = base;
+    if (x == 0) {
+        // コンボなしなら base をそのまま使う。
+        attack = base;
+    } else if (base >= 1) {
+        // 整数演算で base * (4 + x) / 4 を切り捨てる。途中計算は long long で行う。
+        const long long scaled = static_cast<long long>(base) * (4LL + static_cast<long long>(x)) / 4LL;
+        attack = static_cast<int>(scaled);
+    } else {
+        // base が 0 の時だけ対数で求める。床関数で切り捨てる。
+        const double value = std::log(1.0 + 1.25 * static_cast<double>(x));
+        attack = static_cast<int>(std::floor(value));
     }
-    // パーフェクトクリアの固定ボーナス。
+
+    // パーフェクトクリアの固定ボーナスは倍率の後に加える。
     if (perfect_clear && lines > 0) {
-        base += 10;
+        attack += 10;
     }
-    return base;
+    return attack;
 }
 
 /*

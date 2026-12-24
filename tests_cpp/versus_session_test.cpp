@@ -196,6 +196,10 @@ int main() {
         event.piece = PieceType::T;
         event.lines = 1;
         event.t_spin = true;
+        // 消去を伴うロックの combo は消去後の連続数で、1 連目は 1 になる（GameState::lock と同じ）。
+        // 0 のままだと x = combo - 1 = -1 となり仕様の倍率条件に当たらないため 1 にする。
+        // x = 0 なので攻撃量は基本表の 2 のまま変わらない。
+        event.combo = 1;
         session.record_lock(0, event);
 
         assert(session.result(0).t_spins == 1);

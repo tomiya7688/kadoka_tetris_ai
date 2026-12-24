@@ -13,15 +13,35 @@ using namespace kadoka::tetris;
 //   戻り値: [全assertが成立すれば0]
 // }
 int main() {
-    // Python test_clear_table_and_combo の写し。
+    // Python test_clear_table_and_combo の写し。基本表は変えず、コンボ倍率は新仕様の式で確認する。
+    // 通常 4 ライン: base = 4、combo = 0 なので x = 0、倍率なしで 4。
     assert(attack_for_clear(4) == 4);
-    assert(attack_for_clear(2, 3) == 3);
+    // 通常 2 ライン: base = 1、combo = 3 なので x = 3 - 1 = 2。
+    // base >= 1 かつ x >= 1 なので 1 * (4 + 2) / 4 = 6 / 4 = 1（整数の切り捨て）。
+    assert(attack_for_clear(2, 3) == 1);
 
     // Python test_attack_table_supports_t_spin_b2b_combo_and_perfect_clear の写し。
+    // T-Spin 1 ライン: base = 2、combo = 0 なので x = 0、倍率なしで 2。
     assert(attack_for_clear(1, 0, false, true) == 2);
+    // T-Spin 2 ライン + B2B + combo 3: base = 4、難しい消去かつ B2B なので base = 4 + 1 = 5（倍率の前）。
+    // x = 3 - 1 = 2、5 * (4 + 2) / 4 = 30 / 4 = 7（整数の切り捨て）。PC なし。
     assert(attack_for_clear(2, 3, true, true) == 7);
+    // 通常 4 ライン + PC: base = 4、combo = 0 なので x = 0、倍率なしで 4。PC は倍率の後に +10 して 14。
     assert(attack_for_clear(4, 0, false, false, true) == 14);
+    // 0 ライン: lines == 0 なので x = 0。base = 0 のままで 0。
     assert(attack_for_clear(0, 5) == 0);
+
+    // 新仕様の追加確認。各値は下の式で手計算した。
+    // 通常 2 ライン、combo 3: base = 1、x = 2、1 * (4 + 2) / 4 = 1。
+    assert(attack_for_clear(2, 3) == 1);
+    // 通常 4 ライン、combo 2: base = 4、x = 2 - 1 = 1、4 * (4 + 1) / 4 = 20 / 4 = 5。
+    assert(attack_for_clear(4, 2) == 5);
+    // 通常 1 ライン、combo 3: base = 0、x = 3 - 1 = 2。base = 0 かつ x >= 1 なので
+    // floor(ln(1 + 1.25 * 2)) = floor(ln(3.5)) = floor(1.2528...) = 1。
+    assert(attack_for_clear(1, 3) == 1);
+    // 通常 4 ライン、combo 3、B2B、PC: base = 4、難しい消去かつ B2B で 5。
+    // x = 3 - 1 = 2、5 * (4 + 2) / 4 = 30 / 4 = 7。PC は lines > 0 なので後から +10 して 17。
+    assert(attack_for_clear(4, 3, true, false, true) == 17);
 
     // Python test_cancel の写し。相殺後の残りの組を比較する。
     assert(cancel_attack(3, 1) == std::make_pair(2, 0));
