@@ -37,6 +37,66 @@ struct CpuDecision {
 
 /*
 {
+  "責務": { "HoldContext": "CPUのホール判断に使う入力（保有ミノとホール可否）をまとめて保持する" },
+  "フィールド": {
+    "held": "保有中のミノ。空なら保有なし",
+    "can_hold": "今のミノでホールドできるか（GameState::hold_used の否定）"
+  },
+  "副作用": { "なし": "値を保持するだけで外部状態を変更しない" },
+  "補足": [
+    "既定値は保有なし・ホール不可で、その場合の判断は従来の decide_cpu と同じになる",
+    "ホールの規則の入力として decide_cpu_with_hold に渡す"
+  ]
+}
+*/
+struct HoldContext {
+    // 保有中のミノ。空なら保有なし。
+    std::optional<PieceType> held{};
+    // 今のミノでホールドできるか（GameState::hold_used の否定）。
+    bool can_hold{false};
+};
+
+/*
+{
+  "責務": { "decide_cpu_with_hold": "decide_cpu に保有ミノとホール可否を加え、ホールドした方が良い時だけ hold を真にする" },
+  "処理": [
+    "強さから探索プロファイルを得て、その探索の深さを検査する",
+    "状況から攻守モードを選び、基礎の重みをそのモードの倍率で調整する",
+    "現在のミノの最良の配置を選ぶ（従来の decide_cpu と同じ）",
+    "ホール不可、強さが Easy、現在のミノに配置候補が無い、のいずれかなら hold を偽のまま返す",
+    "入れ替え後のミノを決める。保有があれば held、保有が空なら next[0]（先読みは next[1..]）",
+    "入れ替え後のミノの最良の配置を同じ重みで選ぶ。候補が無ければ hold を偽のまま返す",
+    "入れ替え後の評価が現在のミノの評価より大きい時だけ hold を真にし、配置を入れ替え後のものにする。同点は現在のミノを置く"
+  ],
+  "引数": {
+    "board": "配置先の盤面。変更しない",
+    "current": "操作中のミノの種類",
+    "next": "先読みに使う次のミノの列（先頭から順に使う）",
+    "base_weights": "攻守モードの倍率を掛ける前の盤面評価の重み",
+    "strength": "CPUの強さの段階",
+    "situation": "攻守の切替判定に使う盤面と妨害の状態",
+    "hold_context": "保有ミノ（held）とホール可否（can_hold）をまとめた HoldContext"
+  },
+  "戻り値": { "decision": "配置・攻守モード・モードの重み・行動間隔・hold をまとめた決定" },
+  "副作用": { "なし": "board・base_weights・situation・next を変更せず、外部状態も変更しない" },
+  "エラー": {
+    "std::invalid_argument": "探索の深さが1未満の場合（現行の定義では発生しない防御的な検査）",
+    "伝播": "未知のミノ種別などで探索関数から std::invalid_argument が伝播する"
+  },
+  "補足": [
+    "規則の仮定: 閾値は0（差が正なら切替）、強さ Easy ではホールドしない、現在のミノに配置が無い時はホールドしない",
+    "hold が真の時の placement は入れ替え後のミノの配置であり、hold が偽の時は従来どおり現在のミノの配置",
+    "行動間隔は search_profile_for の値をそのまま返す"
+  ]
+}
+*/
+[[nodiscard]] CpuDecision decide_cpu_with_hold(const Board& board, PieceType current,
+                                               const std::vector<PieceType>& next, const BoardWeights& base_weights,
+                                               CpuStrength strength, const VersusModeInput& situation,
+                                               const HoldContext& hold_context);
+
+/*
+{
   "責務": { "decide_cpu": "盤面・ミノ・強さ・攻守の状況から CPU の1回分の決定を純関数として返す" },
   "処理": [
     "強さから探索プロファイルを得て、その探索の深さを検査する",

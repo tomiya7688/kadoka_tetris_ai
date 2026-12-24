@@ -7,10 +7,13 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
 using namespace kadoka::tetris;
+
+namespace kadoka::tetris {} // namespace kadoka::tetris
 
 namespace {
 
@@ -240,6 +243,151 @@ void test_board_unchanged() {
     expect_true("board_unchanged", same_cells(before, board.occupied_cells()));
 }
 
+// {
+//   責務: [make_well_board: 最下段から3行の、0列だけ空いた盤面を作る（縦のIが入る井戸）]
+//   処理: [1: 穴が0列のgarbage行を3行追加する]
+//   引数: []
+//   戻り値: [作成した盤面]
+//   副作用: [なし]
+// }
+Board make_well_board() {
+    Board board;
+    for (int i = 0; i < 3; ++i) {
+        static_cast<void>(board.add_garbage({0}));
+    }
+    return board;
+}
+
+// {
+//   責務: [test_hold_chosen_when_held_is_better: ホールドが可能で保有ミノの評価が高い時だけ hold が真になることを確認する]
+//   処理: [1: 井戸の盤面で、現在のOに対して保有のIで決定を得る 2: hold が真で、配置が保有のIの先読み結果と一致することを確認する 3: ホール不可なら hold が偽で、従来の決定と一致することを確認する]
+//   引数: []
+//   戻り値: [なし]
+//   副作用: [不一致の場合は失敗数を増やし、標準エラーへ出力する]
+//   補足: [仮定: 閾値は0（差が正なら切替）。Hard の深さ3・割引0.35 を使う]
+// }
+void test_hold_chosen_when_held_is_better() {
+    const Board board = make_well_board();
+    const BoardWeights base{};
+    const VersusModeInput situation{};
+    const std::vector<PieceType> next{PieceType::O, PieceType::T};
+
+    const CpuDecision held = decide_cpu_with_hold(board, PieceType::O, next, base, CpuStrength::Hard, situation,
+                                                  HoldContext{PieceType::I, true});
+    expect_true("hold.chosen", held.hold);
+    expect_true("hold.chosen_has_placement", held.placement.has_value());
+    const auto expected_i =
+        best_placement_lookahead(board, PieceType::I, next, scale_board_weights(base, held.mode), 3, 0.35);
+    expect_true("hold.chosen_expected", expected_i.has_value());
+    if (held.placement && expected_i) {
+        expect_true("hold.chosen_candidate", held.placement->placement == expected_i->placement);
+        expect_near("hold.chosen_score", held.placement->score, expected_i->score);
+    }
+
+    // ホール不可なら、保有があっても hold は偽のまま、現在のミノの決定と一致する
+    const CpuDecision blocked = decide_cpu_with_hold(board, PieceType::O, next, base, CpuStrength::Hard, situation,
+                                                     HoldContext{PieceType::I, false});
+    const CpuDecision plain = decide_cpu(board, PieceType::O, next, base, CpuStrength::Hard, situation);
+    expect_true("hold.blocked_false", !blocked.hold);
+    expect_true("hold.blocked_same_placement", blocked.placement.has_value() == plain.placement.has_value());
+    if (blocked.placement && plain.placement) {
+        expect_true("hold.blocked_candidate", blocked.placement->placement == plain.placement->placement);
+        expect_near("hold.blocked_score", blocked.placement->score, plain.placement->score);
+    }
+}
+
+// {
+//   責務: [test_hold_disabled_for_easy: 弱い段階（Easy）では保有が良くてもホールドしないことを確認する]
+//   処理: [1: 井戸の盤面で Easy・ホール可能・保有のIで決定を得る 2: hold が偽のままで、配置が現在のミノの決定と一致することを確認する]
+//   引数: []
+//   戻り値: [なし]
+//   副作用: [不一致の場合は失敗数を増やし、標準エラーへ出力する]
+//   補足: [仮定: Easy ではホールドを使わない（設計の未決の点5を保守的な既定で決める）]
+// }
+void test_hold_disabled_for_easy() {
+    const Board board = make_well_board();
+    const BoardWeights base{};
+    const VersusModeInput situation{};
+    const std::vector<PieceType> next{PieceType::O, PieceType::T};
+
+    const CpuDecision decision = decide_cpu_with_hold(board, PieceType::O, next, base, CpuStrength::Easy, situation,
+                                                      HoldContext{PieceType::I, true});
+    const CpuDecision plain = decide_cpu(board, PieceType::O, next, base, CpuStrength::Easy, situation);
+    expect_true("easy_hold.false", !decision.hold);
+    expect_true("easy_hold.same_placement", decision.placement.has_value() == plain.placement.has_value());
+    if (decision.placement && plain.placement) {
+        expect_true("easy_hold.candidate", decision.placement->placement == plain.placement->placement);
+    }
+}
+
+// {
+//   責務: [test_hold_tie_keeps_current: 保有のミノが現在のミノと同じで評価も同点なら、ホールドせず現在のミノを置くことを確認する]
+//   処理: [1: 現在のTと保有のTで決定を得る 2: hold が偽であることを確認する]
+//   引数: []
+//   戻り値: [なし]
+//   副作用: [不一致の場合は失敗数を増やし、標準エラーへ出力する]
+// }
+void test_hold_tie_keeps_current() {
+    const Board board = make_well_board();
+    const BoardWeights base{};
+    const VersusModeInput situation{};
+    const std::vector<PieceType> next{PieceType::O, PieceType::T};
+
+    const CpuDecision decision = decide_cpu_with_hold(board, PieceType::T, next, base, CpuStrength::Hard, situation,
+                                                      HoldContext{PieceType::T, true});
+    expect_true("tie_hold.false", !decision.hold);
+    expect_true("tie_hold.has_placement", decision.placement.has_value());
+}
+
+// {
+//   責務: [test_hold_empty_uses_next_front: 保有が空の時、入れ替え後のミノは next[0] として判断されることを確認する]
+//   処理: [1: 保有が空・ホール可能で決定を得る 2: next[0] の先読み（next[1..]）の評価と現在のミノの評価を比べた結果と hold が一致することを確認する 3: hold が真なら配置が next[0] の結果と一致することを確認する]
+//   引数: []
+//   戻り値: [なし]
+//   副作用: [不一致の場合は失敗数を増やし、標準エラーへ出力する]
+//   補足: [仮定: 同点は現在のミノを置く。閾値は0]
+// }
+void test_hold_empty_uses_next_front() {
+    const Board board = make_well_board();
+    const BoardWeights base{};
+    const VersusModeInput situation{};
+    const std::vector<PieceType> next{PieceType::I, PieceType::O, PieceType::T};
+
+    const CpuDecision decision = decide_cpu_with_hold(board, PieceType::O, next, base, CpuStrength::Hard, situation,
+                                                      HoldContext{std::nullopt, true});
+    const BoardWeights scaled = scale_board_weights(base, decision.mode);
+    const auto current_best = best_placement_lookahead(board, PieceType::O, next, scaled, 3, 0.35);
+    const auto swapped_best =
+        best_placement_lookahead(board, PieceType::I, {PieceType::O, PieceType::T}, scaled, 3, 0.35);
+    expect_true("empty_hold.has_current", current_best.has_value());
+    expect_true("empty_hold.has_swapped", swapped_best.has_value());
+    if (current_best && swapped_best) {
+        const bool expected_hold = swapped_best->score > current_best->score;
+        expect_true("empty_hold.matches_rule", decision.hold == expected_hold);
+        const auto& expected = expected_hold ? swapped_best : current_best;
+        expect_true("empty_hold.candidate", decision.placement && decision.placement->placement == expected->placement);
+    }
+}
+
+// {
+//   責務: [test_hold_without_swapped_placement: 入れ替え後のミノを置けない時はホールドしないことを確認する]
+//   処理: [1: 幅3・高さ2の盤面で、現在のTは置けるが保有のIは置けない決定を得る 2: hold が偽で、現在のミノの配置が残ることを確認する]
+//   引数: []
+//   戻り値: [なし]
+//   副作用: [不一致の場合は失敗数を増やし、標準エラーへ出力する]
+// }
+void test_hold_without_swapped_placement() {
+    const Board narrow(3, 2, 0);
+    const BoardWeights base{};
+    const VersusModeInput situation{};
+    const std::vector<PieceType> next{PieceType::O};
+
+    const CpuDecision decision = decide_cpu_with_hold(narrow, PieceType::T, next, base, CpuStrength::Hard, situation,
+                                                      HoldContext{PieceType::I, true});
+    expect_true("no_swapped.false", !decision.hold);
+    expect_true("no_swapped.current_kept", decision.placement.has_value());
+}
+
 } // namespace
 
 // {
@@ -256,6 +404,11 @@ int main() {
     test_hard_profile();
     test_unplaceable_board();
     test_board_unchanged();
+    test_hold_chosen_when_held_is_better();
+    test_hold_disabled_for_easy();
+    test_hold_tie_keeps_current();
+    test_hold_empty_uses_next_front();
+    test_hold_without_swapped_placement();
 
     if (failures != 0) {
         std::fprintf(stderr, "cpu_controller tests failed: %d\n", failures);

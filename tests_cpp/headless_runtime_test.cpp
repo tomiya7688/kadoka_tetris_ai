@@ -222,6 +222,29 @@ int main() {
         assert(left_observation.next_pieces != right_observation.next_pieces);
     }
 
+    {
+        // Holdの入れ替え: 保持が空なら、Holdで旧activeが保持に入りactiveは次のピースになる。
+        // 1tick後にHardDropでロックして保持使用フラグを戻し、再度Holdすると activeと保持が入れ替わる
+        HeadlessRuntime runtime({41});
+        const PieceType first_active = runtime.game(0).active().kind;
+        const PieceType first_next = runtime.game(0).next_pieces().front();
+        assert(!runtime.game(0).hold().has_value());
+
+        runtime.submit({0, 0, 0, SemanticAction::Hold});
+        (void)runtime.advance();
+        assert(runtime.game(0).hold() == first_active);
+        assert(runtime.game(0).active().kind == first_next);
+
+        runtime.submit({0, 1, 0, SemanticAction::HardDrop});
+        (void)runtime.advance();
+        const PieceType active_before_swap = runtime.game(0).active().kind;
+
+        runtime.submit({0, 2, 0, SemanticAction::Hold});
+        (void)runtime.advance();
+        assert(runtime.game(0).active().kind == first_active);
+        assert(runtime.game(0).hold() == active_before_swap);
+    }
+
     assert(semantic_action_name(SemanticAction::HardDrop) == "hard_drop");
     return 0;
 }

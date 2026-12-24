@@ -17,7 +17,7 @@ int main() {
     // 9 行はまだレベル 1、10 行でレベル 2 に上がる（仮定の式）。
     assert(solo_level_for_lines(9) == 1);
     assert(solo_level_for_lines(10) == 2);
-    // 19 行はレベル 2、20 行でレベル 3。
+    // 19 行はレベル 2、20 行でレベル 3（仮定の式）。
     assert(solo_level_for_lines(19) == 2);
     assert(solo_level_for_lines(20) == 3);
     // 大きい値: 1000 行でレベル 101。

@@ -103,5 +103,22 @@ int main() {
         assert(*game.hold() == held);
     }
 
+    {
+        // ホールド直後に落下せず lock() で固定しても、次のピースでホールドが再び使えることを確認する。
+        GameState game(5);
+        const PieceType first = game.active().kind;
+        assert(game.hold_piece());
+        assert(game.hold_used());
+        const PieceType second = game.active().kind;
+        const LockEvent event = game.lock();
+        assert(event.piece == second);
+        assert(!game.hold_used());
+        const PieceType third = game.active().kind;
+        assert(game.hold_piece());
+        assert(game.hold().has_value());
+        assert(*game.hold() == third);
+        assert(game.active().kind == first);
+    }
+
     return 0;
 }

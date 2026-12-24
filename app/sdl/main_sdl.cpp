@@ -6,6 +6,7 @@
 #include "board_layout.hpp"
 #include "hud_layout.hpp"
 #include "kadoka/tetris/game_state.hpp"
+#include "kadoka/tetris/solo_level.hpp"
 #include "kadoka/tetris/solo_score.hpp"
 #include "kadoka/tetris/runtime/data_paths.hpp"
 #include "kadoka/tetris/runtime/headless_runtime.hpp"
@@ -111,7 +112,8 @@ static int solo_score_for_lock(const kadoka::tetris::LockEvent& event) {
     "SDL_Init(SDL_INIT_VIDEO) で映像系を初期化する",
     "640x480 のウィンドウとレンダラを作成する",
     "イベントを処理し、P キーで一時停止と再開を切り替える（停止中は advance を呼ばない）",
-    "ロックが新しく確定したら、その消去の得点を単独モードの得点として積算する（1回の advance で複数回ロックした時は最後のロックだけ数える）",
+    "ロックが新しく確定したら、その消去の得点を単独モードの得点として積算し、消去行数を累計へ加える（同じロックは1回だけ数える）",
+    "累計の消去行数から solo_level_for_lines でレベルを求め、得点と残ライン数の間の欄に描く",
     "SDL_QUIT か指定フレーム数に達するまで画面を黒でクリアして表示する（ゲームオーバー時は盤面に帯を重ねる）",
     "作成したレンダラ・ウィンドウを破棄し、SDL_Quit を呼ぶ"
   ],
@@ -197,13 +199,19 @@ int main(int argc, char* argv[]) {
     const int preview_x = board_x + 10 * cell_size + 40;
     const int hud_x = preview_x + 5 * cell_size;
     const int hud_y = board_y;
-    // 得点の欄は残ライン数の表示の上に置き、残ライン数はその下へずらす（欄の高さと1セル分の間隔）
+    // 得点の欄を一番上に置き、レベルの欄はその下、残ライン数はさらにその下へ順にずらす（欄の高さと1セル分の間隔）
     const int score_digit_size = cell_size / 2;
     const int score_digits = 7;
-    const int lines_y = hud_y + kadoka::tetris::view::score_field_rect(hud_x, hud_y, score_digit_size, score_digits).height +
+    const int score_y = hud_y;
+    const int level_y = score_y + kadoka::tetris::view::score_field_rect(hud_x, score_y, score_digit_size, score_digits).height +
+                        cell_size;
+    const int level_digits = 3;
+    const int lines_y = level_y + kadoka::tetris::view::level_field_rect(hud_x, level_y, score_digit_size, level_digits).height +
                         cell_size;
     // 単独モードの得点。ロックごとに solo_score_for_lock の値を積算する（64bit で保持し、表示は上限で丸める）
     std::int64_t solo_score = 0;
+    // 単独モードの累計消去行数。得点と同じロックの判定で、ロックごとに event.lines を加える（64bit で保持する）
+    std::int64_t solo_lines = 0;
     // 最後に得点へ加えたロックの ID。同じロックを2回数えないために使う
     std::uint64_t scored_lock_id = 0;
 
@@ -243,6 +251,7 @@ int main(int argc, char* argv[]) {
             const auto& last_lock = runtime.game(0).last_lock_event();
             if (last_lock.has_value() && last_lock->lock_id > scored_lock_id) {
                 solo_score += solo_score_for_lock(*last_lock);
+                solo_lines += last_lock->lines;
                 scored_lock_id = last_lock->lock_id;
             }
         }
@@ -289,12 +298,21 @@ int main(int argc, char* argv[]) {
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
         const int shown_score = static_cast<int>(std::min<std::int64_t>(solo_score, 9999999));
         for (const auto& digit : kadoka::tetris::view::score_digit_rects(shown_score, score_digits, score_digit_size,
-                                                                         hud_x, hud_y)) {
+                                                                         hud_x, score_y)) {
             SDL_Rect rect{digit.x, digit.y, digit.width, digit.height};
             SDL_RenderFillRect(renderer, &rect);
         }
 
-        // 残ライン数を灰色の正方形の並びで描く（1行10個で折り返す）。得点の欄の下に置く
+        // レベルを同じ数字描画で、得点の欄の下に描く。累計の消去行数から求め、表示は3桁を上限に丸める
+        const int level = kadoka::tetris::solo_level_for_lines(static_cast<int>(std::min<std::int64_t>(solo_lines, 1000000)));
+        const int shown_level = std::min(level, 999);
+        for (const auto& digit : kadoka::tetris::view::score_digit_rects(shown_level, level_digits, score_digit_size,
+                                                                         hud_x, level_y)) {
+            SDL_Rect rect{digit.x, digit.y, digit.width, digit.height};
+            SDL_RenderFillRect(renderer, &rect);
+        }
+
+        // 残ライン数を灰色の正方形の並びで描く（1行10個で折り返す）。レベルの欄の下に置く
         SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
         for (const auto& cell :
              kadoka::tetris::view::lines_bar_rects(runtime.game(0).lines(), cell_size, hud_x, lines_y, 10)) {

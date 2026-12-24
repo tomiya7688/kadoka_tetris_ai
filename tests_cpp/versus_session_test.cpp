@@ -182,7 +182,7 @@ std::optional<GreedyPlan> choose_greedy_plan(const GameState& base) {
 
 // {
 //   責務: [main: Python の versus テストと同じ期待値を検証する]
-//   処理: [1: ロックから攻撃が積まれることを確認する 2: 同時攻撃の相殺を確認する 3: 保留おじゃまが防御側のロックまで残ることを確認する 4: 同じseedで同じ穴列になることを確認する 5: 溢れで game over になることを確認する 6: 不正な入力の拒否を確認する 7: 貪欲法の実ロックから advance が攻撃を積むことを確認する]
+//   処理: [1: ロックから攻撃が積まれることを確認する 2: 同時攻撃の相殺を確認する 3: 保留おじゃまが防御側のロックまで残ることを確認する 4: 同じseedで同じ穴列になることを確認する 5: 溢れで game over になることを確認する 6: 敗北後の攻撃が敗北側の盤面へ入らず保留のまま残ることを確認する 7: 不正な入力の拒否を確認する 8: 貪欲法の実ロックから advance が攻撃を積むことを確認する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -273,6 +273,28 @@ int main() {
 
         assert(session.game(1).game_over());
         assert(session.result(1).defeated);
+    }
+
+    // 片方が game over になった後、もう一方の攻撃は敗北側の盤面へ入らず保留のまま残る。
+    // 敗北側はロックしていないため、advance は apply_pending_garbage の対象にしない（実装どおりの扱い）。
+    {
+        VersusSession session(GameState(1, 4, 4, 0), GameState(2, 4, 4, 0));
+        session.queue_attack(1, 5);
+        (void)session.game(0).hard_drop();
+        session.advance();
+        assert(session.game(0).game_over());
+        assert(session.result(0).defeated);
+
+        const int received_before = session.result(0).garbage_received;
+        const Board before = session.game(0).board();
+        session.queue_attack(1, 2);
+        (void)session.game(1).hard_drop();
+        session.advance();
+
+        assert(session.result(0).defeated);
+        assert(session.result(0).incoming_garbage == 2);
+        assert(session.result(0).garbage_received == received_before);
+        assert(same_occupancy(before, session.game(0).board()));
     }
 
     // 不正な入力は std::invalid_argument で拒否する。
