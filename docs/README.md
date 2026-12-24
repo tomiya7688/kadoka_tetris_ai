@@ -51,6 +51,7 @@
 | コア状態遷移 | 盤面とミノの状態遷移 | [information/コア状態遷移.md](information/コア状態遷移.md) | 提案 | 2026-12-19 |
 | 外部コマンド契約 | 外部から入力するコマンドの契約 | [information/外部コマンド契約.md](information/外部コマンド契約.md) | 提案 | 2026-12-19 |
 | Python学習ブリッジ | Python学習側との橋渡し | [python-learning-bridge.md](python-learning-bridge.md) | 提案（転送方式は計測後に選ぶ） | 2026-12-19 |
+| Python学習bridge（Issue #37） | 学習側の入出力、JSONL APIとC ABIの使い分け、比較案と採用案 | [機能説明/Python学習bridge.md](機能説明/Python学習bridge.md) | 提案（採用案は暫定） | 2026-12-24 |
 | Python到達不能コード検査 | Pythonの到達不能コード検査 | [python-reachability.md](python-reachability.md) | 実装済み | 2026-12-19 |
 | PythonのCA監査 | CA bundleとTLS信頼の確認 | [python-trust.md](python-trust.md) | 実装済み | 2026-12-19 |
 | 兄弟プロジェクト連携 | 兄弟プロジェクトとの連携方針 | [sibling-project-alignment.md](sibling-project-alignment.md) | 提案 | 2026-12-19 |
@@ -77,9 +78,13 @@
 | SDL2 画面設計 | SDL2 で作り直す画面の構成、描画要素、入力の流れ | [機能説明/SDL2画面設計.md](機能説明/SDL2画面設計.md) | 提案 | 2026-12-20 |
 | CPU 移植範囲 | 旧Python CPU の C++ 代替範囲と段階的な移植順 | [機能説明/CPU移植範囲.md](機能説明/CPU移植範囲.md) | 提案 | 2026-12-23 |
 | CPU ベンチマーク移植 | 旧Python の CPU ベンチマークの機能、出力、テストの期待値と、C++ 移植の範囲 | [機能説明/CPUベンチマーク移植.md](機能説明/CPUベンチマーク移植.md) | 提案 | 2026-12-23 |
+| CPU ベンチ評価 | C++ CPU ベンチマーク CLI の easy・hard 各1ゲームの実行時間と結果、hard が遅い原因（探索の範囲）と改善案 | [機能説明/CPUベンチ評価.md](機能説明/CPUベンチ評価.md) | 提案 | 2026-12-24 |
 | 設定ファイル読込 | input.json・standard_cpu.json の読込、検証、既定値の書出し | [機能説明/設定ファイル読込.md](機能説明/設定ファイル読込.md) | 提案 | 2026-12-20 |
 | CPU の Hold 判断 | CPU に Hold を選ばせる判断の設計 | [機能説明/CPU_Hold判断.md](機能説明/CPU_Hold判断.md) | 提案 | 2026-12-24 |
+| 学習Dataset Registry | 学習データの登録、内容ハッシュ、Recipe からの解決（未実装・未検証を明記） | [機能説明/学習Dataset%20Registry.md](機能説明/学習Dataset%20Registry.md) | 提案 | 2026-12-24 |
 | JSONL の TCP 待ち受け | 旧 Python 版の JSONL サーバを C++ で置き換える設計 | [機能説明/JSONL_TCP待ち受け.md](機能説明/JSONL_TCP待ち受け.md) | 提案 | 2026-12-24 |
+| 用途別乱数streamと再現性 | 用途別の乱数streamと並列生成で同じ結果になる条件 | [機能説明/乱数streamと再現性.md](機能説明/乱数streamと再現性.md) | 提案 | 2026-12-24 |
+| 候補配置の教師regret | 候補ごとの最良との差（regret）と、複数plannerの合意度の定義 | [機能説明/候補配置の教師regret.md](機能説明/候補配置の教師regret.md) | 提案 | 2026-12-24 |
 
 ## 判断記録
 
