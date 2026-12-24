@@ -3,6 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -12,6 +16,18 @@ namespace {
 
 // 失敗件数。assertは無効化されうるため、終了コードへ直接反映する。
 int g_failures = 0;
+
+// ゴールデンJSONに含まれる項目の件数。root 3種 × 用途 3種 × 項目 3種。
+constexpr std::size_t kGoldenEntryCount = 27;
+
+// ゴールデンJSONの1項目分の期待値。
+struct GoldenEntry {
+    std::uint64_t root_seed = 0;
+    RandomPurpose purpose = RandomPurpose::Bag;
+    std::uint64_t item_index = 0;
+    std::uint64_t item_seed = 0;
+    std::vector<std::uint64_t> draws;
+};
 
 // {
 //   責務: [check: 条件が偽なら失敗件数を増やし、名前を標準エラーへ出す]
@@ -209,6 +225,195 @@ void test_planner_does_not_affect_bag() {
     check(bag_before == bag_after, "planner consumption does not change bag seed");
 }
 
+// {
+//   責務: [parse_purpose: JSONの用途名を用途IDへ変換する]
+//   処理: [既知の用途名と完全一致する場合だけ対応する用途IDを設定する]
+//   引数: [name: JSONに書かれた用途名 out: 変換結果の用途ID]
+//   戻り値: [既知の用途名ならtrue、未知の名前ならfalse]
+// }
+bool parse_purpose(const std::string& name, RandomPurpose& out) {
+    if (name == "Bag") {
+        out = RandomPurpose::Bag;
+    } else if (name == "Garbage") {
+        out = RandomPurpose::Garbage;
+    } else if (name == "Planner") {
+        out = RandomPurpose::Planner;
+    } else if (name == "Dataset") {
+        out = RandomPurpose::Dataset;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// {
+//   責務: [find_value_start: 1行の中でキーに対応する値の開始位置を探す]
+//   処理: ["キー": の後ろの空白を読み飛ばした位置を返す]
+//   引数: [line: JSONの1行 key: キー名]
+//   戻り値: [値の開始位置。キーが無ければstd::string::npos]
+// }
+std::size_t find_value_start(const std::string& line, const std::string& key) {
+    const std::string pattern = "\"" + key + "\":";
+    const std::size_t pos = line.find(pattern);
+    if (pos == std::string::npos) return std::string::npos;
+    std::size_t start = pos + pattern.size();
+    while (start < line.size() && line[start] == ' ') ++start;
+    return start;
+}
+
+// {
+//   責務: [read_uint_field: 1行の中の10進整数の値を取り出す]
+//   処理: [キーの後ろの連続する数字を読み、整数へ変換する]
+//   引数: [line: JSONの1行 key: キー名 out: 取り出した値]
+//   戻り値: [取り出せたらtrue、無ければfalse]
+// }
+bool read_uint_field(const std::string& line, const std::string& key, std::uint64_t& out) {
+    const std::size_t start = find_value_start(line, key);
+    if (start == std::string::npos) return false;
+    std::size_t end = start;
+    while (end < line.size() && line[end] >= '0' && line[end] <= '9') ++end;
+    if (end == start) return false;
+    out = std::strtoull(line.substr(start, end - start).c_str(), nullptr, 10);
+    return true;
+}
+
+// {
+//   責務: [read_string_field: 1行の中の文字列の値を取り出す]
+//   処理: [キーの後ろの二重引用符で囲まれた中身を読む]
+//   引数: [line: JSONの1行 key: キー名 out: 取り出した文字列]
+//   戻り値: [取り出せたらtrue、無ければfalse]
+// }
+bool read_string_field(const std::string& line, const std::string& key, std::string& out) {
+    const std::size_t start = find_value_start(line, key);
+    if (start == std::string::npos || start >= line.size() || line[start] != '"') return false;
+    const std::size_t end = line.find('"', start + 1);
+    if (end == std::string::npos) return false;
+    out = line.substr(start + 1, end - start - 1);
+    return true;
+}
+
+// {
+//   責務: [parse_hex_text: 0x付きの16進文字列を64bit整数へ変換する]
+//   処理: [先頭が0xで、残りがすべて16進数字の場合だけ値を設定する]
+//   引数: [text: 0x付きの16進文字列 out: 変換結果]
+//   戻り値: [変換できたらtrue、形式が違えばfalse]
+// }
+bool parse_hex_text(const std::string& text, std::uint64_t& out) {
+    if (text.size() <= 2 || text.compare(0, 2, "0x") != 0) return false;
+    for (std::size_t i = 2; i < text.size(); ++i) {
+        const char c = text[i];
+        const bool hex_digit = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        if (!hex_digit) return false;
+    }
+    out = std::strtoull(text.c_str(), nullptr, 16);
+    return true;
+}
+
+// {
+//   責務: [read_hex_string_field: 1行の中の16進文字列の配列を取り出す]
+//   処理: [キーの後ろの角括弧内を読み、各要素を16進として変換する]
+//   引数: [line: JSONの1行 key: キー名 out: 取り出した値の列]
+//   戻り値: [取り出せたらtrue、形式が違えばfalse]
+// }
+bool read_hex_string_field(const std::string& line, const std::string& key, std::vector<std::uint64_t>& out) {
+    const std::size_t start = find_value_start(line, key);
+    if (start == std::string::npos || start >= line.size() || line[start] != '[') return false;
+    const std::size_t close = line.find(']', start);
+    if (close == std::string::npos) return false;
+    std::size_t pos = start + 1;
+    while (true) {
+        const std::size_t open_quote = line.find('"', pos);
+        if (open_quote == std::string::npos || open_quote >= close) break;
+        const std::size_t close_quote = line.find('"', open_quote + 1);
+        if (close_quote == std::string::npos || close_quote > close) return false;
+        std::uint64_t value = 0;
+        if (!parse_hex_text(line.substr(open_quote + 1, close_quote - open_quote - 1), value)) return false;
+        out.push_back(value);
+        pos = close_quote + 1;
+    }
+    return true;
+}
+
+// {
+//   責務: [golden_fixture_candidates: ゴールデンJSONを探す候補パスを並べる]
+//   処理: [テストソースの位置から見た tests/fixtures を先頭にし、作業ディレクトリ基準の候補を続ける]
+//   引数: [なし]
+//   戻り値: [探す順に並んだパスの一覧]
+// }
+std::vector<std::filesystem::path> golden_fixture_candidates() {
+    const std::filesystem::path relative = std::filesystem::path("tests") / "fixtures" / "random_stream_golden.json";
+    std::vector<std::filesystem::path> candidates;
+    candidates.push_back(std::filesystem::path(__FILE__).parent_path() / ".." / relative);
+    candidates.push_back(relative);
+    candidates.push_back(std::filesystem::path("..") / relative);
+    return candidates;
+}
+
+// {
+//   責務: [parse_golden_line: ゴールデンJSONの1項目の行を期待値へ変換する]
+//   処理: [root_seed・purpose・item_index・item_seed・drawsを順に読み、すべて揃えば結果を設定する]
+//   引数: [line: 項目を1行で書いた文字列 entry: 変換結果の期待値]
+//   戻り値: [全項目を読めたらtrue、欠けや形式違いがあればfalse]
+// }
+bool parse_golden_line(const std::string& line, GoldenEntry& entry) {
+    std::string purpose_name;
+    std::string item_seed_text;
+    if (!read_uint_field(line, "root_seed", entry.root_seed)) return false;
+    if (!read_string_field(line, "purpose", purpose_name)) return false;
+    if (!parse_purpose(purpose_name, entry.purpose)) return false;
+    if (!read_uint_field(line, "item_index", entry.item_index)) return false;
+    if (!read_string_field(line, "item_seed", item_seed_text)) return false;
+    if (!parse_hex_text(item_seed_text, entry.item_seed)) return false;
+    return read_hex_string_field(line, "draws", entry.draws);
+}
+
+// {
+//   責務: [test_golden_fixture: 導出結果がゴールデンJSONの値と全て一致することを確認する]
+//   処理: [JSONを1行ずつ読み、版番号・件数・項目seed・draw値を現在の導出結果と比べる]
+//   引数: [なし]
+//   戻り値: [なし]
+//   副作用: [JSONを読み込み、check経由で失敗件数を更新する]
+// }
+void test_golden_fixture() {
+    std::ifstream input;
+    for (const std::filesystem::path& candidate : golden_fixture_candidates()) {
+        input.open(candidate);
+        if (input) break;
+        input.clear();
+    }
+    check(static_cast<bool>(input), "golden fixture can be opened");
+    if (!input) return;
+
+    bool version_seen = false;
+    std::size_t entry_count = 0;
+    std::string line;
+    while (std::getline(input, line)) {
+        std::uint64_t version = 0;
+        if (read_uint_field(line, "version", version)) {
+            version_seen = true;
+            check(version == kRandomStreamVersion, "golden version matches kRandomStreamVersion");
+            continue;
+        }
+        if (line.find("\"root_seed\"") == std::string::npos) continue;
+
+        ++entry_count;
+        GoldenEntry entry;
+        if (!parse_golden_line(line, entry)) {
+            check(false, "golden entry parses");
+            continue;
+        }
+        const std::uint64_t item_seed = derive_item_seed(entry.root_seed, entry.purpose, entry.item_index);
+        check(item_seed == entry.item_seed, "golden item seed matches");
+        check(entry.draws.size() == 4, "golden entry has 4 draws");
+        for (std::size_t draw = 0; draw < entry.draws.size(); ++draw) {
+            check(derive_raw_value(item_seed, static_cast<std::uint64_t>(draw)) == entry.draws[draw],
+                  "golden draw value matches");
+        }
+    }
+    check(version_seen, "golden fixture has version");
+    check(entry_count == kGoldenEntryCount, "golden fixture has all entries");
+}
+
 }  // namespace
 
 // {
@@ -224,5 +429,6 @@ int main() {
     test_order_independent();
     test_bounded_range();
     test_planner_does_not_affect_bag();
+    test_golden_fixture();
     return g_failures == 0 ? 0 : 1;
 }

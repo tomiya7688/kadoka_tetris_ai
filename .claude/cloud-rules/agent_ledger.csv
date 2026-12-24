@@ -16,3 +16,4 @@ date,model,count,label
 2026-12-24,haiku,8,"並列8件（維持）: A CPU Hold設計, B HUD得点, C JSONL大文字小文字, D JSONL TCP設計, E 旧版差分表, F ベンチ対戦文脈, G 単独得点境界, H PC統合"
 2026-12-24,haiku,8,"GPU学習8件: U1設計, U2デバイス, U3オフロード, U4設定, U5CUDA実行, U6テスト, U7テスト, U8テスト"
 2026-12-24,haiku,8,"並列8件: S1 Hold配線, S2 乱数stream, S3 regret, S4 Dataset Registry, S5 ctypesブリッジ, S6 JSONL仕様不一致, S7 Hard性能, S8 pre_pr学習テスト"
+2026-12-24,haiku,8,"並列8件: T1 乱数fixture, T2 Python乱数, T3 CPUベンチ評価更新, T4 game_stateコメント, T5 headless_runtimeコメント, T6 versus_sessionコメント, T7 hud_layoutコメント, T8 PR本文"
