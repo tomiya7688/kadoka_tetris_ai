@@ -84,6 +84,15 @@ int main() {
     }
     assert(attack_rejected);
 
+    // combo が負の場合も例外で拒否する（lines は正常値のまま）。
+    bool combo_rejected = false;
+    try {
+        (void)attack_for_clear(1, -1);
+    } catch (const std::invalid_argument&) {
+        combo_rejected = true;
+    }
+    assert(combo_rejected);
+
     bool cancel_rejected = false;
     try {
         (void)cancel_attack(-1, 0);

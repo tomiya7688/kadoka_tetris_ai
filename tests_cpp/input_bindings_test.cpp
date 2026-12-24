@@ -58,7 +58,7 @@ template <typename Fn> bool throws_invalid_argument(Fn&& fn) {
 
 // {
 //   責務: [main: 旧 Python の入力の意味操作の変換・検査・既定表を検証する]
-//   処理: [1: 操作名の往復を確認する 2: 未知の名前の拒否を確認する 3: player範囲外の拒否を確認する 4: 既定表の件数と代表値を確認する]
+//   処理: [1: 操作名の往復を確認する 2: 未知の名前の拒否を確認する 3: player範囲外の拒否を確認する 4: 既定表の件数と代表値を確認する 5: 既定表の全操作で名前の非空と往復を確認する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -124,6 +124,28 @@ int main() {
     assert(find_binding(bindings, 1, SemanticAction::RotateCounterClockwise) == "q");
     assert(find_binding(bindings, 1, SemanticAction::HardDrop) == "f");
     assert(find_binding(bindings, 1, SemanticAction::Hold) == "e");
+
+    // 5. 既定表に含まれる操作を表から集め、各操作の名前が空でなく、名前から同じ操作に戻せることを確認する。
+    std::vector<SemanticAction> default_actions;
+    for (const ActionKeyBinding& binding : bindings) {
+        bool already_collected = false;
+        for (const SemanticAction collected : default_actions) {
+            if (collected == binding.action) {
+                already_collected = true;
+                break;
+            }
+        }
+        if (!already_collected) {
+            default_actions.push_back(binding.action);
+        }
+    }
+    assert(default_actions.size() == 7);
+    // 表から得た各操作について、操作名の空でなさと往復を確認する。
+    for (const SemanticAction action : default_actions) {
+        const std::string_view name = semantic_action_name(action);
+        assert(!name.empty());
+        assert(semantic_action_from_name(name) == action);
+    }
 
     return 0;
 }

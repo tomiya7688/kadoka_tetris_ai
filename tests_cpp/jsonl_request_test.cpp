@@ -13,7 +13,7 @@ using namespace kadoka::tetris::runtime;
 
 // {
 //   責務: [main: JSONL の1行要求の解析と応答文字列を検証する]
-//   処理: [1: 正常な7 action を検証する 2: 不正な action を拒否する 3: player 欠落を拒否する 4: JSON 不正を拒否する 5: 応答文字列を検証する]
+//   処理: [1: 正常な7 action を検証する 2: 不正な action を拒否する 3: player 欠落を拒否する 4: JSON 不正を拒否する 5: 閉じ括弧欠落と末尾余分文字を拒否する 6: 応答文字列を検証する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0。失敗時は assert により非0で終了する]
 // }
@@ -96,6 +96,17 @@ int main() {
         const JsonlParseResult extra = parse_jsonl_request(R"({"player":0,"action":"hold","x":1})");
         assert(!extra.ok);
         assert(extra.error == "unknown input action fields: x");
+    }
+
+    // 閉じ括弧の欠落と末尾の余分な文字を拒否する（値は完結しているが文法が崩れた行）
+    {
+        const JsonlParseResult no_close = parse_jsonl_request(R"({"player":0,"action":"hold")");
+        assert(!no_close.ok);
+        assert(no_close.error.rfind("invalid input action JSON: ", 0) == 0);
+
+        const JsonlParseResult trailing = parse_jsonl_request(R"({"player":0,"action":"hold"}x)");
+        assert(!trailing.ok);
+        assert(trailing.error.rfind("invalid input action JSON: ", 0) == 0);
     }
 
     // 応答文字列の形式

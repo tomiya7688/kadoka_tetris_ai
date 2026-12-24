@@ -19,10 +19,11 @@ namespace kadoka::tetris {
     "placement": "選ばれた配置候補と評価点。置ける候補が無ければ空",
     "mode": "状況から選ばれた攻守モード",
     "mode_weights": "攻守モードに対応する攻撃と準備の重み",
-    "action_interval_ticks": "CPUが次の行動を決めるまでのtick数"
+    "action_interval_ticks": "CPUが次の行動を決めるまでのtick数",
+    "hold": "真ならホールドを使う指示。既定は偽（ホールドを使わない）。現行の decide_cpu は常に偽を返す"
   },
   "副作用": { "なし": "値を保持するだけで外部状態を変更しない" },
-  "補足": ["decide_cpu の戻り値として使う単純な集約構造体"]
+  "補足": ["decide_cpu の戻り値として使う単純な集約構造体", "hold を追加しても既存の値の意味は変わらない（既定値は偽）"]
 }
 */
 struct CpuDecision {
@@ -30,6 +31,8 @@ struct CpuDecision {
     VersusMode mode{VersusMode::Neutral};
     ModeWeights mode_weights{};
     int action_interval_ticks{0};
+    // ホールドを使う指示。既定は偽（ホールドを使わない）。
+    bool hold{false};
 };
 
 /*

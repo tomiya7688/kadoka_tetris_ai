@@ -161,6 +161,18 @@ PixelRect score_field_rect(int origin_x, int origin_y, int digit_size, int digit
 }
 
 // {
+//   責務: [level_field_rect の実装。レベル欄の寸法は得点欄と同じ規則で、位置は呼び出し側の値をそのまま使う]
+//   処理: [1: score_field_rect へ引数を渡す（検査もそこで行う） 2: 返された矩形をそのまま返す]
+//   引数: [origin_x・origin_y・digit_size・digit_count は宣言側の説明と同じ]
+//   戻り値: [欄の外枠の矩形]
+//   エラー: [digit_size が1未満、または digit_count が1〜9の範囲外なら std::invalid_argument]
+// }
+PixelRect level_field_rect(int origin_x, int origin_y, int digit_size, int digit_count) {
+    // 寸法の決め方は得点欄と同じにするため、同じ関数に任せる
+    return score_field_rect(origin_x, origin_y, digit_size, digit_count);
+}
+
+// {
 //   責務: [score_digit_rects の実装。得点を下の桁から取り出し、左の桁の位置から順に7セグメントの矩形を置く]
 //   処理: [1: 引数を検査する 2: 表示上限を超える得点を上限へ丸める 3: 下の桁から数字を取り出す（0 のときも1桁） 4: 各桁を欄の右側から左側へ置く]
 //   引数: [score・digit_count・digit_size・origin_x・origin_y は宣言側の説明と同じ]

@@ -9,7 +9,7 @@ using namespace kadoka::tetris::runtime;
 
 // {
 //   責務: [main: 1ゲームの実行ループの決定性、配置数の上限、ゲームオーバー時の終了、不正な上限の拒否を assert で確認する]
-//   処理: [1: 同じシードの2回実行が一致することを確認する 2: max_pieces=1 で置いた数が1以下になることを確認する 3: ゲームオーバーで早く終わることを確認する 4: max_pieces=0 で例外になることを確認する]
+//   処理: [1: 同じシードの2回実行が一致することを確認する 2: max_pieces=1 で置いた数が1以下になることを確認する 3: ゲームオーバーで早く終わることを確認する 4: max_pieces=5 で置いた数がちょうど上限になることを確認する 5: max_pieces=0 で例外になることを確認する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -62,6 +62,12 @@ int main() {
     assert(over.game_over);
     assert(over.placements < 1000);
     assert(!over.reached_piece_limit);
+
+    // シード1・Easy・上限5では、ゲームオーバーにならず、置いた数がちょうど上限の5になる。
+    const BenchmarkGameResult exact = run_benchmark_game(1, CpuStrength::Easy, 5);
+    assert(exact.placements == 5);
+    assert(!exact.game_over);
+    assert(exact.reached_piece_limit);
 
     // 上限0と負の上限は、例外で拒否する。
     bool zero_rejected = false;

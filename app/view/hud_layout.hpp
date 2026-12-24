@@ -53,6 +53,17 @@ struct PixelRect {
 [[nodiscard]] PixelRect score_field_rect(int origin_x, int origin_y, int digit_size, int digit_count);
 
 // {
+//   責務: [level_field_rect: レベルを数字で描く欄（digit_count 桁ぶん）の外枠の矩形を求める純関数]
+//   処理: [1: score_field_rect と同じ検査と寸法で矩形を求める 2: 欄の位置は呼び出し側が渡す値をそのまま使う]
+//   引数: [origin_x・origin_y: 欄の左上（ピクセル。得点欄の下に置く場合は呼び出し側が得点欄の高さと間隔から求める） / digit_size: 数字の基準の大きさ（ピクセル、1以上） / digit_count: 表示できる桁数（1〜9）]
+//   戻り値: [欄の外枠の矩形。得点欄と同じ幅と高さを、桁数ぶんで持つ]
+//   副作用: [なし]
+//   エラー: [digit_size が1未満、または digit_count が1〜9の範囲外のとき std::invalid_argument]
+//   補足: [レベル値の数字への変換は行わない（呼び出し側が値を扱う）。SDL に依存しない]
+// }
+[[nodiscard]] PixelRect level_field_rect(int origin_x, int origin_y, int digit_size, int digit_count);
+
+// {
 //   責務: [score_digit_rects: 得点を7セグメント風の矩形の一覧へ変換する純関数]
 //   処理: [1: 引数を検査する 2: 得点が表示できる最大値（10^digit_count - 1）を超える時は最大値に丸める 3: 下の桁から順に、点灯すべきセグメントの矩形を左の桁の位置へ並べる 4: 最上位の桁より左の空き桁は描かない]
 //   引数: [score: 得点（0以上） / digit_count: 表示できる桁数（1〜9） / digit_size: 数字の基準の大きさ（ピクセル、1以上） / origin_x・origin_y: 欄の左上（ピクセル）]

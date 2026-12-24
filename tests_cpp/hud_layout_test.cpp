@@ -8,6 +8,7 @@ using kadoka::tetris::view::CellRect;
 using kadoka::tetris::view::PixelRect;
 using kadoka::tetris::view::lines_bar_rects;
 using kadoka::tetris::view::score_digit_rects;
+using kadoka::tetris::view::level_field_rect;
 using kadoka::tetris::view::score_field_rect;
 
 namespace {
@@ -134,6 +135,19 @@ int main() {
     expect_score_invalid([] { (void)score_field_rect(0, 0, 10, 0); }, "digit_count=0 は例外であるべき");
     expect_score_invalid([] { (void)score_field_rect(0, 0, 10, 10); }, "digit_count=10 は例外であるべき");
     expect_score_invalid([] { (void)score_digit_rects(-1, 7, 10, 0, 0); }, "score<0 は例外であるべき");
+
+    // レベル欄は得点欄の下に置く（得点欄の下端から digit_size だけ空ける）
+    const PixelRect level_field = level_field_rect(560, score_field.y + score_field.height + 10, 10, 2);
+    // レベル欄は得点欄と重ならず、得点欄の下にある
+    check(!overlaps(level_field, score_field), "レベルの欄は得点の欄と重ならないべき");
+    check(level_field.y >= score_field.y + score_field.height, "レベルの欄は得点の欄の下にあるべき");
+    // 欄の寸法は得点欄と同じ規則（2桁・digit_size=10 なら 50x40）
+    check(level_field.width == 50 && level_field.height == 40, "2桁・digit_size=10 のレベル欄は 50x40 であるべき");
+
+    // 不正な引数は std::invalid_argument を投げる
+    expect_score_invalid([] { (void)level_field_rect(0, 0, 0, 2); }, "レベル欄の digit_size=0 は例外であるべき");
+    expect_score_invalid([] { (void)level_field_rect(0, 0, 10, 0); }, "レベル欄の digit_count=0 は例外であるべき");
+    expect_score_invalid([] { (void)level_field_rect(0, 0, 10, 10); }, "レベル欄の digit_count=10 は例外であるべき");
 
     return 0;
 }
