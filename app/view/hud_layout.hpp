@@ -41,4 +41,26 @@ struct PixelRect {
 // }
 [[nodiscard]] PixelRect game_over_banner_rect(int origin_x, int origin_y, int area_width, int area_height);
 
+// {
+//   責務: [score_field_rect: 得点を数字で描く欄（digit_count 桁ぶん）の外枠の矩形を求める純関数]
+//   処理: [1: digit_size と digit_count を検査する 2: 1桁の幅を 2 * digit_size、桁の間隔を digit_size、高さを 4 * digit_size とする 3: 欄の幅を digit_count 桁ぶんの並びとして求める]
+//   引数: [origin_x・origin_y: 欄の左上（ピクセル） / digit_size: 数字の基準の大きさ（ピクセル、1以上） / digit_count: 表示できる桁数（1〜9）]
+//   戻り値: [欄の外枠の矩形。score_digit_rects の描く図形はすべてこの矩形の内側に収まる]
+//   副作用: [なし]
+//   エラー: [digit_size が1未満、または digit_count が1〜9の範囲外のとき std::invalid_argument]
+//   補足: [SDL に依存しない。盤面との重なりを座標だけで検査できるように、描画とは別に用意する]
+// }
+[[nodiscard]] PixelRect score_field_rect(int origin_x, int origin_y, int digit_size, int digit_count);
+
+// {
+//   責務: [score_digit_rects: 得点を7セグメント風の矩形の一覧へ変換する純関数]
+//   処理: [1: 引数を検査する 2: 得点が表示できる最大値（10^digit_count - 1）を超える時は最大値に丸める 3: 下の桁から順に、点灯すべきセグメントの矩形を左の桁の位置へ並べる 4: 最上位の桁より左の空き桁は描かない]
+//   引数: [score: 得点（0以上） / digit_count: 表示できる桁数（1〜9） / digit_size: 数字の基準の大きさ（ピクセル、1以上） / origin_x・origin_y: 欄の左上（ピクセル）]
+//   戻り値: [点灯するセグメントの矩形の一覧。得点が0のときは0の図形を1桁ぶん返す]
+//   副作用: [なし]
+//   エラー: [score が負、digit_size が1未満、または digit_count が1〜9の範囲外のとき std::invalid_argument]
+//   補足: [セグメントの太さは digit_size / 4（1以上）。描く図形は score_field_rect の矩形の内側に収まる。SDL に依存しない]
+// }
+[[nodiscard]] std::vector<PixelRect> score_digit_rects(int score, int digit_count, int digit_size, int origin_x, int origin_y);
+
 } // namespace kadoka::tetris::view

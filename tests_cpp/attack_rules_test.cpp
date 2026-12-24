@@ -1,6 +1,7 @@
 #include "kadoka/tetris/attack_rules.hpp"
 
 #include <cassert>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -42,6 +43,33 @@ int main() {
     // 通常 4 ライン、combo 3、B2B、PC: base = 4、難しい消去かつ B2B で 5。
     // x = 3 - 1 = 2、5 * (4 + 2) / 4 = 30 / 4 = 7。PC は lines > 0 なので後から +10 して 17。
     assert(attack_for_clear(4, 3, true, false, true) == 17);
+
+    // 大きなコンボ数の確認。combo = 40 なので x = 40 - 1 = 39、4 + x = 43。
+    // 途中計算は long long で行うため、溢れずに下の手計算値と一致する。
+    // 通常 1 ライン: base = 0、floor(ln(1 + 1.25 * 39)) = floor(ln(49.75)) = floor(3.907...) = 3。
+    assert(attack_for_clear(1, 40) == 3);
+    // 通常 2 ライン: base = 1、1 * 43 / 4 = 10（切り捨て）。
+    assert(attack_for_clear(2, 40) == 10);
+    // 通常 3 ライン: base = 2、2 * 43 / 4 = 86 / 4 = 21（切り捨て）。
+    assert(attack_for_clear(3, 40) == 21);
+    // 通常 4 ライン: base = 4、x = 39、4 * 43 / 4 = 43。
+    assert(attack_for_clear(4, 40) == 43);
+    // 通常 4 ライン + B2B: 難しい消去なので base = 5、5 * 43 / 4 = 215 / 4 = 53（切り捨て）。
+    assert(attack_for_clear(4, 40, true, false, false) == 53);
+    // T-Spin 1 ライン: base = 2、2 * 43 / 4 = 21。
+    assert(attack_for_clear(1, 40, false, true, false) == 21);
+    // T-Spin 3 ライン: base = 6、6 * 43 / 4 = 258 / 4 = 64（切り捨て）。
+    assert(attack_for_clear(3, 40, false, true, false) == 64);
+    // T-Spin 4 ライン + B2B: base = 7 に B2B で 8、8 * 43 / 4 = 344 / 4 = 86。
+    assert(attack_for_clear(4, 40, true, true, false) == 86);
+    // 通常 2 ライン + PC: base = 1、1 * 43 / 4 = 10。PC は倍率の後に +10 して 20。
+    assert(attack_for_clear(2, 40, false, false, true) == 20);
+    // 0 ライン: lines == 0 なので x = 0。combo が大きくても攻撃量は 0。
+    assert(attack_for_clear(0, 40) == 0);
+
+    // 整数の最大値に近いコンボ数でも溢れない。combo = INT_MAX なので x = INT_MAX - 1。
+    // 通常 2 ライン: base = 1、(4 + x) = INT_MAX + 3 = 2^31 + 2、(2^31 + 2) / 4 = 2^29 = 536870912。
+    assert(attack_for_clear(2, std::numeric_limits<int>::max()) == 536870912);
 
     // Python test_cancel の写し。相殺後の残りの組を比較する。
     assert(cancel_attack(3, 1) == std::make_pair(2, 0));

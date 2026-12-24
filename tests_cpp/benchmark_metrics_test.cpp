@@ -41,6 +41,13 @@ int main() {
         assert((board_metrics(board) == BoardMetrics{0, 0, 0}));
     }
 
+    // 最小の盤面（幅1、可視高さ1、隠し行0）の空盤面も全て0になる。
+    // 列数1では凹凸の走査が行われず、可視行も1行だけである。
+    {
+        const Board board(1, 1, 0);
+        assert((board_metrics(board) == BoardMetrics{0, 0, 0}));
+    }
+
     // tests/test_cpu_benchmark.py の盤面を同じ定義で作る。
     // 幅3、可視高さ5、locked_cells は (0,2)、(0,4)、(1,4)。
     // 期待値は stack_height 3、holes 1、bumpiness 3。

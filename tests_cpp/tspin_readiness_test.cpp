@@ -60,6 +60,9 @@ int main() {
     all_ok &= expect_attack("width_negative", {}, -1, 4, 0);
     all_ok &= expect_attack("out_of_range_cells_4x4", {{9, 0}, {-1, 3}}, 4, 4, 0);
 
+    // 高さ1の盤面は T の縦幅（2行）に満たないため、消去候補行があっても配置できず0になる。
+    all_ok &= expect_attack("height_below_t_size_3x1", {{0, 0}, {1, 0}}, 3, 1, 0);
+
     std::printf("%s\n", all_ok ? "ALL PASS" : "SOME FAILED");
     return all_ok ? 0 : 1;
 }

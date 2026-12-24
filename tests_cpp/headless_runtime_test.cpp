@@ -210,6 +210,18 @@ int main() {
         assert(first.back().pieces_locked >= 1);
     }
 
+    {
+        // 別のseed（5と11）では、初期の操作中ミノと NEXT 列の観測が異なること（seedが結果を決める境界）を確認する
+        HeadlessRuntime left({5});
+        HeadlessRuntime right({11});
+        const PlayerObservation left_observation = left.observe(0);
+        const PlayerObservation right_observation = right.observe(0);
+        assert(left_observation.active_piece.has_value());
+        assert(right_observation.active_piece.has_value());
+        assert(left_observation.active_piece->kind != right_observation.active_piece->kind);
+        assert(left_observation.next_pieces != right_observation.next_pieces);
+    }
+
     assert(semantic_action_name(SemanticAction::HardDrop) == "hard_drop");
     return 0;
 }

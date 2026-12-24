@@ -6,7 +6,7 @@ using namespace kadoka::tetris;
 
 // {
 //   責務: [main: 探索プロファイルの3段階の値・割引率・探索深さの検査を検証する]
-//   処理: [1: 3段階それぞれの深さと行動間隔を検証する 2: 割引率が 0.35 であることを検証する 3: is_valid_search_depth の境界を検証する]
+//   処理: [1: 3段階それぞれの深さと行動間隔を検証する 2: 割引率が 0.35 であることを検証する 3: is_valid_search_depth の境界を検証する 4: 段階ごとの探索深さが有効と判定されることを検証する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -39,6 +39,13 @@ int main() {
         assert(is_valid_search_depth(1));
         assert(is_valid_search_depth(3));
         assert(!is_valid_search_depth(-1));
+    }
+
+    // 段階ごとの探索深さは、is_valid_search_depth で有効と判定される
+    {
+        assert(is_valid_search_depth(search_profile_for(CpuStrength::Easy).search_depth));
+        assert(is_valid_search_depth(search_profile_for(CpuStrength::Normal).search_depth));
+        assert(is_valid_search_depth(search_profile_for(CpuStrength::Hard).search_depth));
     }
 
     return 0;

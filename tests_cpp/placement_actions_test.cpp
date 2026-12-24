@@ -113,5 +113,17 @@ int main() {
         assert(first == second);
     }
 
+    // 目標のy: 操作列はyに依存せず、同じ回転と列なら高さが違っても同じ列になる（ヘッダの「yは使わない」）
+    {
+        const ActivePiece from{PieceType::T, 3, 0, 0};
+        const std::vector<SemanticAction> low_target =
+            placement_to_actions(from, PlacementCandidate{0, 3, 0});
+        const std::vector<SemanticAction> high_target =
+            placement_to_actions(from, PlacementCandidate{0, 3, 15});
+        assert(high_target == low_target);
+        assert(high_target.size() == 1);
+        assert(high_target[0] == SemanticAction::HardDrop);
+    }
+
     return 0;
 }

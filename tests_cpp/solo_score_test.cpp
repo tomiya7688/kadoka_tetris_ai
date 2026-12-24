@@ -43,11 +43,20 @@ int main() {
     assert(solo_score_for_clear(2, false, false, false, 2) == 400);
     // 0 ライン（消去なし）ではコンボ加算しない: 0。
     assert(solo_score_for_clear(0, false, false, false, 2) == 0);
+    // 消去なし・コンボ 0 でも得点は 0。
+    assert(solo_score_for_clear(0) == 0);
+
+    // コンボ 3 の Single: 基本 100 + コンボ加算 50 * 3 = 250。
+    assert(solo_score_for_clear(1, false, false, false, 3) == 250);
+    // コンボ 3 の Quad（B2B）: 基本 800 * 1.5 = 1200 + コンボ加算 50 * 3 = 1350。
+    assert(solo_score_for_clear(4, false, false, true, 3) == 1350);
 
     // 全消し（PC）の Single（combo 0）: 基本 100 + 全消し 3500 = 3600。
     assert(solo_score_for_clear(1, false, false, false, 0, true) == 3600);
     // 全消し（PC）の Quad（B2B、combo 0）: 基本 1200（B2B 後）+ 全消し 3500 = 4700。
     assert(solo_score_for_clear(4, false, false, true, 0, true) == 4700);
+    // 全消し（PC）の Single（combo 2）: 基本 100 + コンボ加算 50 * 2 + 全消し 3500 = 3700。
+    assert(solo_score_for_clear(1, false, false, false, 2, true) == 3700);
 
     // 規則外の入力は例外で拒否する。
     bool rejected = false;
@@ -77,6 +86,24 @@ int main() {
     rejected = false;
     try {
         static_cast<void>(solo_score_for_clear(0, false, false, false, 0, true));
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    assert(rejected);
+
+    // 負のライン数は拒否する。
+    rejected = false;
+    try {
+        static_cast<void>(solo_score_for_clear(-1));
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    assert(rejected);
+
+    // T-Spin Mini の Triple は規則外で拒否する。
+    rejected = false;
+    try {
+        static_cast<void>(solo_score_for_clear(3, true, true));
     } catch (const std::invalid_argument&) {
         rejected = true;
     }

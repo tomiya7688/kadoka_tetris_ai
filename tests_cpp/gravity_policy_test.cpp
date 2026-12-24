@@ -171,6 +171,34 @@ int main() {
     }
 
     {
+        // 上限15回の境界: 15回目のリセットまでは許可され、16回目の接地中の移動ではロック待ちが0に戻らない。
+        GravityPolicy policy(1000, 5, 15);
+        GameState game(1);
+        drop_to_floor(game);
+
+        // 出現直後の tick。ロック待ちは1になる。
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 1);
+
+        // 1回目から15回目まで、左右に1マスずつ動いてリセットする（どの回も上限内）。
+        for (int reset = 1; reset <= 15; ++reset) {
+            assert(game.move(reset % 2 == 1 ? -1 : 1, 0));
+            assert(!policy.step(game).has_value());
+            assert(policy.lock_counter() == 0);
+            assert(policy.lock_resets() == reset);
+        }
+
+        // 16回目の移動。上限15回に達しているので、ロック待ちは0に戻らず1のまま進む。
+        assert(game.move(1, 0));
+        assert(!policy.step(game).has_value());
+        assert(policy.lock_counter() == 1);
+        assert(policy.lock_resets() == 15);
+
+        // 残りの tick で5tick目にロックされる（4tick後）。
+        assert(first_lock_tick(policy, game, 10) == 4);
+    }
+
+    {
         // 決定性: 同じ入力列と同じ設定なら、2回の実行で観測結果が一致する。
         const Trace first = run_fixed_inputs(11);
         const Trace second = run_fixed_inputs(11);

@@ -125,7 +125,7 @@ std::string_view jsonl_action_name(JsonlAction action) {
 }
 
 std::optional<JsonlAction> parse_jsonl_action(std::string_view name) {
-    // 7種類を順に照合する。大文字小文字や空白は区別しない
+    // 7種類を順に照合する。完全一致で比べる。大文字小文字と前後の空白は区別する
     constexpr JsonlAction kAll[] = {
         JsonlAction::MoveLeft,
         JsonlAction::MoveRight,

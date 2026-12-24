@@ -227,9 +227,36 @@ void check_empty_dir_fails() {
     expect(!result.reason.empty(), "empty config dir gives a non-empty reason");
 }
 
+/*
+{
+  "責務": { "check_bom_prefixed_file_fails": "先頭に UTF-8 BOM（EF BB BF）が付いた input.json が kFailed になることを検査する（テスト用）" },
+  "処理": [
+    "有効な JSON の先頭に UTF-8 BOM を付けて input.json として置き、読み込む",
+    "結果が kFailed で、割当が無く、理由が空でないことを確認する"
+  ],
+  "引数": {},
+  "戻り値": [],
+  "補足": [
+    "実装は BOM を読み飛ばさない（json_min.cpp の skip_whitespace は空白・タブ・改行・復帰だけを飛ばす）ため、先頭の BOM は文法違いとして拒否される",
+    "BOM を許容する仕様へ変える場合は、この期待値と実装を同時に変える"
+  ]
+}
+*/
+void check_bom_prefixed_file_fails() {
+    ScopedTempDir dir("bom");
+    // UTF-8 の BOM（EF BB BF）を先頭に付けた有効な JSON を作る
+    const std::string bom_json = std::string("\xEF\xBB\xBF") + std::string(kValidJson);
+    write_text(dir.path() / "input.json", bom_json);
+
+    const InputFileLoadResult result = load_player0_key_config(dir.path().string());
+    expect(result.status == InputFileStatus::kFailed, "input.json with UTF-8 BOM is reported as failed");
+    expect(!result.keys.has_value(), "input.json with UTF-8 BOM gives no binding");
+    expect(!result.reason.empty(), "input.json with UTF-8 BOM gives a non-empty reason");
+}
+
 // {
 //   責務: [main: input.json の読込結果（割当・無し・失敗）と、キー名から操作への変換を検査する]
-//   処理: [1: 有効なファイルの読込を検査する 2: 無いファイルを検査する 3: 不正な JSON を検査する 4: ディレクトリを検査する 5: 空の設定ディレクトリを検査する]
+//   処理: [1: 有効なファイルの読込を検査する 2: 無いファイルを検査する 3: 不正な JSON を検査する 4: ディレクトリを検査する 5: 空の設定ディレクトリを検査する 6: BOM 付きファイルが拒否されることを検査する]
 //   引数: []
 //   戻り値: [全検査が通れば0、失敗が1件でもあれば1]
 // }
@@ -239,6 +266,7 @@ int main() {
     check_invalid_json_fails();
     check_directory_fails();
     check_empty_dir_fails();
+    check_bom_prefixed_file_fails();
     if (g_failures != 0) {
         std::fprintf(stderr, "input_file_loader tests failed: %d\n", g_failures);
         return 1;

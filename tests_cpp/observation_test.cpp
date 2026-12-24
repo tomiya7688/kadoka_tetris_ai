@@ -22,6 +22,18 @@ int main() {
     }
 
     {
+        // 隠し行と可視行にまたがるブロックは、可視部分のセルだけが観測に出る
+        Board board(4, 3, 2);
+        board.lock(make_tetromino(PieceType::O), {0, 1});
+        const BoardObservation observation = observe_board(board);
+        assert(observation.height == 3);
+        assert(observation.locked_cells.size() == 2);
+        assert(std::all_of(
+            observation.locked_cells.begin(), observation.locked_cells.end(),
+            [](Position cell) { return cell.y == 0 && (cell.x == 1 || cell.x == 2); }));
+    }
+
+    {
         GameState game(27, 10, 20, 2, 3);
         PlayerObservation observation = observe_player(game);
         assert(observation.active_piece.has_value());

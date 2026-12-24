@@ -65,6 +65,13 @@ int main() {
         assert(not_string.error == "unknown action");
     }
 
+    // parse_jsonl_action は大文字の操作名を拒否する（完全一致）
+    {
+        assert(!parse_jsonl_action("HOLD").has_value());
+        assert(!parse_jsonl_action("Move_Left").has_value());
+        assert(parse_jsonl_action("hold").has_value());
+    }
+
     // player 欠落を拒否する
     {
         const JsonlParseResult result = parse_jsonl_request(R"({"action":"hold"})");

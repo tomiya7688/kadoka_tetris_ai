@@ -97,6 +97,8 @@ int main() {
         assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":true,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
         assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":"-0.35","max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
         assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":null,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        // 重みが倍精度の範囲外（1e999）で、数値として読めない
+        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":1e999,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
     }
 
     return 0;

@@ -4,7 +4,7 @@
 
 - 目的: SDL2 で作り直すゲーム画面について、旧 pygame 画面（`src/tetris/adapters/pygame_app.py`、`pygame_versus_app.py` と、描画を担当する `pygame_view.py`、`pygame_versus_view.py`）の画面構成、描画の要素、入力の経路を整理する。移植計画の材料にする。
 - 状態: 提案
-- 最終確認日: 2026-12-20
+- 最終確認日: 2026-12-24
 - 親ページ: [../README.md](../README.md)
 - 関連: [../decisions/0002-cpp-game-python-tooling-sdl2-gui.md](../decisions/0002-cpp-game-python-tooling-sdl2-gui.md)（GUI は SDL2 で C++ 実装する）、[../cpp-core-migration.md](../cpp-core-migration.md)、[対戦UIと可視Observation.md](../対戦UIと可視Observation.md)、[配布入口の切替計画.md](配布入口の切替計画.md)
 - 範囲: 画面の構成、描画の要素、キー入力から操作までの経路。対象外: 盤面ルール、CPU の評価、JSONL API の仕様、ベンチマーク（画面を持たない）。
@@ -119,10 +119,16 @@
 - 操作中のピースを青、次のピースを右側のプレビュー欄に黄色で描画します。ピースの座標計算も `board_layout`（テスト付き）が行い、隠し行のセルは描きません。
 - キー入力は既定の割当（player 0）で操作名に変換し、HeadlessRuntime へ送ります。盤面の変更はこの経路だけで行います。重力は有効です（落下間隔とロック待ちは各30 tick）。
 - 残ライン数を、盤面の右側に小さな正方形の列（10個ずつ折り返し）で描きます。座標は `board_layout` の `lines_bar_rects`（テスト付き）が計算します。
+- 単独モードの得点を、残ライン数の欄の上に白の7セグメント風の数字で描きます。欄の外枠は `score_field_rect`、各桁の矩形は `score_digit_rects`（`app/view/hud_layout.cpp`）が求めます。数字の大きさは1桁 10px、表示は 7 桁を上限に丸めます。
+- 得点は `solo_score_for_clear`（`core/include/kadoka/tetris/solo_score.hpp`）で求めます。`app/sdl/main_sdl.cpp` の `solo_score_for_lock` が `GameState::last_lock_event` の値（消去数、T-Spin、B2B、コンボ、全消し）を渡し、ロックごとに積算します。合計は 64bit で保持します。
+- 得点の残りの制限は次のとおりです。
+  - mini は区別しません。`LockEvent` に T-Spin Mini の区別が無いため、T-Spin Mini も通常の T-Spin の得点で数えます。
+  - 1回の `advance` で複数回ロックしたときは、最後のロック1件だけを数えます。
+  - 残ライン数の欄は、得点の欄の下へずらしました（欄の高さと1セル分の間隔）。
 - ゲームオーバー時は盤面の縦中央に赤い帯を描きます。文字の描画は未実装のため、帯で代替しています。
 - P キーで一時停止と再開を切り替えます。停止中は advance を呼ばず、操作キーも受け付けません。停止中の表示は未実装です。
 - 起動時に設定ディレクトリの `input.json` を読み、player 0 のキー割当に反映します。読み込みは `runtime/src/input_file_loader.cpp` にあり、無ければ既定の割当、不正なら理由を1行出して既定の割当で続行します。P キーは一時停止に固定で、`input.json` で割り当てても一時停止が優先されます。
-- 得点・レベルの表示は未実装です（GameState に公開 API が無いため）。表示用の盤面はガベージ行を3段積んだ固定の状態です。
+- 得点の表示は上の欄で実装済みです。レベルの表示は未実装です（GameState に公開 API が無いため）。表示用の盤面はガベージ行を3段積んだ固定の状態です。
 
 ## 未確定の点
 

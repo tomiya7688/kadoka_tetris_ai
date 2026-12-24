@@ -90,5 +90,18 @@ int main() {
             true));
     }
 
+    {
+        // ホールド済みの状態で拒否された再ホールドが、手持ちと保持ピースを変えないことを確認する。
+        GameState game(4);
+        assert(game.hold_piece());
+        const PieceType held = *game.hold();
+        const PieceType current = game.active().kind;
+        assert(!game.hold_piece());
+        assert(game.hold_used());
+        assert(game.active().kind == current);
+        assert(game.hold().has_value());
+        assert(*game.hold() == held);
+    }
+
     return 0;
 }

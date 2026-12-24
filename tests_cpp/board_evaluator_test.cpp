@@ -74,6 +74,17 @@ int main() {
         expect_near("single column cleared 1", evaluator.score(3, 4, cells, 1), 0.9);
     }
 
+    // (b') 列0の高さを 3 に増やすと点数が下がる（他の項は同じ）
+    //      合計 3 * -0.35 + 最大 3 * -0.45 + 凹凸 |3-0| * -0.25 = -3.15
+    //      高さ2の -2.1 との差は -1.05
+    {
+        const BoardEvaluator evaluator;
+        const std::vector<Position> cells{{0, 1}, {0, 2}, {0, 3}};
+        const double taller = evaluator.score(3, 4, cells);
+        expect_near("single column height 3", taller, -3.15);
+        expect_near("height increase delta", taller - (-2.1), -1.05);
+    }
+
     // (c) 穴のある盤面。列1は y=0,1 が占有、y=2 が穴、y=3 が占有
     //     穴 1 つ（上の占有 2 個）、列高 4、凹凸 8
     //     4*-0.35 + 4*-0.45 + 1*-7 + 2*-1.25 + 8*-0.25 = -14.7

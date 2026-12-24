@@ -4,6 +4,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "kadoka/tetris/runtime/benchmark_report.hpp"
 
@@ -59,6 +60,40 @@ std::size_t find_or_fail(const std::string& json, const std::string& needle) {
     const std::size_t position = json.find(needle);
     assert(position != std::string::npos);
     return position;
+}
+
+/*
+{
+  "責務": { "object_keys": "JSON 文字列の中で、指定位置の開き括弧から始まる入れ子のないオブジェクトのキー名を出現順に集める" },
+  "処理": [
+    "開き括弧の次から最初の閉じ括弧までを走査する",
+    "引用符で囲まれ、直後がコロンの文字列をキーとして集める",
+    "直後がコロンでない文字列（値）は除外する"
+  ],
+  "引数": {
+    "json": "検索対象の JSON 文字列",
+    "open_brace": "オブジェクトの開き括弧の位置"
+  },
+  "戻り値": { "keys": "キー名の一覧（出現順）" }
+}
+*/
+std::vector<std::string> object_keys(const std::string& json, std::size_t open_brace) {
+    std::vector<std::string> keys;
+    std::size_t i = open_brace + 1;
+    while (i < json.size() && json[i] != '}') {
+        if (json[i] == '"') {
+            // キー名は本テストの対象にエスケープを含まないので、次の引用符までを読む
+            const std::size_t close = json.find('"', i + 1);
+            assert(close != std::string::npos);
+            if (close + 1 < json.size() && json[close + 1] == ':') {
+                keys.push_back(json.substr(i + 1, close - i - 1));
+            }
+            i = close + 1;
+        } else {
+            ++i;
+        }
+    }
+    return keys;
 }
 
 // schema_version が 4 で、単独の形式の値が出力されることを確認する
@@ -142,6 +177,35 @@ void test_nested_key_order() {
     assert(g1 < g2);
 }
 
+// profile、summary、games の要素のキーが設計書 schema 4 のキー順と一致することを確認する
+void test_profile_summary_game_keys_match_schema4() {
+    // 各オブジェクトのキー一覧が設計書の順と完全に一致すること（未計測キーの混入も検出する）
+    const std::string json = benchmark_report_to_json(make_sample_report());
+
+    const std::string profile_key = "\"profile\":";
+    const std::size_t profile_open = find_or_fail(json, profile_key) + profile_key.size();
+    assert(json[profile_open] == '{');
+    const std::vector<std::string> profile_expected = {
+        "implementation_id", "name", "search_depth", "action_interval_ticks", "lookahead_discount"};
+    assert(object_keys(json, profile_open) == profile_expected);
+
+    const std::string summary_key = "\"summary\":";
+    const std::size_t summary_open = find_or_fail(json, summary_key) + summary_key.size();
+    assert(json[summary_open] == '{');
+    const std::vector<std::string> summary_expected = {
+        "total_placements", "total_lines", "game_overs",
+        "average_placements", "average_lines", "lines_per_placement"};
+    assert(object_keys(json, summary_open) == summary_expected);
+
+    const std::string games_key = "\"games\":[";
+    const std::size_t game_open = find_or_fail(json, games_key) + games_key.size();
+    assert(json[game_open] == '{');
+    const std::vector<std::string> game_expected = {
+        "level", "seed", "placements", "lines", "lines_per_placement", "game_over",
+        "reached_piece_limit", "final_stack_height", "final_holes", "final_bumpiness"};
+    assert(object_keys(json, game_open) == game_expected);
+}
+
 // 文字列の値が JSON の規則どおりにエスケープされることを確認する
 void test_string_escape() {
     // 二重引用符・バックスラッシュ・制御文字を変換する
@@ -183,6 +247,7 @@ int main() {
     test_omits_unmeasured_keys();
     test_top_level_key_order();
     test_nested_key_order();
+    test_profile_summary_game_keys_match_schema4();
     test_string_escape();
     test_non_finite_real_throws();
     return 0;

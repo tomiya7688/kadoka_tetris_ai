@@ -44,6 +44,12 @@ int main() {
     const BenchmarkGameResult other_b = run_benchmark_game(1, CpuStrength::Easy, 100);
     assert(same_result(other_a, other_b));
 
+    // 相手の攻撃を受ける経路（別シードの相手CPU）を含めても、同じ入力なら同じ結果になる。
+    const BenchmarkGameResult versus_a = run_benchmark_game(7, CpuStrength::Normal, 300);
+    const BenchmarkGameResult versus_b = run_benchmark_game(7, CpuStrength::Normal, 300);
+    assert(same_result(versus_a, versus_b));
+    assert(versus_a.placements <= 300);
+
     // 上限1では、置いた数は1以下である。
     const BenchmarkGameResult one = run_benchmark_game(42, CpuStrength::Normal, 1);
     assert(one.placements <= 1);

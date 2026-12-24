@@ -6,8 +6,10 @@
 #include "kadoka/tetris/runtime/cpu_action_runner.hpp"
 #include "kadoka/tetris/runtime/headless_runtime.hpp"
 #include "kadoka/tetris/versus_mode.hpp"
+#include "kadoka/tetris/versus_session.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <vector>
 
@@ -61,6 +63,62 @@ void apply_action(GameState& game, SemanticAction action) {
     throw std::invalid_argument("unknown semantic action");
 }
 
+/*
+{
+  "責務": { "step_cpu_player": "VersusSession の指定プレイヤーについて、CPU の1手を決めて盤面へ適用する" },
+  "処理": [
+    "自分の列高と、相手の文脈（受けるおじゃま量・相手の列高・相手に届くおじゃま量）を VersusModeInput へ入れる",
+    "decide_cpu で1回分の決定を得る。置ける候補が無ければ false を返す",
+    "cpu_decision_to_commands で指令列へ変換し、順に GameState へ適用する（HardDrop で置いてロックする）",
+    "行動間隔ごとに tick を進める"
+  ],
+  "引数": {
+    "session": "対戦セッション。盤面の操作先であり、受けるおじゃま量などの集計元",
+    "player": "CPU を動かすプレイヤー番号（0 または 1）",
+    "strength": "CPUの強さの段階",
+    "tick": "行動の時刻。行動間隔ごとに進める",
+    "next_sequence": "指令の連番。指令ごとに進める"
+  },
+  "戻り値": { "placed": "置ける候補があり1手進めたら true、無ければ false" },
+  "副作用": {
+    "session": "指定プレイヤーの盤面を操作する。ロックの集計は呼び出し側の advance で行う",
+    "tick・next_sequence": "進める"
+  },
+  "エラー": {
+    "std::invalid_argument": "decide_cpu・cpu_decision_to_commands から伝播する場合がある"
+  },
+  "補足": ["相手の文脈は VersusSession の集計から読むだけで、相手の盤面は変えない"]
+}
+*/
+bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, std::uint64_t& tick,
+                     std::uint64_t& next_sequence) {
+    const int opponent = 1 - player;
+    GameState& game = session.game(player);
+    const GameState& opponent_game = session.game(opponent);
+
+    VersusModeInput situation{};
+    situation.own_height = board_metrics(game.board()).stack_height;
+    situation.incoming_garbage = session.result(player).incoming_garbage;
+    situation.opponent_height = board_metrics(opponent_game.board()).stack_height;
+    situation.opponent_incoming_garbage = session.result(opponent).incoming_garbage;
+
+    const BoardWeights base_weights{};
+    const CpuDecision decision =
+        decide_cpu(game.board(), game.active().kind, game.next_pieces(), base_weights, strength, situation);
+    // 置ける候補が無ければ、呼び出し側へ知らせる
+    if (!decision.placement.has_value()) {
+        return false;
+    }
+
+    const std::vector<SemanticCommand> commands =
+        cpu_decision_to_commands(decision, game.active(), 0, tick, next_sequence, next_sequence);
+    for (const SemanticCommand& command : commands) {
+        apply_action(game, command.action);
+    }
+    tick += static_cast<std::uint64_t>(decision.action_interval_ticks);
+    return true;
+}
+
 } // namespace
 
 /*
@@ -68,16 +126,16 @@ void apply_action(GameState& game, SemanticAction action) {
   "責務": { "run_benchmark_game": "1ゲームを固定シードと強さで、最大ピース数まで決定的に進めて結果を返す" },
   "処理": [
     "max_pieces が1未満なら拒否する",
-    "GameState を seed で作り、ゲームオーバーでなく配置数が max_pieces 未満の間は繰り返す",
-    "盤面の指標から自分の列高を求め、decide_cpu で1回分の決定を得る",
-    "決定に配置が無ければ、ゲームオーバーとして終了する",
-    "cpu_decision_to_commands で指令列へ変換し、順に GameState へ適用する（HardDrop で置いてロックする）",
-    "行動間隔ごとに tick を進める",
-    "ロック後の状態でゲームオーバーを判定し、消去行数と終了時の盤面指標を結果へ詰める"
+    "プレイヤー0を自分（seed）、プレイヤー1を相手（seed + 1000）として VersusSession で対にする",
+    "自分がゲームオーバーでなく配置数が max_pieces 未満の間、次を繰り返す",
+    "自分の CPU が1手進める。置ける候補が無ければゲームオーバーとして終了する",
+    "相手が生存していれば、相手の CPU も1手進める（相手の攻撃は VersusSession が自分の保留おじゃまへ積む）",
+    "VersusSession::advance でロックを集計し、保留おじゃまを適用する",
+    "終了時に消去行数と盤面指標を結果へ詰める"
   ],
   "引数": {
-    "seed": "ミノ列を決める乱数の seed。同じ値なら同じ結果になる",
-    "strength": "CPUの強さの段階",
+    "seed": "ミノ列を決める乱数の seed。同じ値なら同じ結果になる。相手と保留おじゃまの穴列にも派生して使う",
+    "strength": "CPUの強さの段階（自分と相手で同じ強さ）",
     "max_pieces": "置くミノ数の上限。1以上"
   },
   "戻り値": { "result": "1ゲームのベンチマーク結果（BenchmarkGameResult）" },
@@ -88,7 +146,8 @@ void apply_action(GameState& game, SemanticAction action) {
   },
   "補足": [
     "盤面は GameState の既定（幅10・可視20行・隠し2行・NEXT 5個）、評価の重みは BoardWeights の既定値を使う",
-    "攻守の判定に使う状況は、自分の列高のみを入れ、妨害と相手の盤面は0とする",
+    "相手は同じ強さの CPU を別シードで動かし、その攻撃量を受けるおじゃまとして自分へ渡す",
+    "相手がゲームオーバーになった後は相手の手を進めず、攻撃も増えない",
     "ホールドは扱わない",
     "同じ入力には常に同じ結果を返す"
   ]
@@ -100,33 +159,33 @@ BenchmarkGameResult run_benchmark_game(std::uint64_t seed, CpuStrength strength,
     }
     const auto piece_limit = static_cast<std::uint64_t>(max_pieces);
 
-    GameState game(seed);
-    const BoardWeights base_weights{};
+    // 相手は別シードの同じ強さの CPU とし、保留おじゃまの穴列も seed から決める
+    constexpr std::uint64_t kOpponentSeedOffset = 1000;
+    VersusSession session(GameState(seed), GameState(seed + kOpponentSeedOffset), seed);
+
     std::uint64_t tick = 0;
     std::uint64_t next_sequence = 0;
+    std::uint64_t opponent_tick = 0;
+    std::uint64_t opponent_next_sequence = 0;
     bool no_placement = false;
 
     // ゲームオーバーでなく、配置数が上限に達するまで1手ずつ進める
-    while (!game.game_over() && game.pieces_locked() < piece_limit) {
-        VersusModeInput situation{};
-        situation.own_height = board_metrics(game.board()).stack_height;
-
-        const CpuDecision decision =
-            decide_cpu(game.board(), game.active().kind, game.next_pieces(), base_weights, strength, situation);
-        // 置ける候補が無ければ、ゲームオーバーとして終了する
-        if (!decision.placement.has_value()) {
+    while (!session.game(0).game_over() && session.game(0).pieces_locked() < piece_limit) {
+        // 自分の CPU が置けなければ、ゲームオーバーとして終了する
+        if (!step_cpu_player(session, 0, strength, tick, next_sequence)) {
             no_placement = true;
             break;
         }
 
-        const std::vector<SemanticCommand> commands =
-            cpu_decision_to_commands(decision, game.active(), 0, tick, next_sequence, next_sequence);
-        for (const SemanticCommand& command : commands) {
-            apply_action(game, command.action);
+        // 相手が生存していれば、相手も1手進めて攻撃を発生させる
+        if (!session.game(1).game_over()) {
+            (void)step_cpu_player(session, 1, strength, opponent_tick, opponent_next_sequence);
         }
-        tick += static_cast<std::uint64_t>(decision.action_interval_ticks);
+
+        session.advance();
     }
 
+    const GameState& game = session.game(0);
     BenchmarkGameResult result{};
     result.placements = static_cast<int>(game.pieces_locked());
     result.lines = game.lines();

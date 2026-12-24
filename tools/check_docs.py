@@ -17,7 +17,7 @@ import re
 import sys
 from urllib.parse import unquote
 
-FENCE_RE = re.compile(r"```.*?```", re.S)
+FENCE_RE = re.compile(r"(`{3}|~{3}).*?\1", re.S)  # ``` と ~~~ の両方のコードフェンス
 INLINE_RE = re.compile(r"`[^`\n]*`")
 LINK_RE = re.compile(r"(?<!!)\[[^\]\n]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 WIN_ABS_RE = re.compile("^[A-Za-z]:[/" + re.escape(chr(92)) + "]")
@@ -117,17 +117,18 @@ def check_dir(root):
             for p in check_summary(text)
             if rel.lower() != "readme.md" or "H1" in p
         )
-    index = next((f for f in files if f.lower() == "readme.md"), None)
+    # 目次は docs 直下の README.md だけを見る（下位フォルダの README は目次にしない）
+    index = next((f for f in files if f.lower() == "readme.md" and "/" not in f), None)
+    seen, queue = (({index}, [index]) if index else (set(), []))
     if files and index is None:
         warnings.append("目次(README.md)がありません: %s" % root)
-    elif index:
-        seen, queue = {index}, [index]
-        while queue:
-            for nxt in graph.get(queue.pop(0), ()):
-                if nxt not in seen and nxt in graph:
-                    seen.add(nxt)
-                    queue.append(nxt)
-        warnings.extend("%s: 目次から辿れません" % f for f in files if f not in seen)
+    while queue:
+        for nxt in graph.get(queue.pop(0), ()):
+            if nxt not in seen and nxt in graph:
+                seen.add(nxt)
+                queue.append(nxt)
+    # 目次が無い時も全文書が未到達として警告される
+    warnings.extend("%s: 目次から辿れません" % f for f in files if f not in seen)
     return errors, warnings, len(files)
 
 

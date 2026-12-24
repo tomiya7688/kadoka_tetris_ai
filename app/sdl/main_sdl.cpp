@@ -6,12 +6,14 @@
 #include "board_layout.hpp"
 #include "hud_layout.hpp"
 #include "kadoka/tetris/game_state.hpp"
+#include "kadoka/tetris/solo_score.hpp"
 #include "kadoka/tetris/runtime/data_paths.hpp"
 #include "kadoka/tetris/runtime/headless_runtime.hpp"
 #include "kadoka/tetris/runtime/input_bindings.hpp"
 #include "kadoka/tetris/runtime/input_config.hpp"
 #include "kadoka/tetris/runtime/input_file_loader.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <exception>
 #include <filesystem>
@@ -80,12 +82,36 @@ static bool parse_frame_limit(int argc, char* argv[], std::int64_t* out_frames) 
 
 /*
 {
+  "責務": "1回のロックで得られた消去情報から、単独モードの加算得点を求める",
+  "処理": [
+    "消去ライン数が 0 のときは combo を 0 とし、1 以上のときは LockEvent の combo（消去後の連続数、1 連目で 1）から 1 を引いて solo_score_for_clear の combo（最初の消去は 0）に渡す",
+    "t_spin と back_to_back と perfect_clear は LockEvent の値をそのまま渡す",
+    "mini は LockEvent に T-Spin Mini の区別が無いため常に false とする（T-Spin Mini も通常の T-Spin の得点で数える）"
+  ],
+  "引数": {
+    "event": "ロック時の消去情報（GameState::last_lock_event の値）"
+  },
+  "戻り値": "この消去で加算する単独モードの得点（int）",
+  "エラー": "solo_score_for_clear と同じ（std::invalid_argument / std::out_of_range）。LockEvent の lines は盤面の仕様上 0〜4 のため通常は投げない",
+  "補足": "B2B とコンボは GameState が LockEvent に記録した値を使う。取れない値を 0 で代用してはいない"
+}
+*/
+static int solo_score_for_lock(const kadoka::tetris::LockEvent& event) {
+    // 消去が無いときのコンボは 0。消去があるときは LockEvent の連続数（1 連目で 1）を 0 始まりに直す
+    const int combo = event.lines > 0 ? event.combo - 1 : 0;
+    return kadoka::tetris::solo_score_for_clear(event.lines, event.t_spin, false, event.back_to_back, combo,
+                                                event.perfect_clear);
+}
+
+/*
+{
   "責務": "SDL の初期化、ウィンドウとレンダラの作成、描画ループの実行、後始末までを行う",
   "処理": [
     "input.json を読み、使えれば player 0 のキー割当に使う（使えなければ既定の割当）",
     "SDL_Init(SDL_INIT_VIDEO) で映像系を初期化する",
     "640x480 のウィンドウとレンダラを作成する",
     "イベントを処理し、P キーで一時停止と再開を切り替える（停止中は advance を呼ばない）",
+    "ロックが新しく確定したら、その消去の得点を単独モードの得点として積算する（1回の advance で複数回ロックした時は最後のロックだけ数える）",
     "SDL_QUIT か指定フレーム数に達するまで画面を黒でクリアして表示する（ゲームオーバー時は盤面に帯を重ねる）",
     "作成したレンダラ・ウィンドウを破棄し、SDL_Quit を呼ぶ"
   ],
@@ -171,6 +197,15 @@ int main(int argc, char* argv[]) {
     const int preview_x = board_x + 10 * cell_size + 40;
     const int hud_x = preview_x + 5 * cell_size;
     const int hud_y = board_y;
+    // 得点の欄は残ライン数の表示の上に置き、残ライン数はその下へずらす（欄の高さと1セル分の間隔）
+    const int score_digit_size = cell_size / 2;
+    const int score_digits = 7;
+    const int lines_y = hud_y + kadoka::tetris::view::score_field_rect(hud_x, hud_y, score_digit_size, score_digits).height +
+                        cell_size;
+    // 単独モードの得点。ロックごとに solo_score_for_lock の値を積算する（64bit で保持し、表示は上限で丸める）
+    std::int64_t solo_score = 0;
+    // 最後に得点へ加えたロックの ID。同じロックを2回数えないために使う
+    std::uint64_t scored_lock_id = 0;
 
     while (running) {
         SDL_Event event;
@@ -203,6 +238,13 @@ int main(int argc, char* argv[]) {
         if (!paused) {
             // 1フレームにつき1tick進め、受け付けた操作を盤面へ反映する
             (void)runtime.advance();
+
+            // 新しく確定したロックがあれば、その消去の得点を積算する（ロック ID が進んだものだけ数える）
+            const auto& last_lock = runtime.game(0).last_lock_event();
+            if (last_lock.has_value() && last_lock->lock_id > scored_lock_id) {
+                solo_score += solo_score_for_lock(*last_lock);
+                scored_lock_id = last_lock->lock_id;
+            }
         }
 
         // 背景を黒でクリアして表示する
@@ -243,10 +285,19 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        // 残ライン数を灰色の正方形の並びで描く（1行10個で折り返す）
+        // 得点を白の7セグメント風の数字で、残ライン数の表示の上に描く（表示は 7 桁を上限に丸める）
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+        const int shown_score = static_cast<int>(std::min<std::int64_t>(solo_score, 9999999));
+        for (const auto& digit : kadoka::tetris::view::score_digit_rects(shown_score, score_digits, score_digit_size,
+                                                                         hud_x, hud_y)) {
+            SDL_Rect rect{digit.x, digit.y, digit.width, digit.height};
+            SDL_RenderFillRect(renderer, &rect);
+        }
+
+        // 残ライン数を灰色の正方形の並びで描く（1行10個で折り返す）。得点の欄の下に置く
         SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
         for (const auto& cell :
-             kadoka::tetris::view::lines_bar_rects(runtime.game(0).lines(), cell_size, hud_x, hud_y, 10)) {
+             kadoka::tetris::view::lines_bar_rects(runtime.game(0).lines(), cell_size, hud_x, lines_y, 10)) {
             SDL_Rect rect{cell.x, cell.y, cell.size - 1, cell.size - 1};
             SDL_RenderFillRect(renderer, &rect);
         }

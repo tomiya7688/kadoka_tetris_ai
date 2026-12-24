@@ -73,7 +73,7 @@ std::string_view jsonl_action_name(JsonlAction action);
   "処理": ["7種類の文字列と完全一致するかを調べる", "一致しなければ無効とする"],
   "引数": { "name": "action の文字列" },
   "戻り値": { "action": "一致した操作の種類。無効な文字列なら std::nullopt" },
-  "補足": ["大文字小文字や前後の空白は区別せず拒否する"]
+  "補足": ["完全一致で比べる。大文字小文字と前後の空白は区別し、違えば拒否する"]
 }
 */
 std::optional<JsonlAction> parse_jsonl_action(std::string_view name);

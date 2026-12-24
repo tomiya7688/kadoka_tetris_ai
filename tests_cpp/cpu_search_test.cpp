@@ -42,7 +42,7 @@ double score_after_clear(const Board& board, PieceType kind, const PlacementCand
 
 // {
 //   責務: [main: best_placementの選択結果を、底への配置・元盤面の不変・候補なしの各観点で検証する]
-//   処理: [1: 空盤面のOミノが底に置かれた候補から選ばれ、評価点が全候補以上であることを確認する 2: 占有セルのある盤面で元の盤面が変わらないことを確認する 3: 置けない盤面でnulloptになることを確認する]
+//   処理: [1: 空盤面のOミノが底に置かれた候補から選ばれ、評価点が全候補以上であることを確認する 2: 占有セルのある盤面で元の盤面が変わらないことを確認する 3: 置けない盤面でnulloptになることを確認する 4: 先頭行だけ塞がれ下に空きがある盤面でも候補が無くnulloptになることを確認する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -94,6 +94,18 @@ int main() {
     assert(enumerate_hard_drop_placements(full, PieceType::O).empty());
     assert(!best_placement(full, PieceType::O, weights).has_value());
     assert(!best_placement(full, PieceType::I, weights).has_value());
+
+    // 天井だけ塞がれた盤面: 幅4・高さ3の先頭行を全面埋めると、下の2行が空いていても、
+    // O・Tのミノはy=0で置けず候補が無い。空盤面では同じミノに候補があることも確認する。
+    // Iは回転0の相対座標がy=1から始まるため、この盤面でも候補が残る（テストの対象外）。
+    const Board open(4, 3, 0);
+    Board capped(4, 3, 0);
+    capped.lock(Tetromino{PieceType::I, {Offset{0, 0}, Offset{1, 0}, Offset{2, 0}, Offset{3, 0}}}, Position{0, 0});
+    for (const PieceType kind : {PieceType::O, PieceType::T}) {
+        assert(!enumerate_hard_drop_placements(open, kind).empty());
+        assert(enumerate_hard_drop_placements(capped, kind).empty());
+        assert(!best_placement(capped, kind, weights).has_value());
+    }
 
     return 0;
 }
