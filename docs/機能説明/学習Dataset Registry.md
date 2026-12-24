@@ -65,8 +65,9 @@ manifest の必須項目です。
 | `episode_ids` | エピソード ID の一覧（group split の単位） |
 | `generator_version` | 生成 AI（生成器）の版 |
 | `parent_artifacts` | 親となる成果物の ID（無ければ空） |
+| `schema_version` | manifest の形式の版。現在の値は `1` です。版が無い、または `1` 以外の manifest は読込と書出しを拒否します（`ValueError` の派生例外）。内容ハッシュには含めません。 |
 
-登録先の Registry ファイルのパスと形式は、実装時に決めます（未解決事項を参照してください）。
+登録先の Registry ファイルは単一 JSON です（決定事項を参照してください）。
 
 ### 内容ハッシュの計算方法
 
@@ -174,9 +175,12 @@ sequenceDiagram
   - 上の正常系と異常系のテストが通ること。
   - 小規模な fixture（既存のブリッジから生成したもの）で、登録から解決までを通せること。
 
+## 決定事項
+
+- Registry ファイルは単一 JSON とし、形式の版は manifest の `schema_version`（`1`）で管理します。理由: 既存の登録・解決の実装が単一 JSON を前提にしており、版の検査を manifest 1箇所にまとめられるため。
+
 ## 未解決事項（未検証）
 
-- Registry ファイルの場所と形式（JSON Lines か単一 JSON か）は未決定です。
 - 大容量データで、全ファイル再検証の時間が許容できるかは計測していません。
 - 正規化 JSON の仕様が、既存の Othello 版の Dataset 実装と互換かは確認していません。
 - seed 系列が train と test に跨がる条件は、実データで確かめていません。

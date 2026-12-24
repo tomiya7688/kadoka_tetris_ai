@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from tools.learning.dataset_registry import (
+    MANIFEST_SCHEMA_VERSION,
     DatasetIntegrityError,
     ManifestMissingError,
+    ManifestSchemaVersionError,
     build_file_entries,
     content_hash,
     read_manifest,
@@ -33,6 +36,7 @@ def _make_dataset(root: Path, dataset_id: str = "ds-001", payload: bytes = b"lin
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(payload)
     manifest = {
+        "schema_version": MANIFEST_SCHEMA_VERSION,
         "dataset_id": dataset_id,
         "files": build_file_entries(root, DATA_FILES),
         "rules": 3,
@@ -116,6 +120,49 @@ class DatasetRegistryTests(unittest.TestCase):
         first = read_manifest(_make_dataset(self.root / "a", payload=b"x\n"))
         second = read_manifest(_make_dataset(self.root / "b", payload=b"y\n"))
         self.assertNotEqual(content_hash(first), content_hash(second))
+
+    # 責務: 書き出した manifest に schema_version: 1 が入ることを確かめる。
+    # 処理: manifest を書き出し、JSON の schema_version が MANIFEST_SCHEMA_VERSION（1）と一致するか確かめる。
+    # 引数: self: テストインスタンス。
+    # 戻り値: なし。
+    def test_written_manifest_has_schema_version_1(self) -> None:
+        manifest_path = _make_dataset(self.root)
+        written = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(written["schema_version"], 1)
+        self.assertEqual(MANIFEST_SCHEMA_VERSION, 1)
+
+    # 責務: 1 以外の版と版が無い manifest を、読込時に ValueError として拒否することを確かめる。
+    # 処理: 版を 2、True、版無しに変えた manifest を読み、ManifestSchemaVersionError（ValueError）が出るか確かめる。
+    # 引数: self: テストインスタンス。
+    # 戻り値: なし。
+    def test_unsupported_or_missing_schema_version_is_rejected(self) -> None:
+        manifest_path = _make_dataset(self.root)
+        base = json.loads(manifest_path.read_text(encoding="utf-8"))
+        cases = {
+            "version2": {**base, "schema_version": 2},
+            "bool_true": {**base, "schema_version": True},
+            "missing": {k: v for k, v in base.items() if k != "schema_version"},
+        }
+        for name, broken in cases.items():
+            with self.subTest(case=name):
+                manifest_path.write_text(json.dumps(broken), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    read_manifest(manifest_path)
+                with self.assertRaises(ManifestSchemaVersionError):
+                    read_manifest(manifest_path)
+
+    # 責務: 版が無い manifest は書き出しも拒否し、ファイルを作らないことを確かめる。
+    # 処理: schema_version を外した manifest を write_manifest に渡し、ManifestSchemaVersionError と未作成を確かめる。
+    # 引数: self: テストインスタンス。
+    # 戻り値: なし。
+    def test_write_without_schema_version_is_rejected(self) -> None:
+        manifest_path = _make_dataset(self.root)
+        base = json.loads(manifest_path.read_text(encoding="utf-8"))
+        del base["schema_version"]
+        target = self.root / "no_version.json"
+        with self.assertRaises(ManifestSchemaVersionError):
+            write_manifest(target, base)
+        self.assertFalse(target.exists())
 
     # 責務: 未登録の Dataset ID で解決が失敗することを確かめる。
     # 処理: 登録していない ID で resolve_dataset を呼び、UnknownDatasetError を確かめる。

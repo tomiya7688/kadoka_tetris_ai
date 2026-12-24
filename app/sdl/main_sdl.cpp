@@ -4,6 +4,7 @@
 #include <SDL.h>
 
 #include "board_layout.hpp"
+#include "cpu_autoplay.hpp"
 #include "hud_layout.hpp"
 #include "kadoka/tetris/game_state.hpp"
 #include "kadoka/tetris/solo_level.hpp"
@@ -16,11 +17,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <deque>
 #include <exception>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <cerrno>
 #include <cstdint>
@@ -83,6 +86,32 @@ static bool parse_frame_limit(int argc, char* argv[], std::int64_t* out_frames) 
 
 /*
 {
+  "責務": "コマンドライン引数に --cpu があるかを調べ、player 0 を CPU の自動操作に任せるかを決める",
+  "処理": [
+    "引数列を先頭から走査し、--cpu と完全一致する要素があれば真を返す",
+    "見つからなければ偽を返す（既定は人間の操作）"
+  ],
+  "引数": {
+    "argc": "引数の個数",
+    "argv": "引数文字列の配列（argv[0] はプログラム名）"
+  },
+  "戻り値": "--cpu が指定されていれば true、無ければ false",
+  "副作用": "なし。引数を変更しない",
+  "エラー": "なし。--cpu には値を取らず、余分な値は無視する",
+  "補足": "--cpu のとき、player 0 のキー入力は無視し（P による一時停止は従来どおり効く）、CPU の操作列で動かす"
+}
+*/
+static bool has_cpu_flag(int argc, char* argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--cpu") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*
+{
   "責務": "1回のロックで得られた消去情報から、単独モードの加算得点を求める",
   "処理": [
     "消去ライン数が 0 のときは combo を 0 とし、1 以上のときは LockEvent の combo（消去後の連続数、1 連目で 1）から 1 を引いて solo_score_for_clear の combo（最初の消去は 0）に渡す",
@@ -111,6 +140,7 @@ static int solo_score_for_lock(const kadoka::tetris::LockEvent& event) {
     "input.json を読み、使えれば player 0 のキー割当に使う（使えなければ既定の割当）",
     "SDL_Init(SDL_INIT_VIDEO) で映像系を初期化する",
     "640x480 のウィンドウとレンダラを作成する",
+    "--cpu があれば player 0 の操作を CPU に任せる（キー入力は無視する）",
     "イベントを処理し、P キーで一時停止と再開を切り替える（停止中は advance を呼ばない）",
     "ロックが新しく確定したら、その消去の得点を単独モードの得点として積算し、消去行数を累計へ加える（同じロックは1回だけ数える）",
     "累計の消去行数から solo_level_for_lines でレベルを求め、得点と残ライン数の間の欄に描く",
@@ -203,10 +233,12 @@ int main(int argc, char* argv[]) {
     const int score_digit_size = cell_size / 2;
     const int score_digits = 7;
     const int score_y = hud_y;
-    const int level_y = score_y + kadoka::tetris::view::score_field_rect(hud_x, score_y, score_digit_size, score_digits).height +
+    const int level_y = score_y +
+                        kadoka::tetris::view::score_field_rect(hud_x, score_y, score_digit_size, score_digits).height +
                         cell_size;
     const int level_digits = 3;
-    const int lines_y = level_y + kadoka::tetris::view::level_field_rect(hud_x, level_y, score_digit_size, level_digits).height +
+    const int lines_y = level_y +
+                        kadoka::tetris::view::level_field_rect(hud_x, level_y, score_digit_size, level_digits).height +
                         cell_size;
     // 単独モードの得点。ロックごとに solo_score_for_lock の値を積算する（64bit で保持し、表示は上限で丸める）
     std::int64_t solo_score = 0;
@@ -214,6 +246,12 @@ int main(int argc, char* argv[]) {
     std::int64_t solo_lines = 0;
     // 最後に得点へ加えたロックの ID。同じロックを2回数えないために使う
     std::uint64_t scored_lock_id = 0;
+    // --cpu のとき player 0 の操作を CPU に任せる。既定（無し）は従来どおりキー入力で操作する
+    const bool cpu_enabled = has_cpu_flag(argc, argv);
+    // CPU が決めた操作列の残り。1フレームに先頭の1件だけを HeadlessRuntime へ投入する
+    std::deque<rt::SemanticAction> cpu_queue;
+    // 操作列を作った時点の最後のロック ID。ロックが新しく確定したら（新しいミノが出たら）作り直す
+    std::optional<std::uint64_t> cpu_plan_lock_id;
 
     while (running) {
         SDL_Event event;
@@ -226,10 +264,10 @@ int main(int argc, char* argv[]) {
                 for (char& c : name) {
                     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                 }
-                // P は一時停止の切り替えで、操作の割当には含めない
+                // P は一時停止の切り替えで、操作の割当には含めない。--cpu のときはキー入力を無視する
                 if (name == "p") {
                     paused = !paused;
-                } else if (!paused) {
+                } else if (!paused && !cpu_enabled) {
                     const auto action = player0_keys.has_value() ? rt::action_for_config_key(*player0_keys, name)
                                                                  : rt::action_for_key(0, name);
                     if (action.has_value()) {
@@ -244,6 +282,23 @@ int main(int argc, char* argv[]) {
 
         // 停止中は tick を進めず、盤面も変わらない。再開後に同じ盤面から続ける
         if (!paused) {
+            // --cpu のとき、ロックが新しく確定していれば（新しいミノが出ていれば）盤面から操作列を作り直す
+            if (cpu_enabled && !runtime.game(0).game_over()) {
+                const auto& plan_lock = runtime.game(0).last_lock_event();
+                const std::uint64_t lock_id = plan_lock.has_value() ? plan_lock->lock_id : 0;
+                if (!cpu_plan_lock_id.has_value() || *cpu_plan_lock_id != lock_id) {
+                    const std::vector<rt::SemanticAction> planned = kadoka::tetris::view::cpu_autoplay_actions(
+                        runtime.game(0).board(), runtime.game(0).active(), runtime.game(0).next_pieces());
+                    cpu_queue.assign(planned.begin(), planned.end());
+                    cpu_plan_lock_id = lock_id;
+                }
+                // 操作列の先頭を1件だけ、現在の tick へ投入する（1フレーム1操作）
+                if (!cpu_queue.empty()) {
+                    runtime.submit({0, runtime.current_tick(), sequence++, cpu_queue.front()});
+                    cpu_queue.pop_front();
+                }
+            }
+
             // 1フレームにつき1tick進め、受け付けた操作を盤面へ反映する
             (void)runtime.advance();
 
@@ -297,17 +352,18 @@ int main(int argc, char* argv[]) {
         // 得点を白の7セグメント風の数字で、残ライン数の表示の上に描く（表示は 7 桁を上限に丸める）
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
         const int shown_score = static_cast<int>(std::min<std::int64_t>(solo_score, 9999999));
-        for (const auto& digit : kadoka::tetris::view::score_digit_rects(shown_score, score_digits, score_digit_size,
-                                                                         hud_x, score_y)) {
+        for (const auto& digit :
+             kadoka::tetris::view::score_digit_rects(shown_score, score_digits, score_digit_size, hud_x, score_y)) {
             SDL_Rect rect{digit.x, digit.y, digit.width, digit.height};
             SDL_RenderFillRect(renderer, &rect);
         }
 
         // レベルを同じ数字描画で、得点の欄の下に描く。累計の消去行数から求め、表示は3桁を上限に丸める
-        const int level = kadoka::tetris::solo_level_for_lines(static_cast<int>(std::min<std::int64_t>(solo_lines, 1000000)));
+        const int level =
+            kadoka::tetris::solo_level_for_lines(static_cast<int>(std::min<std::int64_t>(solo_lines, 1000000)));
         const int shown_level = std::min(level, 999);
-        for (const auto& digit : kadoka::tetris::view::score_digit_rects(shown_level, level_digits, score_digit_size,
-                                                                         hud_x, level_y)) {
+        for (const auto& digit :
+             kadoka::tetris::view::score_digit_rects(shown_level, level_digits, score_digit_size, hud_x, level_y)) {
             SDL_Rect rect{digit.x, digit.y, digit.width, digit.height};
             SDL_RenderFillRect(renderer, &rect);
         }

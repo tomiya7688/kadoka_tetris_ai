@@ -86,6 +86,9 @@
 | JSONL の TCP 待ち受け | 旧 Python 版の JSONL サーバを C++ で置き換える設計 | [機能説明/JSONL_TCP待ち受け.md](機能説明/JSONL_TCP待ち受け.md) | 提案 | 2026-12-24 |
 | 用途別乱数streamと再現性 | 用途別の乱数streamと並列生成で同じ結果になる条件 | [機能説明/乱数streamと再現性.md](機能説明/乱数streamと再現性.md) | 提案 | 2026-12-24 |
 | 候補配置の教師regret | 候補ごとの最良との差（regret）と、複数plannerの合意度の定義 | [機能説明/候補配置の教師regret.md](機能説明/候補配置の教師regret.md) | 提案 | 2026-12-24 |
+| AIBackend transport | AIBackend の接続方式（dynamic_library / network / JSONL）の比較と採用案 | [機能説明/AIBackend_transport設計.md](機能説明/AIBackend_transport設計.md) | 提案 | 2026-12-24 |
+| C++移行の残作業 | ゲーム本体の C++ 移行で残る作業（57 項目）と優先度 | [機能説明/C++移行の残作業.md](機能説明/C++移行の残作業.md) | 提案 | 2026-12-24 |
+| 証明書インシデント棚卸し | Issue #95 の対象パッケージと版の棚卸し | [機能説明/証明書インシデント棚卸し.md](機能説明/証明書インシデント棚卸し.md) | 提案 | 2026-12-24 |
 
 ## 判断記録
 

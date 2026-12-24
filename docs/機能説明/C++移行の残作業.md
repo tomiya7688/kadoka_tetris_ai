@@ -1,0 +1,175 @@
+# C++移行の残作業
+
+## 要約
+
+- 目的: Issue #20（ゲーム本体のC++移行）と Issue #36（authoritative core の C++ 移行）の残作業を、旧 Python 版（`src/tetris/`）と C++ 版（`core/`、`runtime/`、`app/`）の差分から洗い出す。
+- 状態: 提案
+- 最終確認日: 2026-12-24
+- 親ページ: [../README.md](../README.md)
+- 関連: [../cpp-core-migration.md](../cpp-core-migration.md)、[CPU移植範囲.md](CPU移植範囲.md)、[配布入口の切替計画.md](配布入口の切替計画.md)、[TETRIO準拠ルール.md](TETRIO準拠ルール.md)、[JSONL_TCP待ち受け.md](JSONL_TCP待ち受け.md)、[SDL2画面設計.md](SDL2画面設計.md)
+
+本書の範囲は、ゲームの規則（盤面、ピース、重力、消去、攻撃、対戦、得点、CPU、設定、入力、描画）と、その周辺（観測、JSONL API、ベンチマーク、配布）です。対象外は、学習データの生成や研究用ツールの内部実装です。
+
+判定は、コードの有無と既存の設計書の記述に基づきます。C++ 版の挙動を実行して確かめたものではありません。判断できない項目は「未確認」と書きます。
+
+## 要約（結果）
+
+- 項目数: 57 件。内訳は完了 22 件、部分 21 件、未着手 10 件、未確認 4 件です（「件数」の節を参照）。
+- 完了は多くが盤面・ピース・消去・HOLD・対戦セッションの規則です。C++ 版に同等の実装があり、Python 版との対応が取れています。
+- 部分は、重力・ロック待ち、単独モードの得点とレベル、TETR.IO 準拠の攻撃、CPU の制御への接続、入力と描画（1 人分だけ）、JSONL の受け口、ベンチマークです。
+- 未着手は、対戦の観測、相殺とおじゃまのキュー、対戦の入力と描画、JSONL の TCP 待ち受け、配布の切替、旧 Python core の撤去などです。外部 AI プロセスの接続は、必要な範囲が未確認です。
+- 最優先は、重力とロック待ちの規則の確定、攻撃量の TETR.IO 準拠、対戦の観測です。後続の CPU・対戦 UI・配布がこれらに依存します。
+
+## 状態の定義
+
+| 状態 | 意味 |
+|------|------|
+| 完了 | 旧 Python 版と同じ規則が C++ 版にあり、関連するテストがあるか、設計書で完了と記録されている |
+| 部分 | C++ 版の一部だけがある。または C++ 版にあるが、接続・仕様・出典のいずれかが未完了 |
+| 未着手 | C++ 版に対応する実装が無い |
+| 未確認 | 必要性や対応関係をコードと設計書から判断できない |
+
+## 機能別の対応
+
+### 盤面・ピース
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R01 | 盤面（占有、配置判定、寸法） | `src/tetris/core/board.py` | `core/include/kadoka/tetris/board.hpp`、`board_occupancy.hpp`、`placement_rules.hpp` | 完了 | 隠し行と y 座標の原点の扱いに差がある（[CPU移植範囲.md](CPU移植範囲.md) の注意点） |
+| R02 | テトロミノの形状 | `src/tetris/core/tetromino.py` | `core/include/kadoka/tetris/tetromino.hpp` | 完了 | |
+| R03 | 7-bag（乱数列） | `src/tetris/core/bag.py` | `seven_bag.hpp`、`random_stream.hpp` | 完了 | 同じ seed でも列は Python と異なる。これは意図した差で、C++ が基準になる |
+| R04 | 操作中のミノと回転の正規化 | `src/tetris/core/active_piece.py` | `core/include/kadoka/tetris/active_piece.hpp` | 完了 | |
+| R05 | 移動・回転・キック（-1, +1, -2, +2） | `src/tetris/core/game_state.py`（`move`、`rotate`） | `core/include/kadoka/tetris/game_state.hpp`（`rotate`） | 完了 | CPU の探索で使うキック順との一致は未確認（R38 の備考） |
+| R06 | 出現（spawn）とゲームオーバー判定 | `src/tetris/core/game_state.py`（`spawn`） | `core/src/game_state.cpp`（`spawn`） | 完了 | TETR.IO の exact spawn は未対応（[TETRIO準拠ルール.md](TETRIO準拠ルール.md)） |
+| R07 | ハードドロップとソフトドロップ | `src/tetris/core/game_state.py`（`hard_drop`、`move(0, 1)`） | `core/include/kadoka/tetris/game_state.hpp` | 完了 | |
+| R08 | ロックと行消去 | `src/tetris/core/game_state.py`（`lock`）、`board.py`（`clear_full_rows`） | `core/include/kadoka/tetris/placement_clear.hpp`、`game_state.hpp` | 完了 | |
+| R09 | HOLD（1 回制限と入れ替え） | `src/tetris/core/game_state.py`（`hold_piece`） | `core/include/kadoka/tetris/game_state.hpp`（`hold_piece`）、`runtime/include/kadoka/tetris/runtime/observation.hpp` | 完了 | Python との一致の範囲で完了。IHS・IRS は TETR.IO 準拠の未対応項目（R22 と合わせて扱う） |
+| R10 | NEXT キュー（生成と取得） | `src/tetris/core/game_state.py`（`next_count`、`_next_queue`） | `game_state.hpp`（`next_pieces`）、`app/sdl/main_sdl.cpp` | 部分 | 観測は複数の NEXT を返せない（[../開発予定.md](../開発予定.md) の NEXT 行）。SDL 表示は先頭 1 個だけ |
+
+### 重力・時間
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R11 | 自然落下（重力） | 無し（`src/tetris/application/tick_engine.py` に自然落下は無い） | `core/include/kadoka/tetris/gravity_policy.hpp`、`runtime/include/kadoka/tetris/runtime/headless_runtime.hpp`（`RuntimeGravityOptions`） | 部分 | C++ 版だけにある。Python に基準が無いため、落下間隔の値の正しさは未確認。仕様 [重力とロック待ち.md](重力とロック待ち.md) は提案 |
+| R12 | ロック待ち（接地後の自動ロック） | 無し | `gravity_policy.hpp` | 部分 | lock reset は未対応（TETR.IO 準拠）。SDL 版の既定値 30 tick は仕様の既定値に従う |
+| R13 | tick の進行とコマンドの順序 | `src/tetris/application/tick_engine.py`、`input_router.py`、`command.py` | `runtime/include/kadoka/tetris/runtime/headless_runtime.hpp`（`SemanticCommand`、`advance`） | 完了 | 過去 tick・重複コマンドの拒否条件の一致は未確認 |
+
+### 得点・レベル
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R14 | 消去の集計（ライン数、コンボ、B2B） | `src/tetris/core/game_state.py`（`lines`、`combo`、`back_to_back_active`） | `game_state.hpp`（`lines`、`combo`、`back_to_back`） | 完了 | |
+| R15 | 単独モードの得点 | 無し（`src/tetris/adapters/pygame_app.py` に得点は無い） | `core/include/kadoka/tetris/solo_score.hpp`、`app/sdl/main_sdl.cpp` | 部分 | 規則は [単独モード得点.md](単独モード得点.md) で提案段階。Python に基準が無い |
+| R16 | 単独モードのレベル | 無し | `core/include/kadoka/tetris/solo_level.hpp` | 部分 | 式 `level = 1 + lines / 10` は仮定で未検証（[単独レベル.md](単独レベル.md)）。HUD のレベルは [配布入口の切替計画.md](配布入口の切替計画.md) で未完了と記録されるが、SDL 版は値を描く（R48 の備考） |
+
+### 攻撃・対戦
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R17 | 攻撃量の式（消去、コンボ、B2B、T-Spin、PC） | `src/tetris/application/attack.py`（`attack_for_event`）、`src/tetris/core/combat_rules.py`（`attack_for_clear`） | `core/include/kadoka/tetris/attack_rules.hpp`（`attack_for_clear`） | 完了 | Python と同じ式。`attack_rules_test` で確認 |
+| R18 | 攻撃量の TETR.IO 準拠 | 同上 | 同上 | 部分 | Spin・Mini・All Clear・Multiplier・B2B charging が未対応（[TETRIO準拠ルール.md](TETRIO準拠ルール.md)、[対戦攻撃ルール.md](対戦攻撃ルール.md)）。基礎値は仮の値で未検証 |
+| R19 | 相殺（数量の相殺） | `src/tetris/application/attack.py`（`cancel_attack`） | `attack_rules.hpp`（`cancel_attack`）、`core/src/versus_session.cpp` | 完了 | Python と同じ数量の相殺 |
+| R20 | 相殺のキューとタイミング | 無し（Python も数量だけ） | 無し | 未着手 | TETR.IO 準拠の queue、packet、タイミングが必要（[TETRIO準拠ルール.md](TETRIO準拠ルール.md)） |
+| R21 | おじゃま行の挿入（穴の位置、オーバーフロー） | `src/tetris/core/board.py`（`add_garbage`）、`src/tetris/application/versus.py`（`_garbage_rng`） | `core/src/board.cpp`（`add_garbage`）、`core/src/versus_session.cpp`（`apply_pending_garbage`） | 完了 | 乱数列は Python と異なる（C++ が基準） |
+| R22 | おじゃまのキュー、遅延、messiness、識別 | 無し | 無し | 未着手 | TETR.IO 準拠の項目（[TETRIO準拠ルール.md](TETRIO準拠ルール.md)） |
+| R23 | 対戦セッション（tick 進行、結果集計、敗北判定） | `src/tetris/application/versus.py`（`VersusSession`、`PlayerResult`） | `core/include/kadoka/tetris/versus_session.hpp` | 完了 | 集計項目（攻撃、受け取り、消去、T-Spin、PC、最大コンボ、defeated）は Python と同じ |
+| R24 | 対戦の観測（相手の盤面、妨害の状況） | `src/tetris/observation/versus_player_observation.py`、`visible_versus_observer.py` | 無し（`runtime/include/kadoka/tetris/runtime/observation.hpp` は 1 人分） | 未着手 | ベンチマークは妨害と相手の状況を 0 として扱っている（R52） |
+
+### 観測・API・AI
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R25 | プレイヤー観測（可視盤面、操作中のミノ、HOLD） | `src/tetris/observation/player_observation.py`、`visible_player_observer.py` | `runtime/include/kadoka/tetris/runtime/observation.hpp`、`runtime/src/observation.cpp`、C ABI の `kt_observe` | 完了 | bag と RNG を含まない。複数 NEXT は R10 |
+| R26 | 学習用の C ABI 経由の橋渡し | `src/tetris/learning/native_runtime.py`、`_native_observation.py`、`_native_proposal.py` | `runtime/src/c_api.cpp`（`kt_create`、`kt_observe`、`kt_submit_many`、`kt_advance`） | 完了 | Python の学習側は既に C++ 版を呼んでいる |
+| R27 | JSONL の要求の解析と投入 | `src/tetris/adapters/jsonl.py`、`jsonl_api_handler.py` | `runtime/src/jsonl_request.cpp`、`runtime/src/jsonl_dispatch.cpp`、C ABI の `kt_submit_jsonl_line` | 部分 | 1 行の解析と投入は完了。応答の形式の一致は未確認 |
+| R28 | JSONL の TCP 待ち受け（127.0.0.1、受信キュー、エラー応答） | `src/tetris/adapters/jsonl_api_server.py` | 無し | 未着手 | 設計は [JSONL_TCP待ち受け.md](JSONL_TCP待ち受け.md)（提案） |
+| R29 | 外部 AI プロセスの接続 | `src/tetris/application/ai_backend.py`（`PersistentProcessAIBackend`、`AIProposal`） | 無し | 未確認 | AI backend 境界は [../cpp-core-migration.md](../cpp-core-migration.md) で未完了とされる。必要な範囲は未確認 |
+
+### CPU
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R30 | 盤面評価（列高、穴、被覆、凹凸、消去） | `src/tetris/cpu/visible_board_evaluator.py` | `core/include/kadoka/tetris/board_evaluator.hpp`、`board_scoring.hpp` | 完了 | 段階 1。重みは `standard_cpu.json` から読める（[CPU移植範囲.md](CPU移植範囲.md)） |
+| R31 | 到達可能な配置の列挙（BFS、横移動、回転キック） | `src/tetris/cpu/visible_placement_planner.py` | `core/include/kadoka/tetris/reachable_placement.hpp`、`cpu_reachable_search.hpp`、`placement_search.hpp` | 完了 | 7 種 × 40 盤面で旧版の最終セル集合と一致（`reachable_golden_test`） |
+| R32 | 先読み（2 手、depth 1〜3） | `src/tetris/cpu/visible_placement_planner.py` | `core/include/kadoka/tetris/lookahead_search.hpp` | 部分 | 候補集合は旧版と一致する想定だが、確認の範囲は未確認 |
+| R33 | T-Spin 準備度 | `src/tetris/cpu/visible_t_spin_readiness.py`、`visible_t_spin_ready_planner.py` | `core/include/kadoka/tetris/tspin_readiness.hpp`（`best_attack`）、`combat_rules.hpp`（`is_t_spin_placement`） | 部分 | 判定と最良値は実装済み。CPU の制御への接続は未実装（[CPU移植範囲.md](CPU移植範囲.md)） |
+| R34 | パーフェクトクリア準備度 | `src/tetris/cpu/visible_perfect_clear_readiness.py`、`visible_perfect_clear_ready_planner.py` | `core/include/kadoka/tetris/perfect_clear_readiness.hpp` | 部分 | 盤面判定は実装済み。CPU の制御への接続は未実装 |
+| R35 | 攻撃量を加点する配置選択 | `src/tetris/cpu/visible_attack_placement_planner.py` | `core/include/kadoka/tetris/attack_planner.hpp`、`attack_context.hpp` | 部分 | 攻撃量の算出は実装済み。旧版のコンボと B2B の扱いとの差は未確認 |
+| R36 | 攻守の切替（閾値 4 つ、モードの重み） | `src/tetris/cpu/versus_standard_cpu_strategy.py` | `core/include/kadoka/tetris/versus_mode.hpp`（`select_versus_mode`、`mode_weights`） | 部分 | 純関数は実装済み。対戦の CPU への接続は未確認 |
+| R37 | CPU の制御入口（観測から決定、操作列） | `src/tetris/cpu/visible_cpu_controller.py`、`visible_versus_cpu_controller.py` | `core/include/kadoka/tetris/cpu_controller.hpp`（`decide_cpu`、`decide_cpu_with_hold`）、`runtime/include/kadoka/tetris/runtime/cpu_action_runner.hpp` | 部分 | 1 手の決定は実装済み。SDL 版は作業ツリーに未コミットの `--cpu` 経路（`app/view/cpu_autoplay.cpp`）があり、コミット後に確認が必要。旧版との操作列の一致は未確認 |
+| R38 | CPU の操作列、行動間隔、冷却 | `src/tetris/cpu/standard_cpu_strategy.py` | `runtime/src/cpu_action_runner.cpp`（`placement_to_actions`）、`core/include/kadoka/tetris/search_profile.hpp` | 部分 | 行動間隔は実装済み。冷却（cooldown）と旧版の操作列の一致は未確認。回転は時計回りのみ |
+| R39 | CPU の Hold 判断 | 未確認（`src/tetris/ai/monte_carlo_planner.py` に Hold 候補があるが、CPU 本体の対応は未確認） | `cpu_controller.hpp`（`decide_cpu_with_hold`） | 部分 | 判断の仕様は [CPU_Hold判断.md](CPU_Hold判断.md)（提案）。ベンチマーク実行部は Hold を扱わない（`benchmark_runner.cpp` が例外を投げる） |
+| R40 | 標準 CPU の設定（重み、強さ、JSON 読込） | `src/tetris/cpu/standard_cpu_config.py`、`standard_cpu_profile.py` | `runtime/include/kadoka/tetris/runtime/cpu_config.hpp`、`cpu_weights.hpp`、`core/include/kadoka/tetris/search_profile.hpp` | 完了 | 探索の深さは easy 1 手、normal 2 手、hard 3 手 |
+| R41 | AI 実験の評価と計画（heuristic、kadoka 評価、preference、planner） | `src/tetris/ai/heuristic.py`、`kadoka_evaluator.py`、`kadoka_preference.py`、`planner.py` | 無し | 未確認 | 移植の要否は未確認。研究用として Python に残す可能性がある |
+| R42 | モンテカルロ探索 | `src/tetris/ai/monte_carlo_planner.py` | 無し | 未着手 | 仕様は [モンテカルロ探索.md](モンテカルロ探索.md)（提案） |
+
+### 入力・描画・設定
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R43 | キー割当の設定（`input.json`、既定値、検証） | `src/tetris/input_config.py`、`src/tetris/adapters/keyboard_bindings.py` | `runtime/include/kadoka/tetris/runtime/input_config.hpp`、`input_file_loader.hpp`、`input_bindings.hpp` | 完了 | 既定値は 2 人分（14 件）。[配布入口の切替計画.md](配布入口の切替計画.md) で完了 |
+| R44 | キーボード入力（イベントの取得と操作への変換） | `src/tetris/adapters/keyboard.py`、`pygame_app.py`（`_submit_keyboard_events`） | `app/sdl/main_sdl.cpp`（`SDL_KEYDOWN`） | 部分 | player 0 だけを受け付ける。P キーで一時停止と再開 |
+| R45 | 対戦の入力（2 人分の割当と送信） | `src/tetris/adapters/pygame_versus_app.py`、`keyboard_bindings.py`（player 1） | 無し | 未着手 | C++ 版に対戦の入力経路が無い |
+| R46 | 盤面と操作中のミノの描画 | `src/tetris/adapters/pygame_view.py` | `app/view/board_layout.hpp`、`board_layout.cpp`、`app/sdl/main_sdl.cpp` | 部分 | 最小ウィンドウ。隠し行は描かない |
+| R47 | HOLD と NEXT の表示 | `src/tetris/adapters/pygame_view.py`（`HOLD`、`NEXT`） | `app/view/hud_layout.cpp`（NEXT は先頭 1 個だけ、HOLD は無し） | 部分 | HOLD の表示が無い。NEXT は R10 と同じ制限 |
+| R48 | 得点、残ライン、レベルの HUD | 無し | `app/sdl/main_sdl.cpp`、`app/view/hud_layout.cpp` | 部分 | SDL 版は値を描く。一方で [配布入口の切替計画.md](配布入口の切替計画.md) はレベルの HUD を未完了と記録しており、食い違いは未確認 |
+| R49 | 対戦画面（2 人分の盤面、HOLD、攻撃表示） | `src/tetris/adapters/pygame_versus_view.py`、`pygame_versus_app.py` | 無し | 未着手 | R24 と R45 に依存 |
+| R50 | CLI 引数（対戦、CPU、API、ベンチマークの指定） | `src/tetris/main.py`（`build_parser`） | `app/sdl/main_sdl.cpp`（`--frames` のみ）、`app/benchmark/main_benchmark.cpp`（`--strength` など） | 部分 | 旧版の指定の大半は C++ 版に無い |
+| R51 | 保存先とデータの解決（UserData） | `src/tetris/runtime_paths.py`（`ensure_user_data`） | `runtime/include/kadoka/tetris/runtime/data_paths.hpp`、`runtime/src/data_paths.cpp`、`config_file.hpp` | 完了 | [配布入口の切替計画.md](配布入口の切替計画.md) で完了 |
+
+### ベンチマーク・配布
+
+| ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
+|----|--------|----------------|--------------|------|------|
+| R52 | 1 ゲームの実行と指標（CPU 同士） | `src/tetris/benchmark/standard_cpu_benchmark.py`、`result.py`、`board_metrics.py` | `runtime/include/kadoka/tetris/runtime/benchmark_runner.hpp`、`runtime/src/benchmark_runner.cpp`、`core/include/kadoka/tetris/benchmark_metrics.hpp`、`app/benchmark/main_benchmark.cpp` | 部分 | Hold、妨害、相手の状況は未対応。未計測の項目は 0 として出力される |
+| R53 | CPU の強さ比較（全強さ）と重みの sweep | `src/tetris/benchmark/standard_cpu_comparison.py`、`standard_cpu_weight_sweep.py` | 無し（CLI は `--strength` の単独実行） | 未着手 | |
+| R54 | 対戦ベンチマーク（mirrored 対戦） | `src/tetris/benchmark/standard_cpu_versus_benchmark.py`、`versus_result.py` | `runtime/src/benchmark_runner.cpp`（対戦の扱いは未確認） | 未確認 | C++ 版の対戦ベンチの有無と指標は未確認 |
+| R55 | ランタイム橋のベンチマーク | `src/tetris/benchmark/runtime_bridge_benchmark.py` | CMake の `kadoka_tetris_runtime_benchmark` | 未確認 | 計測項目の対応は未確認 |
+| R56 | 配布の入口（PyInstaller から C++ のビルドへ） | `build.bat`（PyInstaller）、`src/tetris/main.py` | CMake。`kadoka_tetris_sdl_app` は SDL2 が見つかった時だけビルドされる（`CMakeLists.txt`） | 未着手 | 配布はまだ旧 Python 版のまま（[配布入口の切替計画.md](配布入口の切替計画.md)） |
+| R57 | 旧 Python core の撤去（runtime 責務から外す） | `src/tetris/core/`、`src/tetris/application/` など | 無し | 未着手 | 段階 7。最後に行う。学習とツールの用途は残す（[../cpp-core-migration.md](../cpp-core-migration.md)） |
+
+## 件数
+
+| 状態 | 件数 |
+|------|------|
+| 完了 | 22 |
+| 部分 | 21 |
+| 未着手 | 10 |
+| 未確認 | 4 |
+| 合計 | 57 |
+
+## 残作業の優先順（依存元が先）
+
+状態が完了以外の項目を、依存元が先になる順に並べます。同じ段の中は、先に着手できるものから順に扱います。
+
+1. R11 重力の規則の確定（落下間隔の出典と検証）。対戦の時間や CPU の評価に影響する。
+2. R12 ロック待ちと lock reset の確定。
+3. R10 NEXT キューの複数観測（R25、R47、R49 の前提）。
+4. R18 攻撃量の TETR.IO 準拠（Spin、Mini、Multiplier、B2B charging）。R17 の式を置き換える。
+5. R20 相殺のキューとタイミング、R22 おじゃまのキュー、遅延、messiness。
+6. R24 対戦の観測（相手の盤面、妨害の状況）。R26 の橋と R37 の CPU、R49 が依存する。
+7. R15、R16 単独モードの得点とレベルの出典確認。R48 の HUD が依存する。
+8. R33、R34 の T-Spin と PC の準備度を CPU に接続する。R35 の攻撃加点の選択も同時に扱う。
+9. R36 攻守の切替の接続。R24 に依存する。
+10. R37 CPU の制御入口の接続（作業ツリーの `--cpu` 経路の確定を含む）。R32 と R38 の旧版との一致確認も含む。
+11. R39 CPU の Hold 判断の接続。R09 の TETR.IO 準拠（IHS、IRS）と合わせて扱う。
+12. R52、R53、R54、R55 ベンチマーク（Hold、妨害、未計測項目、強さ比較、sweep）。R37 と R18 に依存する。
+13. R27 JSONL の応答形式の確認、R28 JSONL の TCP 待ち受け。R25 に依存する。
+14. R29 外部 AI プロセスの接続。R28 に依存する。
+15. R44 入力、R45 対戦の入力、R46、R47 描画、R48 HUD、R49 対戦画面。R23、R24 に依存する。
+16. R50 CLI 引数の対応。R28、R52 に依存する。
+17. R41、R42 AI 実験の移植の要否の判断と、モンテカルロ探索の移植。研究の優先度に依存する。
+18. R56 配布の入口の切替。上の項目のうち利用者向けのものに依存する。
+19. R57 旧 Python core の撤去。最後に行う。
+
+## 未確認の点
+
+- CI の実行状態（Linux と Windows の C++ build と CTest の成否）は、本書では確認していません。
+- 旧 Python テスト（`tests/`）と C++ テスト（`tests_cpp/`、`core/`、`runtime/` のテスト）の対応は、項目ごとには照合していません。
+- TETR.IO 準拠の基礎値と項目の出典は [TETRIO準拠ルール.md](TETRIO準拠ルール.md) に従い、未検証です。
+- [CPU_Hold判断.md](CPU_Hold判断.md) は「現行の `decide_cpu` は Hold を扱わない」と書いていますが、コードには `decide_cpu_with_hold` があります。設計書の更新が必要かは、この作業では判断していません。
+- SDL 版のレベル表示と [配布入口の切替計画.md](配布入口の切替計画.md) の記述が食い違います（R48）。
+
+## 変更履歴
+
+- 2026-12-24: 初版。Issue #20 と #36 の残作業を、Python 版と C++ 版の差分から整理した。

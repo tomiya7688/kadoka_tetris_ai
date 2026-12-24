@@ -23,6 +23,15 @@ MANIFEST_REQUIRED_KEYS = (
     "parent_artifacts",
 )
 
+# {
+#   責務: [MANIFEST_SCHEMA_VERSION: manifest の形式の版を表す]
+#   処理: [manifest の schema_version として書き出す値と、読込時に受け付ける値を兼ねる]
+#   フィールド: [整数 1 の固定値]
+#   副作用: [なし]
+#   補足: [内容ハッシュには含めない。版が変わっても内容が同じなら内容ハッシュは変わらない]
+# }
+MANIFEST_SCHEMA_VERSION = 1
+
 # 内容ハッシュの計算に使うファイル内容の読み取り単位（1 MiB）。
 _CHUNK_SIZE = 1024 * 1024
 
@@ -54,6 +63,16 @@ class ManifestMissingError(DatasetError):
 #   エラー: [manifest が設計の規則に合わない場合に送出する]
 # }
 class ManifestValidationError(DatasetError):
+    pass
+
+
+# {
+#   責務: [ManifestSchemaVersionError: manifest の schema_version が無い、または対応外であることを表す]
+#   処理: [版が無い場合と MANIFEST_SCHEMA_VERSION 以外の場合に送出する]
+#   エラー: [読込と書き出しの両方で、版が合わない manifest を拒否する]
+#   補足: [ValueError でもあるため、値の不正として捕まえる呼び出し元にも対応する]
+# }
+class ManifestSchemaVersionError(ManifestValidationError, ValueError):
     pass
 
 
@@ -175,7 +194,7 @@ def content_hash(manifest: dict[str, Any]) -> str:
 #   引数: [{"manifest_path": "manifest ファイルのパス"}]
 #   戻り値: [検査済みの manifest の dict]
 #   副作用: [ファイルを読み取るだけで、変更はしない]
-#   エラー: [ファイルが無い場合は ManifestMissingError、形式不正は ManifestValidationError を送出する]
+#   エラー: [ファイルが無い場合は ManifestMissingError、形式不正は ManifestValidationError を送出する。版が無い・対応外は ManifestSchemaVersionError（ValueError でもある）]
 #   補足: [個別ファイルの実在確認は行わない。それは登録と解決の役目]
 # }
 def read_manifest(manifest_path: Path) -> dict[str, Any]:
@@ -425,16 +444,24 @@ def _normalized_file_entries(files: Any) -> list[dict[str, Any]]:
 
 # {
 #   責務: [_validate_manifest: manifest の必須項目と値の型を検査する]
-#   処理: [必須キーの欠落を確かめ、files を検査し、浮動小数点を含まないことを確かめる]
+#   処理: [schema_version を確かめ、必須キーの欠落を確かめ、files を検査し、浮動小数点を含まないことを確かめる]
 #   引数: [{"manifest": "検査する manifest"}]
 #   戻り値: [なし]
 #   副作用: [なし]
-#   エラー: [不備があれば ManifestValidationError を送出する]
+#   エラー: [版が無い・対応外なら ManifestSchemaVersionError、その他の不備は ManifestValidationError を送出する]
 #   補足: [内容ハッシュを安定させるため、浮動小数点の値は JSON に入れない]
 # }
 def _validate_manifest(manifest: Any) -> None:
     if not isinstance(manifest, dict):
         raise ManifestValidationError("manifest は JSON オブジェクトにしてください")
+    # 版が無い、または対応外の値の manifest は読まない（bool の True は 1 として扱わない）。
+    if "schema_version" not in manifest:
+        raise ManifestSchemaVersionError("schema_version が無い manifest は読めません")
+    version = manifest["schema_version"]
+    if isinstance(version, bool) or not isinstance(version, int) or version != MANIFEST_SCHEMA_VERSION:
+        raise ManifestSchemaVersionError(
+            f"未対応の schema_version です: {version!r}（対応は {MANIFEST_SCHEMA_VERSION} のみ）"
+        )
     missing = [key for key in MANIFEST_REQUIRED_KEYS if key not in manifest]
     if missing:
         raise ManifestValidationError(f"必須項目が不足しています: {', '.join(missing)}")
