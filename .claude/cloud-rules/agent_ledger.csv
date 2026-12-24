@@ -18,3 +18,4 @@ date,model,count,label
 2026-12-24,haiku,8,"並列8件: S1 Hold配線, S2 乱数stream, S3 regret, S4 Dataset Registry, S5 ctypesブリッジ, S6 JSONL仕様不一致, S7 Hard性能, S8 pre_pr学習テスト"
 2026-12-24,haiku,8,"並列8件: T1 乱数fixture, T2 Python乱数, T3 CPUベンチ評価更新, T4 game_stateコメント, T5 headless_runtimeコメント, T6 versus_sessionコメント, T7 hud_layoutコメント, T8 PR本文"
 2026-12-24,haiku,8,"並列8件（在庫から）: V1 証明書棚卸し, V2 CI必須ゲート, V3 CPU自動操作, V4 色設定, V5 C++移行残作業, V6 AGENTS.md整理, V7 Registry schema_version, V8 AIBackend transport設計"
+2026-12-24,haiku,8,"並列8件（完結単位）: N1 Hold接続, N2 レベル表示と切替計画, N3 切替計画の再設計, N4 自動対戦ループ, N5 単独得点の出典, N6 攻撃量の旧版照合, N7 JSONコメントCI, N8 Issue優先度整理"

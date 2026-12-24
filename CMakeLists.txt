@@ -68,6 +68,7 @@ add_library(kadoka_tetris_runtime
     runtime/src/data_paths.cpp
     runtime/src/input_bindings.cpp
     runtime/src/json_min.cpp
+    runtime/src/versus_autoplay.cpp
     runtime/src/cpu_config.cpp
     runtime/src/config_file.cpp
     runtime/src/input_config.cpp
@@ -221,9 +222,15 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_solo_score_tests tests_cpp/solo_score_test.cpp         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_solo_level_tests tests_cpp/solo_level_test.cpp kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_random_stream_tests tests_cpp/random_stream_test.cpp kadoka_tetris_core)
+    # データのパスを引数で渡すため、引数なしの自動登録は使わない。
+    add_executable(kadoka_tetris_attack_golden_tests tests_cpp/attack_golden_test.cpp)
+    target_compile_options(kadoka_tetris_attack_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_attack_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_attack_golden_data COMMAND kadoka_tetris_attack_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/attack_golden.txt)
     kadoka_add_cpp_test(kadoka_tetris_placement_regret_tests tests_cpp/placement_regret_test.cpp kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_versus_session_tests tests_cpp/versus_session_test.cpp
         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_versus_autoplay_tests tests_cpp/versus_autoplay_test.cpp kadoka_tetris_runtime)
 
     add_test(
         NAME kadoka_tetris_runtime_benchmark_smoke
