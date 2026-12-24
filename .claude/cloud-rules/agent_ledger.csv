@@ -8,3 +8,4 @@ date,model,count,label
 2026-12-23,haiku,1,U6: 先読み探索の純関数 best_placement_lookahead（旧 visible_placement_planner の choose と _root_options）
 2026-12-23,haiku,8,"並列8件: A到達配置, B Tスピン準備度, C PC準備度, D攻撃文脈, E操作列, F SDL HUD等, H CPU制御入口, I ベンチマーク設計書"
 2026-12-23,haiku,8,"並列8件: A1到達探索, A2準備度の重み, A3得点レベルAPI, A4操作列の実行, A5ベンチ盤面指標, A6ベンチ出力, A7Tスピン照合, A8PC照合"
+2026-12-24,haiku,8,"調査8件: S1基本攻撃表, S2コンボ, S3B2B, S4全消し, S5T-Spin Mini, S6得点, S7攻撃テスト棚卸し, S8呼び出し元棚卸し"
