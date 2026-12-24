@@ -3,7 +3,7 @@
 ## 要約
 
 - 目的: CPUが現在のミノと保有中のミノ（Hold）を比べ、Holdを選ぶかを判断する。
-- 状態: 判断は実装済み。Hold後の操作列の組み立ては未対応（下記の未完了点）。
+- 状態: 判断と、Hold後の操作列の組み立て（入れ替え後のミノの種別と出現位置から組む7引数版）は実装済み。
 - 最終確認日: 2026-12-24
 - 親ページ: [設計書の目次](../README.md)
 - 関連: [CPU移植範囲](CPU移植範囲.md)、[モンテカルロ探索](モンテカルロ探索.md)
@@ -24,7 +24,7 @@ CPUは、現在のミノの最良評価と、入れ替え後のミノの最良�
 | `decide_cpu`（7引数、`HoldContext`） | `decide_cpu_with_hold` へ委譲する。Hold を選べる経路。 |
 | `decide_cpu_with_hold` | Hold の判断本体（`core/src/cpu_controller.cpp`）。 |
 | `CpuDecision::hold` | 実装済み。既定は偽。 |
-| `cpu_decision_to_commands`（`runtime/src/cpu_action_runner.cpp`） | `hold` が真なら操作列の先頭へ `SemanticAction::Hold` を追加する。ただし配置の操作列は現在のミノの `from` から組み立てるため、Hold後のミノの種別と初期位置は未対応。 |
+| `cpu_decision_to_commands`（`runtime/src/cpu_action_runner.cpp`） | 7引数版は `hold` が真なら操作列の先頭へ `SemanticAction::Hold` を追加し、配置の操作列を `after_hold`（Hold後のミノの種別と出現位置）から組む。6引数版は `hold` が偽の時だけ使い、`hold` が真で配置がある時は `std::invalid_argument` を送出する。 |
 | `GameState::hold_piece()`（`core/src/game_state.cpp`） | 変更なし。`hold_used_` が真なら失敗する（1ミノにつき1回）。 |
 | `runtime/src/headless_runtime.cpp` | 変更なし。`SemanticAction::Hold` を受けると `game.hold_piece()` を呼ぶ。 |
 
@@ -50,14 +50,14 @@ Python側の `src/tetris/cpu/visible_placement_planner.py` は保有ミノを候
 
 - `CpuDecision` に `hold`（既定は偽）を持たせる。
 - `cpu_decision_to_commands` は `hold` が真なら、先頭に `SemanticAction::Hold` を1つ出す。Hold指令も行動間隔の対象とし、`start_tick` から `action_interval_ticks` ずつ後ろへ割り当てる。
-- 未完了: Hold後のミノの操作列は、出発点を `GameState::spawn` と同じ `((盤面の幅 - 4) / 2, 0)` にし、入れ替え後のミノ種別から組み立てる必要がある。現状の `cpu_decision_to_commands` は現在のミノの `from` を使うため、この部分は次の作業で直す。
+- Hold後の操作列: 呼び出し側（`after_hold` を作る側）が、入れ替え後のミノ種別（保有ミノ、保有が空なら次のミノ）と、`GameState::spawn` と同じ出現位置 `((盤面の幅 - 4) / 2, 0)`・回転0 の `ActivePiece` を渡す。`cpu_decision_to_commands` は `hold` が真の時にその位置を出発点にする。`after_hold` の種別が配置を作ったミノと一致するかは検査しない（呼び出し側の責任）。
 
 ## 影響範囲
 
 | 対象 | 影響 |
 | --- | --- |
 | `tests_cpp/cpu_controller_test.cpp` | 6引数の `decide_cpu` の既存テストは期待値を変えない。Hold の正常系・異常系のテストを追加済み。 |
-| `tests_cpp/cpu_action_runner_test.cpp` | `hold` 既定値が偽なら既存の期待値は変わらない。Hold 付きの先頭指令は未確認。 |
+| `tests_cpp/cpu_action_runner_test.cpp` | `hold` 既定値が偽なら既存の期待値は変わらない。Hold 付きの先頭指令（先頭が Hold、続きが保持ミノの出現位置からの操作列）と、6引数版の拒否を検査する。 |
 | `runtime/src/benchmark_runner.cpp` と `benchmarks_cpp/headless_runtime_benchmark.cpp` | 6引数の経路を使うため、既存のベンチマーク結果は変わらない。Hold 有効版の数値は未計測。 |
 | `tests_cpp/game_state_test.cpp`・`tests_cpp/versus_attack_pipeline_test.cpp` | `GameState::hold_piece` の仕様は変えないため、期待値は変わらない。 |
 | Python側（`src/tetris/cpu/visible_placement_planner.py`） | 変更しない。C++との判断の違いは別途扱う。 |
@@ -67,7 +67,7 @@ Python側の `src/tetris/cpu/visible_placement_planner.py` は保有ミノを候
 設計の未決の点は次のとおり決めた。基準が無い点は、既存テストが通る最小の変更とした。
 
 1. `HoldContext` を新設する。引数の意味を一箇所にまとめるため。
-2. Hold後のミノ種別の受け渡しは未決のまま残す。`cpu_decision_to_commands` の変更が必要で、この作業の対象外のため。
+2. Hold後のミノ種別の受け渡しは、`cpu_decision_to_commands` の7引数版に `after_hold` を渡す形で決める。`CpuDecision` にミノ種別を持たせる案は、`core/` の変更を伴うため採らない。
 3. 閾値は0（差が正なら切替）。基準が無く、同点は現在のミノを置く既存の規則で足りるため。
 4. 保有が空なら `next[0]` を入れ替え後、先読みは `next[1..]`。設計の記述どおりで、先読みを1つずらすため。
 5. Easy では Hold しない。基準が無く、弱い段階では判断を増やさない既定が安全なため。

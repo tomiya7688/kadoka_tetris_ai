@@ -3,12 +3,12 @@
 ## 要約
 
 - 目的: 候補配置ごとに「最良候補との差（regret）」と、複数plannerの選択の「合意度」を保存し、教師データの信頼度を判断できるようにする設計を定める。
-- 状態: 提案（未実装）
+- 状態: 一部実装（Python の regret・合意度の計算、JSON Lines の書き出し、Dataset Registry への登録。収集の実行と C++ 側は未実装）
 - 最終確認日: 2026-12-24
 - 親ページ: [設計書の目次](../README.md)
 - 関連: Issue #117、[CPU Hold判断](CPU_Hold判断.md)、[モンテカルロ探索](モンテカルロ探索.md)、[CPUベンチマーク移植](CPUベンチマーク移植.md)
 
-この文書は、Issue #117 の設計を整理したものです。既存の到達可能配置の探索（`best_placement_reachable`）を単一の教師として使う現状に対し、候補ごとの差と複数plannerの一致を保存する案を提案します。コードは変更しません。
+この文書は、Issue #117 の設計を整理したものです。既存の到達可能配置の探索（`best_placement_reachable`）を単一の教師として使う現状に対し、候補ごとの差と複数plannerの一致を保存する案を提案します。Python 側の計算と登録は実装済みです（後述の「実装の状態」）。
 
 ## 背景と範囲
 
@@ -83,6 +83,16 @@
 - 同点の扱い（列挙順）が合意度と regret に与える影響。
 - Issue #117 の参照先（Othello 側の設計）は、この文書では読んでいません。
 - 固定seed比較の結果と、既存のAPI・ルールとの互換性は、実装後に記録して確認します。
+
+## 実装の状態
+
+- 実装済み（Python）: `tools/learning/teacher_data.py`。`candidate_regret`（regret と順位）、`planner_agreement`（合意度）、`build_record`（1観測のレコード）、`export_records`（JSON Lines の入出力）、`register_teacher_dataset`（manifest の作成と Registry への登録）。
+- 入力: 1行1観測の JSON。`observation_id`・`candidates`（`x`・`y`・`rotation` の整数）・`scores`（候補と同じ件数の有限の数）を必須とし、任意で `planners`（planner 名から評価値一覧への dict）を持つ。`expected` は検証用の項目で、読み飛ばす。
+- 出力: 1行1観測の JSON Lines。`candidate_count`・`best_index`・`agreement`（planner が2件未満なら null）・`planner_choices`・候補ごとの `score`・`regret`・`rank`。
+- regret と順位は `placement_regret.hpp` の定義（同点は列挙順、順位は1始まり）と一致させる。一致は fixture `tests_cpp/data/candidate_regret_fixture.jsonl` の期待値で確かめる。
+- テスト: `tests/test_learning_teacher_data.py`（12件）。
+- 未実装: 観測からの候補収集（C++ の `enumerate_reachable_placements` とPythonのplannerを呼ぶ収集ツール）、尺度 s_k の定義、再評価の打ち切り条件。C++ 側の実装とテストは無い。
+- 登録の形: 基準ディレクトリに `regret_records.jsonl` と `manifest.json` を置き、Registry は `tools/learning/dataset_registry.py` の `register_dataset` を使う。manifest には浮動小数点を入れない。
 
 ## 関連資料
 

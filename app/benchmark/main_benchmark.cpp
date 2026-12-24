@@ -2,6 +2,7 @@
 #include "kadoka/tetris/search_profile.hpp"
 #include "kadoka/tetris/runtime/benchmark_report.hpp"
 #include "kadoka/tetris/runtime/benchmark_runner.hpp"
+#include "kadoka/tetris/runtime/versus_autoplay.hpp"
 
 #include <charconv>
 #include <cstdint>
@@ -29,9 +30,11 @@ using kadoka::tetris::runtime::SummaryReport;
   "フィールド": {
     "strength": "CPUの強さ（既定は easy）",
     "games": "ゲーム数（1以上、既定は 10）",
-    "seed": "先頭ゲームの seed。ゲームごとに seed + i を使う（既定は 1）",
-    "max_pieces": "1ゲームの配置数上限（1以上、既定は 100）",
-    "show_help": "--help または -h が指定されたら真。真の時は他の値を使わず使い方を出す"
+    "seed": "先頭ゲームの seed。ゲームごとに seed + i を使う（既定は 1）。対戦では対戦1局の seed",
+    "max_pieces": "1ゲームの配置数上限（1以上、既定は 100）。対戦では両者の総ピース数の上限",
+    "show_help": "--help または -h が指定されたら真。真の時は他の値を使わず使い方を出す",
+    "versus": "--versus が指定されたら真。真の時は単独ベンチマークではなく2プレイヤー対戦1局を実行する",
+    "games_given": "--games が指定されたら真。対戦では使えないため、指定の有無を検査する"
   },
   "補足": ["値型として扱い、副作用はない"]
 }
@@ -42,6 +45,8 @@ struct CliOptions {
     std::uint64_t seed = 1;
     int max_pieces = 100;
     bool show_help = false;
+    bool versus = false;
+    bool games_given = false;
 };
 
 /*
@@ -56,11 +61,13 @@ struct CliOptions {
 }
 */
 std::string usage_text() {
-    return "使い方: kadoka_tetris_benchmark [--strength easy|normal|hard] [--games N] [--seed S] [--max-pieces M]\n"
+    return "使い方: kadoka_tetris_benchmark [--strength easy|normal|hard] [--games N] [--seed S] [--max-pieces M] "
+           "[--versus]\n"
            "  --strength  CPUの強さ（既定 easy）\n"
            "  --games     ゲーム数、1以上（既定 10）\n"
            "  --seed      先頭ゲームの seed。ゲームごとに seed + i を使う（既定 1）\n"
-           "  --max-pieces 1ゲームの配置数上限、1以上（既定 100）\n";
+           "  --max-pieces 1ゲームの配置数上限、1以上（既定 100）\n"
+           "  --versus    2プレイヤー対戦を1局実行する（--games は使えない）。JSON を1行出す\n";
 }
 
 /*
@@ -163,9 +170,11 @@ std::uint64_t parse_seed(std::string_view text) {
   "処理": [
     "--key value と --key=value の両方を受け付ける",
     "--help または -h が出た時点で show_help を真にして、残りの引数は読まずに返す",
-    "既知のオプション（--strength、--games、--seed、--max-pieces）以外は例外にする",
+    "--versus は値を取らない単独の指定として、値の読み取りより先に処理する",
+    "既知のオプション（--strength、--games、--seed、--max-pieces、--versus）以外は例外にする",
     "値が無いオプションは例外にする",
-    "各値を対応する型へ変換し、範囲外なら例外にする"
+    "各値を対応する型へ変換し、範囲外なら例外にする",
+    "--versus と --games の同時指定は例外にする"
   ],
   "引数": { "argc": "引数の個数", "argv": "引数の配列" },
   "戻り値": { "options": "読み取った実行条件（show_help が真なら他の値は既定のまま）" },
@@ -186,6 +195,12 @@ CliOptions parse_args(int argc, char** argv) {
             throw std::invalid_argument("不明な引数です: " + std::string(arg));
         }
 
+        // --versus は値を取らない単独の指定なので、値の読み取りより先に処理する
+        if (arg == "--versus") {
+            options.versus = true;
+            continue;
+        }
+
         // "--key=value" の形式なら = で分け、そうでなければ次の引数を値とする
         std::string_view key = arg;
         std::string_view value;
@@ -195,6 +210,9 @@ CliOptions parse_args(int argc, char** argv) {
             key = arg.substr(0, eq);
             value = arg.substr(eq + 1);
             has_value = true;
+        }
+        if (key == "--versus") {
+            throw std::invalid_argument("--versus は値を取りません");
         }
         if (!has_value) {
             if (i + 1 >= argc) {
@@ -207,6 +225,7 @@ CliOptions parse_args(int argc, char** argv) {
             options.strength = parse_strength(value);
         } else if (key == "--games") {
             options.games = parse_positive_int(value, "--games");
+            options.games_given = true;
         } else if (key == "--seed") {
             options.seed = parse_seed(value);
         } else if (key == "--max-pieces") {
@@ -214,6 +233,9 @@ CliOptions parse_args(int argc, char** argv) {
         } else {
             throw std::invalid_argument("不明なオプションです: " + std::string(key));
         }
+    }
+    if (options.versus && options.games_given) {
+        throw std::invalid_argument("--versus と --games は同時に指定できません");
     }
     return options;
 }
@@ -353,17 +375,80 @@ BenchmarkSingleReport build_report(const CliOptions& options, const std::vector<
     return report;
 }
 
+/*
+{
+  "責務": { "versus_report_to_json": "対戦1局の結果を、版付きの1行の JSON 文字列へ変換する" },
+  "処理": [
+    "versus_benchmark_schema_version は 1、mode は cpu-versus とする",
+    "winner は勝者のプレイヤー番号、引き分けなら null にする",
+    "outgoing_attack は添字がプレイヤー番号の配列にする",
+    "キーの順は versus_benchmark_schema_version、mode、level、seed、max_pieces、winner、total_pieces、outgoing_attack とする"
+  ],
+  "引数": {
+    "options": "実行条件（強さ、seed、max_pieces を使う）",
+    "result": "対戦1局の結果（run_versus_autoplay の戻り値）"
+  },
+  "戻り値": { "json": "改行を含まない JSON の1行（末尾の改行は含まない）" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "強さが定義外の場合（strength_name から伝播する）" },
+  "補足": ["文字列には JSON の特殊文字を含まないため、エスケープは行わない"]
+}
+*/
+std::string versus_report_to_json(const CliOptions& options,
+                                  const kadoka::tetris::runtime::VersusAutoplayResult& result) {
+    const std::string winner = result.winner ? std::to_string(*result.winner) : std::string("null");
+    std::string json = "{";
+    json += "\"versus_benchmark_schema_version\":1,";
+    json += "\"mode\":\"cpu-versus\",";
+    json += "\"level\":\"" + strength_name(options.strength) + "\",";
+    json += "\"seed\":" + std::to_string(options.seed) + ",";
+    json += "\"max_pieces\":" + std::to_string(options.max_pieces) + ",";
+    json += "\"winner\":" + winner + ",";
+    json += "\"total_pieces\":" + std::to_string(result.total_pieces) + ",";
+    json += "\"outgoing_attack\":[" + std::to_string(result.outgoing_attack[0]) + "," +
+            std::to_string(result.outgoing_attack[1]) + "]";
+    json += "}";
+    return json;
+}
+
+/*
+{
+  "責務": { "run_versus_cli": "--versus の指定で、対戦1局を実行して JSON を1行出す" },
+  "処理": [
+    "run_versus_autoplay を seed、強さ、max_pieces で1回実行する",
+    "結果を versus_report_to_json で JSON にし、末尾に改行を付けて標準出力へ出す"
+  ],
+  "引数": { "options": "検査済みの実行条件（versus が真）" },
+  "戻り値": { "exit_code": "成功なら0、実行時の例外なら1" },
+  "副作用": { "標準出力": "JSON を1行出す", "標準エラー": "実行時の例外のメッセージを出す" },
+  "エラー": { "終了コード1": "実行時に例外が発生した場合" },
+  "補足": ["同じ引数には同じ出力を返す"]
+}
+*/
+int run_versus_cli(const CliOptions& options) {
+    try {
+        const auto result =
+            kadoka::tetris::runtime::run_versus_autoplay(options.seed, options.strength, options.max_pieces);
+        std::cout << versus_report_to_json(options, result) << '\n';
+    } catch (const std::exception& e) {
+        std::cerr << "対戦の実行に失敗しました: " << e.what() << '\n';
+        return 1;
+    }
+    return 0;
+}
+
 } // namespace
 
 /*
 {
-  "責務": { "main": "単独ベンチマークの CLI を実行し、結果を JSON の1行として標準出力へ出す" },
+  "責務": { "main": "単独ベンチマークまたは対戦1局の CLI を実行し、結果を JSON の1行として標準出力へ出す" },
   "処理": [
     "引数を読み、不正なら使い方を標準エラーに出して終了コード2を返す",
+    "--versus が指定されていれば run_versus_cli で対戦1局を実行して返す",
     "games 回、seed + i を使って run_benchmark_game を実行する",
     "結果を build_report で集計し、benchmark_report_to_json で1行の JSON にして標準出力へ出す"
   ],
-  "引数": { "argc": "引数の個数", "argv": "引数の配列（--strength、--games、--seed、--max-pieces）" },
+  "引数": { "argc": "引数の個数", "argv": "引数の配列（--strength、--games、--seed、--max-pieces、--versus）" },
   "戻り値": { "exit_code": "成功なら0、不正な引数なら2、実行時の例外なら1" },
   "副作用": { "標準出力": "JSON を1行出す", "標準エラー": "不正な引数や実行時の例外のメッセージを出す" },
   "エラー": { "終了コード2": "不正な引数の場合", "終了コード1": "実行時に例外が発生した場合" },
@@ -382,6 +467,10 @@ int main(int argc, char** argv) {
     if (options.show_help) {
         std::cout << usage_text();
         return 0;
+    }
+
+    if (options.versus) {
+        return run_versus_cli(options);
     }
 
     try {

@@ -247,12 +247,13 @@ endif()
 # 見つからない環境では既存のビルドを止めず、状態だけを表示する。
 # 盤面の描画位置を計算する部分。SDL に依存しないため、SDL の有無に関係なくテストできる
 add_library(kadoka_tetris_view STATIC app/view/board_layout.cpp app/view/hud_layout.cpp
-    app/view/color_profile.cpp app/view/cpu_autoplay.cpp)
+    app/view/color_profile.cpp app/view/cpu_autoplay.cpp app/view/opponent_layout.cpp)
 target_include_directories(kadoka_tetris_view PUBLIC app app/view)
 target_link_libraries(kadoka_tetris_view PUBLIC kadoka_tetris_core kadoka_tetris_runtime)
 if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_color_profile_tests tests_cpp/color_profile_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_cpu_autoplay_tests tests_cpp/cpu_autoplay_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_opponent_layout_tests tests_cpp/opponent_layout_test.cpp kadoka_tetris_view)
 endif()
 
 find_package(SDL2 QUIET)

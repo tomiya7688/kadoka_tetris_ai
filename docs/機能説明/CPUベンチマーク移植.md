@@ -119,6 +119,14 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 - `legs` の各要素（同 L91〜107）: `seed`、`garbage_seed`、`mirrored`、`ticks`、`stop_reason`、`winner`、`a`、`b`。
 - `a` と `b` の各要素（同 L41〜67）: `competitor`、`level`、`player`、`placements`、`lines`、`outgoing_attack`、`attack_per_placement`、`cancelled_garbage`、`garbage_received`、`t_spins`、`perfect_clears`、`max_combo`、`defeated`、`final_stack_height`、`final_holes`、`decision_calls`、`decision_seconds`、`decision_ms_per_placement`、`mode_plan_counts`。
 
+### C++ 版 CLI の `--versus`（対戦1局）
+
+- 要約: `kadoka_tetris_benchmark_cli --versus` は、同じ強さの CPU 2 人を [run_versus_autoplay](../../runtime/include/kadoka/tetris/runtime/versus_autoplay.hpp) で1局対戦させ、結果を JSON の1行で出す。
+- 指定: `--strength`（easy・normal・hard、既定 easy）、`--seed`（既定 1）、`--max-pieces`（既定 100、両者の総ピース数の上限）。`--games` とは同時に使えず、指定すると終了コード 2 になる。
+- 出力のキー（この順）: `versus_benchmark_schema_version`（値 1）、`mode`（値 `cpu-versus`）、`level`、`seed`、`max_pieces`、`winner`（勝者のプレイヤー番号 0 または 1。引き分けは `null`）、`total_pieces`（両者の配置数の合計）、`outgoing_attack`（添字がプレイヤー番号の攻撃量の配列）。
+- 終了コード: 成功は 0、不正な引数は 2、実行時の例外は 1。
+- 検査: [versus_autoplay_cli_test.cpp](../../tests_cpp/versus_autoplay_cli_test.cpp) が、キーの有無、値の範囲、同じ引数での出力の一致、不正な引数の終了コード 2 を確かめる。
+
 ## C++ 版で実装する範囲
 
 ### 既存の C++ の部品で足りるもの
