@@ -211,7 +211,7 @@ void append_evaluator(std::string& out, const EvaluatorReport& e) {
 /*
 {
   "責務": { "append_summary": "集計値をオブジェクトとして out に追加する" },
-  "処理": ["設計書の順（total_placements から average_peak_bumpiness まで）に書く"],
+  "処理": ["設計書の順（total_placements から lines_per_placement まで）に書く"],
   "引数": {
     "out": "追加先の文字列",
     "s": "集計値"
@@ -228,16 +228,6 @@ void append_summary(std::string& out, const SummaryReport& s) {
     out += std::to_string(s.total_placements);
     append_key(out, "total_lines", first);
     out += std::to_string(s.total_lines);
-    append_key(out, "total_attack_generated", first);
-    out += std::to_string(s.total_attack_generated);
-    append_key(out, "total_t_spins", first);
-    out += std::to_string(s.total_t_spins);
-    append_key(out, "total_perfect_clears", first);
-    out += std::to_string(s.total_perfect_clears);
-    append_key(out, "total_back_to_back_clears", first);
-    out += std::to_string(s.total_back_to_back_clears);
-    append_key(out, "max_combo", first);
-    out += std::to_string(s.max_combo);
     append_key(out, "game_overs", first);
     out += std::to_string(s.game_overs);
     append_key(out, "average_placements", first);
@@ -246,34 +236,20 @@ void append_summary(std::string& out, const SummaryReport& s) {
     append_real(out, s.average_lines);
     append_key(out, "lines_per_placement", first);
     append_real(out, s.lines_per_placement);
-    append_key(out, "attack_per_placement", first);
-    append_real(out, s.attack_per_placement);
-    append_key(out, "attack_per_line", first);
-    append_real(out, s.attack_per_line);
-    append_key(out, "average_ticks_per_placement", first);
-    append_real(out, s.average_ticks_per_placement);
-    append_key(out, "decision_ms_per_placement", first);
-    append_real(out, s.decision_ms_per_placement);
-    append_key(out, "average_peak_stack_height", first);
-    append_real(out, s.average_peak_stack_height);
-    append_key(out, "average_peak_holes", first);
-    append_real(out, s.average_peak_holes);
-    append_key(out, "average_peak_bumpiness", first);
-    append_real(out, s.average_peak_bumpiness);
     out.push_back('}');
 }
 
 /*
 {
   "責務": { "append_game": "1ゲーム分の結果をオブジェクトとして out に追加する" },
-  "処理": ["設計書の順（level から ticks_per_placement まで）に書く"],
+  "処理": ["設計書の順（level から final_bumpiness まで）に書く"],
   "引数": {
     "out": "追加先の文字列",
     "g": "1ゲーム分の結果"
   },
   "戻り値": {},
   "副作用": { "out": "オブジェクトを追記する" },
-  "エラー": { "std::invalid_argument": "いずれかの小数が有限でない場合" }
+  "エラー": { "std::invalid_argument": "lines_per_placement が有限でない場合" }
 }
 */
 void append_game(std::string& out, const GameReport& g) {
@@ -291,54 +267,16 @@ void append_game(std::string& out, const GameReport& g) {
     out += std::to_string(g.lines);
     append_key(out, "lines_per_placement", first);
     append_real(out, g.lines_per_placement);
-    append_key(out, "attack_generated", first);
-    out += std::to_string(g.attack_generated);
-    append_key(out, "attack_per_placement", first);
-    append_real(out, g.attack_per_placement);
-    append_key(out, "attack_per_line", first);
-    append_real(out, g.attack_per_line);
-    append_key(out, "t_spins", first);
-    out += std::to_string(g.t_spins);
-    append_key(out, "perfect_clears", first);
-    out += std::to_string(g.perfect_clears);
-    append_key(out, "back_to_back_clears", first);
-    out += std::to_string(g.back_to_back_clears);
-    append_key(out, "max_combo", first);
-    out += std::to_string(g.max_combo);
-    append_key(out, "ticks", first);
-    out += std::to_string(g.ticks);
     append_key(out, "game_over", first);
     out += bool_text(g.game_over);
     append_key(out, "reached_piece_limit", first);
     out += bool_text(g.reached_piece_limit);
-    append_key(out, "tick_limit_reached", first);
-    out += bool_text(g.tick_limit_reached);
     append_key(out, "final_stack_height", first);
     out += std::to_string(g.final_stack_height);
     append_key(out, "final_holes", first);
     out += std::to_string(g.final_holes);
     append_key(out, "final_bumpiness", first);
     out += std::to_string(g.final_bumpiness);
-    append_key(out, "peak_stack_height", first);
-    out += std::to_string(g.peak_stack_height);
-    append_key(out, "peak_holes", first);
-    out += std::to_string(g.peak_holes);
-    append_key(out, "peak_bumpiness", first);
-    out += std::to_string(g.peak_bumpiness);
-    append_key(out, "average_stack_height", first);
-    append_real(out, g.average_stack_height);
-    append_key(out, "average_holes", first);
-    append_real(out, g.average_holes);
-    append_key(out, "average_bumpiness", first);
-    append_real(out, g.average_bumpiness);
-    append_key(out, "decision_calls", first);
-    out += std::to_string(g.decision_calls);
-    append_key(out, "decision_seconds", first);
-    append_real(out, g.decision_seconds);
-    append_key(out, "decision_ms_per_placement", first);
-    append_real(out, g.decision_ms_per_placement);
-    append_key(out, "ticks_per_placement", first);
-    append_real(out, g.ticks_per_placement);
     out.push_back('}');
 }
 

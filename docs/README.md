@@ -42,6 +42,8 @@
 | C++到達不能コード検査 | C++の到達不能コード検査 | [cpp-reachability.md](cpp-reachability.md) | 実装済み | 2026-12-19 |
 | C++ Runtimeベンチマーク | Runtimeの性能計測 | [cpp-runtime-benchmark.md](cpp-runtime-benchmark.md) | 実装済み | 2026-12-19 |
 | C++ Runtime C ABI | C ABI候補の仕様 | [cpp-runtime-c-abi.md](cpp-runtime-c-abi.md) | 提案 | 2026-12-19 |
+| JSONL API仕様 | kt_submit_jsonl_line の1行要求・応答の形式、エラー、sequence の扱い | [機能説明/JSONL API仕様.md](機能説明/JSONL%20API仕様.md) | 提案 | 2026-12-24 |
+| 単独モード得点 | 単独モードの消去得点の規則（未検証の値を明記） | [機能説明/単独モード得点.md](機能説明/単独モード得点.md) | 提案 | 2026-12-24 |
 | C++可視Observation | 学習consumer向けの可視状態 | [cpp-visible-observation.md](cpp-visible-observation.md) | 提案 | 2026-12-19 |
 | 整形 | 変更ファイルの整形手順 | [formatting.md](formatting.md) | 提案 | 2026-12-19 |
 | GitHubリポジトリ | リポジトリ情報 | [information/github_repository.md](information/github_repository.md) | 提案 | 2026-12-19 |

@@ -11,3 +11,5 @@ date,model,count,label
 2026-12-24,haiku,8,"調査8件: S1基本攻撃表, S2コンボ, S3B2B, S4全消し, S5T-Spin Mini, S6得点, S7攻撃テスト棚卸し, S8呼び出し元棚卸し"
 2026-12-24,haiku,8,"調査8件（出典の自己調査）: R1 tetris.wiki本文, R2 Garbage/T-Spin, R3 tetrowars, R4 公式, R5 互換実装, R6 コミュニティ解説, R7 Quick Play規則, R8 別資料の照合"
 2026-12-24,haiku,8,"攻撃式の実装8件: A攻撃式, B攻撃テスト, C攻撃文脈テスト, D対戦テスト, E設計書, F用語統一, G判断ルール, H読み取り確認"
+2026-12-24,haiku,8,統合テスト8件（対戦の攻撃量・各担当が新規ファイル1つずつ）
+2026-12-24,haiku,8,"並列8件（別種の作業）: 対戦統合テスト, 単独得点, ベンチJSON省略, ベンチHold, JSONL仕様書, 配布計画更新, ベンチCLI引数, attack_context命名"

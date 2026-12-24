@@ -9,7 +9,7 @@
 - 関連: [CPU移植範囲.md](CPU移植範囲.md)、[../cpp-core-migration.md](../cpp-core-migration.md)
 
 旧版は、画面を開かずに標準 CPU を単独・比較・重み掃引・対戦で動かし、火力、盤面品質、判断時間を JSON に書き出す。
-出力は `benchmark_schema_version`（値 3）と `versus_benchmark_schema_version`（値 1）で版を示す。
+出力は `benchmark_schema_version`（C++ 版の単独形式は値 4）と `versus_benchmark_schema_version`（値 1）で版を示す。
 CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4まで一部が C++ にあるが、戦略（段階5）と準備度は未実装である。
 そのため、ベンチマークの実行部分は戦略の移植後に行う。盤面指標と出力形式は先に移せる。
 旧版のテストの期待値は、本書の「旧版のテストの期待値」の表を移植後の確認条件として使う。
@@ -99,14 +99,14 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 
 ## 出力形式
 
-### 単独・比較・重み掃引（`benchmark_schema_version` = 3）
+### 単独・比較・重み掃引（`benchmark_schema_version` = 4）
 
-- 値は [result.py](../../src/tetris/benchmark/result.py) L6 の `BENCHMARK_SCHEMA_VERSION = 3`。テストでも 3 を確認している（[test_cpu_benchmark_combat_metrics.py](../../tests/test_cpu_benchmark_combat_metrics.py) L14）。
-- 単独（`mode` は `single-level`）の最上位キー: `benchmark_schema_version`、`mode`、`level`、`game_count`、`max_pieces`、`profile`、`evaluator`、`summary`、`games`（[result.py](../../src/tetris/benchmark/result.py) L78〜89）。
+- C++ 版の値は 4 である（`BenchmarkSingleReport::benchmark_schema_version` の既定値）。schema 4 では、未計測の項目（攻撃量、T-Spin、パーフェクトクリア、B2B、最大コンボ、tick、判断時間、ピーク時と平均の盤面指標）を出力から省く。旧版の [result.py](../../src/tetris/benchmark/result.py) L6 の `BENCHMARK_SCHEMA_VERSION = 3` は旧版のままであり、旧版テストの期待値（下の表）は原文の 3 を残す。
+- 単独（`mode` は `single-level`）の最上位キー: `benchmark_schema_version`、`mode`、`level`、`game_count`、`max_pieces`、`profile`、`evaluator`、`summary`、`games`（[result.py](../../src/tetris/benchmark/result.py) L78〜89。schema 4 でも同じ）。
 - `profile` のキー: `implementation_id`、`name`、`search_depth`、`action_interval_ticks`、`lookahead_discount`（同 L28〜37）。実装 ID は `standard-visible-v5`。
 - `evaluator` のキー: `evaluator_id`（値 `visible-board-v1`）と `weights`。`weights` は `cleared_lines`、`aggregate_height`、`max_height`、`holes`、`covered_hole_cells`、`bumpiness`（同 L59〜72）。
-- `summary` のキー（同 L24〜70）: `total_placements`、`total_lines`、`total_attack_generated`、`total_t_spins`、`total_perfect_clears`、`total_back_to_back_clears`、`max_combo`、`game_overs`、`average_placements`、`average_lines`、`lines_per_placement`、`attack_per_placement`、`attack_per_line`、`average_ticks_per_placement`、`decision_ms_per_placement`、`average_peak_stack_height`、`average_peak_holes`、`average_peak_bumpiness`。
-- `games` の各要素のキー（同 L112〜162）: `level`、`seed`、`placements`、`lines`、`lines_per_placement`、`attack_generated`、`attack_per_placement`、`attack_per_line`、`t_spins`、`perfect_clears`、`back_to_back_clears`、`max_combo`、`ticks`、`game_over`、`reached_piece_limit`、`tick_limit_reached`、`final_stack_height`、`final_holes`、`final_bumpiness`、`peak_stack_height`、`peak_holes`、`peak_bumpiness`、`average_stack_height`、`average_holes`、`average_bumpiness`、`decision_calls`、`decision_seconds`、`decision_ms_per_placement`、`ticks_per_placement`。
+- `summary` のキー（schema 4。旧版は同 L24〜70 にさらに攻撃量・T-Spin・パーフェクトクリア・B2B・最大コンボ・tick・判断時間・ピーク時の値があるが、未計測のため省く）: `total_placements`、`total_lines`、`game_overs`、`average_placements`、`average_lines`、`lines_per_placement`。
+- `games` の各要素のキー（schema 4。旧版の同 L112〜162 から、未計測の攻撃量・T-Spin・パーフェクトクリア・B2B・最大コンボ・tick・ピーク時と平均の盤面指標・判断時間を省く）: `level`、`seed`、`placements`、`lines`、`lines_per_placement`、`game_over`、`reached_piece_limit`、`final_stack_height`、`final_holes`、`final_bumpiness`。
 - 比較（`mode` は `comparison`）の最上位キー: `seed_start`、`game_count`、`max_pieces`、`evaluator`、`summary_by_level`、`levels`（[result.py](../../src/tetris/benchmark/result.py) L98〜113）。`levels` の各値は単独の形式。
 - 重み掃引（`mode` は `weight-sweep`）の最上位キー: `level`、`seed_start`、`game_count`、`max_pieces`、`step_fraction`、`candidate_count`、`summary_by_candidate`、`candidates`（同 L123〜138）。`candidates` の各要素は `label`、`changed_weight`、`baseline_value`、`candidate_value`、`multiplier`、`report`（同 L312〜327）。`report` は単独の形式。
 - 丸め: 割合と平均は小数 4 桁、`decision_seconds` は小数 6 桁。
@@ -127,7 +127,7 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 
 ### 実装の順序（提案）
 
-1. 盤面指標（`stack_height`、`holes`、`bumpiness`）と、出力の型（schema 3 と schema 1 のキー）を作る。テストは本書の表の盤面指標の行で確認する。
+1. 盤面指標（`stack_height`、`holes`、`bumpiness`）と、出力の型（schema 4 と schema 1 のキー）を作る。テストは本書の表の盤面指標の行で確認する。
 2. 単独ゲームの実行器を作る。戦略（段階5）が必要なので、旧版と同じ操作列になるまでは、結果の一致を確認条件にしない。
 3. 重み掃引を作る。単独の実行器と、候補の作り方（倍率と絶対幅）を移す。
 4. 比較を作る。単独の実行器を 3 回呼ぶだけである。

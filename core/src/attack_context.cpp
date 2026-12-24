@@ -26,7 +26,7 @@ namespace kadoka::tetris {
 */
 AttackContextResult resolve_attack_context(const AttackContextInput& input) {
     // 負の入力は攻撃表と同じく拒否する。
-    if (input.lines < 0 || input.combo < 0) {
+    if (input.lines < 0 || input.previous_combo < 0) {
         throw std::invalid_argument("lines and combo must be nonnegative");
     }
 
@@ -34,7 +34,7 @@ AttackContextResult resolve_attack_context(const AttackContextInput& input) {
     const bool t_spin = input.t_spin != TSpinKind::none;
 
     // 消去があれば直前のコンボに 1 を足す。消去がなければコンボは途切れて 0 になる。
-    const int next_combo = has_clear ? input.combo + 1 : 0;
+    const int next_combo = has_clear ? input.previous_combo + 1 : 0;
 
     // 攻撃表は mini と normal を区別しない（旧版と同じ値）。
     const int attack = attack_for_clear(input.lines, next_combo, input.back_to_back, t_spin, input.perfect_clear);

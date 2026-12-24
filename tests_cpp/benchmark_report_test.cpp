@@ -61,14 +61,49 @@ std::size_t find_or_fail(const std::string& json, const std::string& needle) {
     return position;
 }
 
-// schema_version が 3 で、単独の形式の値が出力されることを確認する
-void test_schema_version_is_three() {
-    // 既定値の schema_version が 3 であること
+// schema_version が 4 で、単独の形式の値が出力されることを確認する
+void test_schema_version_is_four() {
+    // 既定値の schema_version が 4 であること
     const BenchmarkSingleReport report = make_sample_report();
-    assert(report.benchmark_schema_version == 3);
+    assert(report.benchmark_schema_version == 4);
     const std::string json = benchmark_report_to_json(report);
-    assert(json.find("\"benchmark_schema_version\":3,") != std::string::npos);
+    assert(json.find("\"benchmark_schema_version\":4,") != std::string::npos);
     assert(json.find("\"mode\":\"single-level\"") != std::string::npos);
+}
+
+// 未計測の項目（攻撃量、T-Spin、判断時間など）が出力に含まれないことを確認する
+void test_omits_unmeasured_keys() {
+    // 0 固定だった項目のキーが、どのオブジェクトにも現れないこと
+    const std::string json = benchmark_report_to_json(make_sample_report());
+    const char* const omitted[] = {
+        "\"total_attack_generated\":",
+        "\"total_t_spins\":",
+        "\"total_perfect_clears\":",
+        "\"total_back_to_back_clears\":",
+        "\"max_combo\":",
+        "\"attack_per_placement\":",
+        "\"attack_per_line\":",
+        "\"average_ticks_per_placement\":",
+        "\"decision_ms_per_placement\":",
+        "\"average_peak_stack_height\":",
+        "\"attack_generated\":",
+        "\"t_spins\":",
+        "\"perfect_clears\":",
+        "\"back_to_back_clears\":",
+        "\"ticks\":",
+        "\"tick_limit_reached\":",
+        "\"peak_stack_height\":",
+        "\"average_stack_height\":",
+        "\"decision_calls\":",
+        "\"decision_seconds\":",
+        "\"ticks_per_placement\":",
+    };
+    for (const char* const key : omitted) {
+        assert(json.find(key) == std::string::npos);
+    }
+    // 計測している項目は残ること
+    assert(json.find("\"lines_per_placement\":") != std::string::npos);
+    assert(json.find("\"final_bumpiness\":") != std::string::npos);
 }
 
 // 最上位キーが設計書の順に並ぶことを確認する
@@ -101,9 +136,9 @@ void test_nested_key_order() {
     const std::size_t w5 = find_or_fail(json, "\"covered_hole_cells\":");
     const std::size_t w6 = find_or_fail(json, "\"bumpiness\":");
     assert(w1 < w2 && w2 < w3 && w3 < w4 && w4 < w5 && w5 < w6);
-    // game は level から始まり、ticks_per_placement で終わること
+    // game は level から始まり、final_bumpiness で終わること
     const std::size_t g1 = find_or_fail(json, "\"games\":[{\"level\":\"easy\",\"seed\":50,");
-    const std::size_t g2 = find_or_fail(json, "\"ticks_per_placement\":0.0}]}");
+    const std::size_t g2 = find_or_fail(json, "\"final_bumpiness\":0}]}");
     assert(g1 < g2);
 }
 
@@ -131,7 +166,7 @@ void test_non_finite_real_throws() {
 
     // games 内の無限大も拒否すること
     BenchmarkSingleReport inf_report = make_sample_report();
-    inf_report.games[0].decision_seconds = std::numeric_limits<double>::infinity();
+    inf_report.games[0].lines_per_placement = std::numeric_limits<double>::infinity();
     thrown = false;
     try {
         (void)benchmark_report_to_json(inf_report);
@@ -144,7 +179,8 @@ void test_non_finite_real_throws() {
 } // namespace
 
 int main() {
-    test_schema_version_is_three();
+    test_schema_version_is_four();
+    test_omits_unmeasured_keys();
     test_top_level_key_order();
     test_nested_key_order();
     test_string_escape();

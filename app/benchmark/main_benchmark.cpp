@@ -30,7 +30,8 @@ using kadoka::tetris::runtime::SummaryReport;
     "strength": "CPUの強さ（既定は easy）",
     "games": "ゲーム数（1以上、既定は 10）",
     "seed": "先頭ゲームの seed。ゲームごとに seed + i を使う（既定は 1）",
-    "max_pieces": "1ゲームの配置数上限（1以上、既定は 100）"
+    "max_pieces": "1ゲームの配置数上限（1以上、既定は 100）",
+    "show_help": "--help または -h が指定されたら真。真の時は他の値を使わず使い方を出す"
   },
   "補足": ["値型として扱い、副作用はない"]
 }
@@ -40,6 +41,7 @@ struct CliOptions {
     int games = 10;
     std::uint64_t seed = 1;
     int max_pieces = 100;
+    bool show_help = false;
 };
 
 /*
@@ -160,21 +162,26 @@ std::uint64_t parse_seed(std::string_view text) {
   "責務": { "parse_args": "コマンドライン引数を CliOptions へ読み取る" },
   "処理": [
     "--key value と --key=value の両方を受け付ける",
+    "--help または -h が出た時点で show_help を真にして、残りの引数は読まずに返す",
     "既知のオプション（--strength、--games、--seed、--max-pieces）以外は例外にする",
     "値が無いオプションは例外にする",
     "各値を対応する型へ変換し、範囲外なら例外にする"
   ],
   "引数": { "argc": "引数の個数", "argv": "引数の配列" },
-  "戻り値": { "options": "読み取った実行条件" },
+  "戻り値": { "options": "読み取った実行条件（show_help が真なら他の値は既定のまま）" },
   "副作用": "なし",
   "エラー": { "std::invalid_argument": "不正な引数、未知のオプション、値の欠落、範囲外の値の場合" },
-  "補足": ["--help と -h は呼び出し側で扱うため、ここでは未知のオプションとして扱う"]
+  "補足": ["--help は位置を問わず有効にする（例: --games 2 --help）", "--help より前の不正な引数はエラーになる"]
 }
 */
 CliOptions parse_args(int argc, char** argv) {
     CliOptions options;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
+        if (arg == "--help" || arg == "-h") {
+            options.show_help = true;
+            return options;
+        }
         if (arg.substr(0, 2) != "--") {
             throw std::invalid_argument("不明な引数です: " + std::string(arg));
         }
@@ -364,17 +371,17 @@ BenchmarkSingleReport build_report(const CliOptions& options, const std::vector<
 }
 */
 int main(int argc, char** argv) {
-    if (argc == 2 && (std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h")) {
-        std::cout << usage_text();
-        return 0;
-    }
-
     CliOptions options;
     try {
         options = parse_args(argc, argv);
     } catch (const std::invalid_argument& e) {
         std::cerr << e.what() << '\n' << usage_text();
         return 2;
+    }
+
+    if (options.show_help) {
+        std::cout << usage_text();
+        return 0;
     }
 
     try {

@@ -21,7 +21,7 @@ AttackContextResult resolve(int lines, TSpinKind t_spin = TSpinKind::none, bool 
         .lines = lines,
         .t_spin = t_spin,
         .back_to_back = back_to_back,
-        .combo = combo,
+        .previous_combo = combo,
         .perfect_clear = perfect_clear,
     });
 }

@@ -42,6 +42,7 @@ add_library(kadoka_tetris_core
     core/src/tspin_readiness.cpp
     core/src/perfect_clear_readiness.cpp
     core/src/attack_context.cpp
+    core/src/solo_score.cpp
     core/src/cpu_controller.cpp
     core/src/attack_planner.cpp
     core/src/placement_rules.cpp
@@ -213,6 +214,8 @@ if(BUILD_TESTING)
         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_observation_tests tests_cpp/observation_test.cpp
         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_versus_attack_pipeline_tests tests_cpp/versus_attack_pipeline_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_solo_score_tests tests_cpp/solo_score_test.cpp         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_versus_session_tests tests_cpp/versus_session_test.cpp
         kadoka_tetris_core)
 
