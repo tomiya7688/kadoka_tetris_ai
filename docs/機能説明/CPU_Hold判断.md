@@ -74,6 +74,54 @@ Python側の `src/tetris/cpu/visible_placement_planner.py` は保有ミノを候
 6. 両評価に同じ攻守倍率を掛ける。比較の公平性を保つため。
 7. 6引数の `decide_cpu` は残し、`HoldContext{}` を使う。既存の呼び出しと期待値を変えないため。
 
+## 対戦での Hold 利用
+
+### 要約
+
+- 目的: 対戦（`runtime/src/versus_autoplay.cpp` の `step_cpu_player`）で Hold を使うかを決める。
+- 結論: 案 A（6 引数の `decide_cpu` のまま Hold を使わない）を採用する。案 B（7 引数へ移し、`apply_action` と `after_hold` を対戦に通す）は別の単位とし、移す条件を満たした時に着手する。
+- 理由: 現在の対戦は 6 引数版を使い、Hold は常に偽である。Hold 有効版の対戦の数値は未計測で、B は結果とテストの期待値を変えるため、計測なしに採る根拠が無い。
+- 最終確認日: 2026-12-25
+
+### 現状（コードの確認）
+
+- `step_cpu_player` は `decide_cpu`（6 引数、`HoldContext{}` へ委譲）を呼ぶ。そのため `decision.hold` は常に偽で、Hold 指令は出ない。
+- `apply_action` は `SemanticAction::Hold` を受けると `std::invalid_argument`（「versus autoplay does not use hold」）を送出する。7 引数版へ移して hold が真になると、この例外が出る。
+- 対戦の盤面操作は `GameState` の `move`・`rotate`・`hard_drop` だけを使う。`GameState::hold_piece()` は呼ばれていない。
+
+### 案の比較
+
+| 観点 | A: 6 引数のまま（Hold 無し） | B: 7 引数へ移し、`apply_action` と `after_hold` を対戦に通す |
+|------|------------------------------|----------------------------------------------------------------|
+| 現状からの変更 | 無し | `step_cpu_player` を 7 引数版へ変え、保有ミノと `can_hold` を `GameState` から渡す |
+| 実装量 | 0 行（本節のみ） | 中。`step_cpu_player`（`after_hold` の作成を含む）、`apply_action` の Hold 分岐（例外から `GameState::hold_piece()` の呼び出しへ変更）の 2 箇所 |
+| テスト | 既存の `versus_autoplay_test.cpp` と `versus_autoplay_cli_test.cpp` の期待値はそのまま。追加は不要 | 既存の対戦テストは結果が変わるため期待値を見直す。Hold の正常系（保有あり・保有空）と異常系（`can_hold` 偽）を追加する。未実施 |
+| 旧版との一致 | 対戦で Hold を使わない点は旧版と異なる可能性がある。旧版の対戦 CPU が Hold を使うかは未確認（`src/tetris/cpu/` は未読） | 単独 CPU の Hold 選択は旧版のテストと同じ規則（[CPUベンチマーク移植](CPUベンチマーク移植.md) の `test_standard_cpu` の行）。対戦での一致は未確認 |
+| 数値 | 同じ seed の対戦 CLI の出力を保つ | 同じ seed でも出力が変わる。Hold 有効版の数値は未計測（「影響範囲」の表を参照） |
+| 設計書との整合 | 整合する。[配布入口の切替計画](配布入口の切替計画.md) の「CPU 対戦（Hold、妨害と相手の状況）は段階 3 の配布に含めない」と一致し、本書の「既存の呼び出しと期待値を変えない」にも合う | 配布の段階 3 の決定とは矛盾しないが、対戦の Hold は配布の範囲外と決定済みのため、決定の見直しが要る |
+| 危険 | 低 | 中。`apply_action` の例外が残ったまま hold を通すと、対戦が例外で止まる |
+
+### 採用の理由
+
+- 対戦の Hold 有効版は未計測で、B は対戦の結果を変える。計測なしに変えると、効果も悪化も確かめられない。
+- A は既存の対戦 CLI の出力とテストを変えず、配布の決定とも一致する。B は別の単位（Hold 有効版の計測と、`apply_action` の対応をまとめた実装）で扱う。
+
+### B へ移す条件
+
+次の 3 つが揃った時に、B を別の単位として着手する。
+
+1. Hold 有効版の対戦を同じ seed の範囲で計測し、6 引数版と比べて悪化しないことを確かめる。
+2. `apply_action` の Hold 対応と、`step_cpu_player` の 7 引数化を、Hold の正常系・異常系のテストと同じ単位で用意できる。
+3. 配布入口の切替計画で、対戦の Hold を配布の範囲へ入れると決める。現在は範囲外と決定済みのため、この決定を変える時に限る。
+
+### 影響範囲
+
+| 対象 | 影響 |
+|------|------|
+| `runtime/src/versus_autoplay.cpp` | 本節の時点では変更しない。案 A のため、6 引数版の呼び出しと `apply_action` は現状のまま |
+| `tests_cpp/versus_autoplay_test.cpp`・`tests_cpp/versus_autoplay_cli_test.cpp` | 変更しない |
+| 本書の「影響範囲」（`runtime/src/benchmark_runner.cpp` など） | 変更しない。対戦の Hold を使わないため、既存の記述と一致する |
+
 ## 検証
 
 - 正常系: 保有が空・`can_hold` が真で、入れ替え後の評価が高い時は `hold` が真で、配置は入れ替え後のミノのものになる（`test_hold_chosen_when_held_is_better`、`test_hold_empty_uses_next_front`）。

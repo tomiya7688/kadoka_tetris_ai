@@ -332,5 +332,35 @@ int main() {
         assert(policy.gravity_counter() == 1);
     }
 
+    {
+        // リセット上限の固定: 上限15回に達した後は、接地中に移動しても回数は15のまま増えず、ロック待ちは0に戻らない。
+        // 根拠: apply_lock_reset は lock_resets_ >= max_lock_resets_ の時に何もしないため、上限後は最後の移動から lock_delay_ticks 経過でロックする。
+        GravityPolicy policy(1000, 10, 15);
+        GameState game(1);
+        drop_to_floor(game);
+
+        // 出現直後の tick。
+        assert(!policy.step(game).has_value());
+
+        // 1回目から15回目まで、左右に1マスずつ動いてリセットする（どの回も上限内）。
+        for (int reset = 1; reset <= 15; ++reset) {
+            assert(game.move(reset % 2 == 1 ? -1 : 1, 0));
+            assert(!policy.step(game).has_value());
+        }
+        assert(policy.lock_resets() == 15);
+        assert(policy.lock_counter() == 0);
+
+        // 上限後の移動を5回続ける。回数は15のまま、ロック待ちは0に戻らず1ずつ進む。
+        for (int move_index = 16; move_index <= 20; ++move_index) {
+            assert(game.move(move_index % 2 == 1 ? -1 : 1, 0));
+            assert(!policy.step(game).has_value());
+            assert(policy.lock_resets() == 15);
+            assert(policy.lock_counter() == move_index - 15);
+        }
+
+        // ロック待ちが10に達する5 tick 後にロックされる。
+        assert(first_lock_tick(policy, game, 10) == 5);
+    }
+
     return 0;
 }

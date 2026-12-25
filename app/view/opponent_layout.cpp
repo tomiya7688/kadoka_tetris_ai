@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
+#include <vector>
 
 namespace kadoka::tetris::view {
 
@@ -13,13 +14,8 @@ namespace kadoka::tetris::view {
 //   戻り値: [縮小盤面の外枠と1セルの一辺]
 //   エラー: [いずれかの引数が1未満、または shrink_num が shrink_den を超えるなら std::invalid_argument]
 // }
-OpponentLayout opponent_board_layout(
-    int window_width,
-    int window_height,
-    int board_width,
-    int visible_height,
-    int shrink_num,
-    int shrink_den) {
+OpponentLayout opponent_board_layout(int window_width, int window_height, int board_width, int visible_height,
+                                     int shrink_num, int shrink_den) {
     // 幅や高さが無い、または縮小率が不正な場合は位置を定義できない
     if (window_width < 1) {
         throw std::invalid_argument("window_width は1以上である必要があります");
@@ -78,9 +74,7 @@ OpponentLayout opponent_board_layout(
 //   戻り値: [占有セルに対応する矩形の一覧]
 //   エラー: [なし]
 // }
-std::vector<CellRect> opponent_cell_rects(
-    const BoardEvaluatorInput& visible,
-    const OpponentLayout& layout) {
+std::vector<CellRect> opponent_cell_rects(const BoardEvaluatorInput& visible, const OpponentLayout& layout) {
     // 1セルが描けない（幅0の）レイアウトでは何も描かない
     if (layout.cell_size < 1) {
         return {};
@@ -102,4 +96,23 @@ std::vector<CellRect> opponent_cell_rects(
     return rects;
 }
 
-}  // namespace kadoka::tetris::view
+// {
+//   責務: [versus_opponent_cell_rects の実装。相手盤面の固定セルを、既存の変換（占有セル化・外枠・矩形化）へ順に渡す]
+//   処理: [1: 相手の番号を 1 - me とする 2: 相手の盤面を const 参照で読み、occupied_cells_for_evaluator で可視行の占有を作る 3: 列数と可視行数で opponent_board_layout を呼ぶ 4: opponent_cell_rects で矩形へ写す]
+//   引数: [session・me・window_width・window_height・shrink_num・shrink_den は宣言側の説明と同じ]
+//   戻り値: [相手の固定セルに対応する矩形の一覧]
+//   副作用: [なし]
+//   エラー: [me が 0 か 1 以外、または縮小の引数が不正なら std::invalid_argument]
+// }
+std::vector<CellRect> versus_opponent_cell_rects(const VersusSession& session, int me, int window_width,
+                                                 int window_height, int shrink_num, int shrink_den) {
+    // 相手は自分の反対の番号。範囲外の me は game() が例外にする
+    const int opponent = 1 - me;
+    const Board& board = session.game(opponent).board();
+    const BoardEvaluatorInput visible = occupied_cells_for_evaluator(board);
+    const OpponentLayout layout =
+        opponent_board_layout(window_width, window_height, visible.width, visible.height, shrink_num, shrink_den);
+    return opponent_cell_rects(visible, layout);
+}
+
+} // namespace kadoka::tetris::view

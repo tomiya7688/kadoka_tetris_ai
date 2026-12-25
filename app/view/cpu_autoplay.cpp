@@ -1,8 +1,12 @@
 #include "cpu_autoplay.hpp"
 
+#include "kadoka/tetris/benchmark_metrics.hpp"
 #include "kadoka/tetris/cpu_controller.hpp"
 #include "kadoka/tetris/placement_actions.hpp"
 #include "kadoka/tetris/versus_mode.hpp"
+#include "kadoka/tetris/versus_session.hpp"
+
+#include <stdexcept>
 
 namespace kadoka::tetris::view {
 
@@ -79,6 +83,70 @@ std::vector<runtime::SemanticAction> cpu_autoplay_actions(const Board& board, co
 
     // 操作中のミノの現在位置から、決めた配置までの操作列を返す
     return placement_to_actions(active, decision.placement->placement);
+}
+
+// {
+//   責務: [cpu_versus_actions の実装。対戦の文脈（列高・おじゃま量）を入れて decide_cpu で配置を選び、操作列へ変換する]
+//   処理: [1: 自分と相手の列高・受けるおじゃま量を VersusModeInput へ入れる 2: decide_cpu で配置を選ぶ 3: 配置が無ければ空を返す 4: placement_to_actions で操作列にする]
+//   引数: [session・player・strength は宣言側の説明と同じ]
+//   戻り値: [操作列。置ける配置が無ければ空]
+//   副作用: [なし]
+//   エラー: [VersusSession::game・decide_cpu・placement_to_actions から伝播する std::invalid_argument]
+// }
+std::vector<runtime::SemanticAction> cpu_versus_actions(const VersusSession& session, int player,
+                                                        CpuStrength strength) {
+    const int opponent = 1 - player;
+    const GameState& game = session.game(player);
+    const GameState& opponent_game = session.game(opponent);
+
+    // 攻守の判定に使う状況（自分と相手の列高・受けるおじゃま量）を組み立てる
+    VersusModeInput situation{};
+    situation.own_height = board_metrics(game.board()).stack_height;
+    situation.incoming_garbage = session.result(player).incoming_garbage;
+    situation.opponent_height = board_metrics(opponent_game.board()).stack_height;
+    situation.opponent_incoming_garbage = session.result(opponent).incoming_garbage;
+
+    const CpuDecision decision =
+        decide_cpu(game.board(), game.active().kind, game.next_pieces(), BoardWeights{}, strength, situation);
+    // 置ける候補が無ければ空の列を返す（呼び出し側は敗北として扱う）
+    if (!decision.placement.has_value()) {
+        return {};
+    }
+    return placement_to_actions(game.active(), decision.placement->placement);
+}
+
+// {
+//   責務: [apply_cpu_action の実装。意味操作を GameState の移動・回転・ハードドロップへ対応づける]
+//   処理: [1: 左右移動・回転・ソフトドロップは対応する操作を1回呼ぶ 2: ハードドロップは hard_drop を呼ぶ 3: Hold と未知の値は例外にする]
+//   引数: [game・action は宣言側の説明と同じ]
+//   戻り値: [なし]
+//   副作用: [game の状態を操作に応じて変える]
+//   エラー: [Hold または未知の操作なら std::invalid_argument]
+// }
+void apply_cpu_action(GameState& game, runtime::SemanticAction action) {
+    switch (action) {
+    case runtime::SemanticAction::MoveLeft:
+        (void)game.move(-1);
+        return;
+    case runtime::SemanticAction::MoveRight:
+        (void)game.move(1);
+        return;
+    case runtime::SemanticAction::RotateClockwise:
+        (void)game.rotate(1);
+        return;
+    case runtime::SemanticAction::RotateCounterClockwise:
+        (void)game.rotate(-1);
+        return;
+    case runtime::SemanticAction::SoftDrop:
+        (void)game.move(0, 1);
+        return;
+    case runtime::SemanticAction::HardDrop:
+        (void)game.hard_drop();
+        return;
+    case runtime::SemanticAction::Hold:
+        throw std::invalid_argument("CPU の操作列は Hold を使わない");
+    }
+    throw std::invalid_argument("未知の操作です");
 }
 
 } // namespace kadoka::tetris::view

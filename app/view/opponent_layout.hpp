@@ -4,6 +4,7 @@
 #include "hud_layout.hpp"
 
 #include "kadoka/tetris/board_occupancy.hpp"
+#include "kadoka/tetris/versus_session.hpp"
 
 #include <vector>
 
@@ -29,13 +30,8 @@ struct OpponentLayout {
 //   エラー: [window_width・window_height・board_width・visible_height・shrink_num・shrink_den のいずれかが1未満、または shrink_num が shrink_den を超えるとき std::invalid_argument]
 //   補足: [縮小後の幅は board_width 掛ける cell_size、高さは visible_height 掛ける cell_size。隠し行は高さに含めない。縮小後の1セルが1ピクセル未満になる狭いウィンドウでは描画対象を空にする（幅0の扱い）。左側の盤面との重なりは検査しない]
 // }
-[[nodiscard]] OpponentLayout opponent_board_layout(
-    int window_width,
-    int window_height,
-    int board_width,
-    int visible_height,
-    int shrink_num,
-    int shrink_den);
+[[nodiscard]] OpponentLayout opponent_board_layout(int window_width, int window_height, int board_width,
+                                                   int visible_height, int shrink_num, int shrink_den);
 
 // {
 //   責務: [opponent_cell_rects: 相手盤面の可視行の占有セルを、縮小後の描画用の矩形一覧へ変換する純関数]
@@ -46,8 +42,19 @@ struct OpponentLayout {
 //   エラー: [なし。範囲外のセルは例外にせず描かない]
 //   補足: [隠し行のセルは visible に含まれない前提で、範囲外の行は読み飛ばす。矩形の一辺は layout.cell_size で、盤面の高さ visible.height 行ぶんに収まる]
 // }
-[[nodiscard]] std::vector<CellRect> opponent_cell_rects(
-    const BoardEvaluatorInput& visible,
-    const OpponentLayout& layout);
+[[nodiscard]] std::vector<CellRect> opponent_cell_rects(const BoardEvaluatorInput& visible,
+                                                        const OpponentLayout& layout);
 
-}  // namespace kadoka::tetris::view
+// {
+//   責務: [versus_opponent_cell_rects: 対戦セッションの相手盤面の固定セルを、右上の縮小盤面の矩形一覧へ変換する]
+//   処理: [1: 相手の番号を 1 - me で求める 2: 相手の盤面から occupied_cells_for_evaluator で可視行の占有セルを作る 3: 盤面の列数と可視行数から opponent_board_layout で外枠を求める 4: opponent_cell_rects で矩形へ写す]
+//   引数: [session: 対戦セッション（盤面を読むだけで変更しない） / me: 自分のプレイヤー番号（0 または 1） / window_width・window_height: ウィンドウの幅と高さ（ピクセル、1以上） / shrink_num・shrink_den: 縮小率の分子と分母（opponent_board_layout と同じ条件）]
+//   戻り値: [相手の固定セルに対応する矩形の一覧。セルが無い、または描画しない寸法なら空]
+//   副作用: [なし。session の状態は変えない]
+//   エラー: [me が 0 か 1 以外なら VersusSession::game の std::invalid_argument。縮小率や寸法が不正なら opponent_board_layout の std::invalid_argument]
+//   補足: [相手の操作中のミノ・ホールド・NEXT は含めない（SDL2画面設計.md の決定事項7）。隠し行は occupied_cells_for_evaluator で除外される]
+// }
+[[nodiscard]] std::vector<CellRect> versus_opponent_cell_rects(const VersusSession& session, int me, int window_width,
+                                                               int window_height, int shrink_num, int shrink_den);
+
+} // namespace kadoka::tetris::view

@@ -1,11 +1,15 @@
 #include "kadoka/tetris/runtime/c_api.h"
 #include "kadoka/tetris/runtime/observation.hpp"
+#include "kadoka/tetris/versus_session.hpp"
 
 #include <algorithm>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -143,6 +147,218 @@ void check_abi_bounds_through_game() {
     assert(!observe_player(game).active_piece.has_value());
 }
 
+// {
+//   責務: [2つの PlayerObservation が公開項目として同じかを比べる]
+//   処理: [1: 盤面の固定セルと操作中セルを比べる 2: 操作中のミノの有無と中身を比べる 3: ホールド・ネクスト・集計値を比べる]
+//   引数: [left: 比べる観測の1つ right: 比べるもう1つの観測]
+//   戻り値: [全項目が同じなら true、1つでも違えば false]
+//   補足: [PlayerObservation に == が無いため手で比べる。項目を増やしたら、ここにも足す]
+// }
+bool same_observation(const PlayerObservation& left, const PlayerObservation& right) {
+    if (left.board.width != right.board.width || left.board.height != right.board.height) {
+        return false;
+    }
+    if (left.board.locked_cells != right.board.locked_cells || left.board.active_cells != right.board.active_cells) {
+        return false;
+    }
+    if (left.active_piece.has_value() != right.active_piece.has_value()) {
+        return false;
+    }
+    if (left.active_piece.has_value() &&
+        (left.active_piece->kind != right.active_piece->kind || left.active_piece->x != right.active_piece->x ||
+         left.active_piece->y != right.active_piece->y ||
+         left.active_piece->rotation != right.active_piece->rotation)) {
+        return false;
+    }
+    return left.hold_piece == right.hold_piece && left.hold_used == right.hold_used &&
+           left.next_pieces == right.next_pieces && left.game_over == right.game_over && left.lines == right.lines &&
+           left.combo == right.combo && left.back_to_back_active == right.back_to_back_active &&
+           left.pieces_locked == right.pieces_locked;
+}
+
+// {
+//   責務: [旧版の禁止リストにある内部値の名前を、公開観測の型が持つかを型だけで判定する]
+//   処理: [T が同名のメンバを持つかを requires 式で調べ、持つ場合は concept を満たす]
+//   引数: [T: 判定する型]
+//   戻り値: [同名のメンバがあれば true の concept]
+//   補足: [名前は旧版 test_versus_observation_does_not_expose_combat_or_rng_internals の禁止リストに合わせる]
+// }
+template <typename T>
+concept HasGameStateMember = requires(const T& value) { value.game_state; };
+
+// {
+//   責務: [禁止リストの名前のうち bag を持つかを判定する]
+//   処理: [T に bag メンバがあるかを requires 式で調べる]
+//   引数: [T: 判定する型]
+//   戻り値: [bag があれば true の concept]
+//   補足: [HasGameStateMember と同じ基準]
+// }
+template <typename T>
+concept HasBagMember = requires(const T& value) { value.bag; };
+
+// {
+//   責務: [禁止リストの名前のうち rng を持つかを判定する]
+//   処理: [T に rng メンバがあるかを requires 式で調べる]
+//   引数: [T: 判定する型]
+//   戻り値: [rng があれば true の concept]
+//   補足: [HasGameStateMember と同じ基準]
+// }
+template <typename T>
+concept HasRngMember = requires(const T& value) { value.rng; };
+
+// {
+//   責務: [禁止リストの名前のうち last_lock_event を持つかを判定する]
+//   処理: [T に last_lock_event メンバがあるかを requires 式で調べる]
+//   引数: [T: 判定する型]
+//   戻り値: [last_lock_event があれば true の concept]
+//   補足: [HasGameStateMember と同じ基準]
+// }
+template <typename T>
+concept HasLastLockEventMember = requires(const T& value) { value.last_lock_event; };
+
+// {
+//   責務: [禁止リストの名前のうち outgoing_attack を持つかを判定する]
+//   処理: [T に outgoing_attack メンバがあるかを requires 式で調べる]
+//   引数: [T: 判定する型]
+//   戻り値: [outgoing_attack があれば true の concept]
+//   補足: [HasGameStateMember と同じ基準]
+// }
+template <typename T>
+concept HasOutgoingAttackMember = requires(const T& value) { value.outgoing_attack; };
+
+// {
+//   責務: [禁止リストの名前のうち cancelled_garbage を持つかを判定する]
+//   処理: [T に cancelled_garbage メンバがあるかを requires 式で調べる]
+//   引数: [T: 判定する型]
+//   戻り値: [cancelled_garbage があれば true の concept]
+//   補足: [HasGameStateMember と同じ基準]
+// }
+template <typename T>
+concept HasCancelledGarbageMember = requires(const T& value) { value.cancelled_garbage; };
+
+// {
+//   責務: [対戦中の相手の盤面、操作中のミノ、ネクストが公開観測から見えることを確かめる]
+//   処理: [1: 2人分の VersusSession を作る 2: 相手が1手ハードドロップして advance する 3: 相手の観測が相手の GameState の公開値と一致することを確かめる]
+//   引数: [なし]
+//   戻り値: [なし]
+//   エラー: [検査に失敗するとassertで停止する]
+//   補足: [旧版 test_observation_matches_displayed_player_states_and_garbage_meters の相手側（current_piece・next_pieces）に相当する。旧版の current_piece は C++ では active_piece.kind になる]
+// }
+void check_opponent_board_is_visible() {
+    VersusSession session(GameState(11), GameState(12), 7);
+    (void)session.game(1).hard_drop();
+    session.advance();
+
+    const GameState& opponent = session.game(1);
+    const PlayerObservation observed = observe_player(opponent);
+    assert(observed.active_piece.has_value());
+    assert(observed.active_piece->kind == opponent.active().kind);
+    assert(observed.active_piece->x == opponent.active().x);
+    assert(observed.active_piece->y == opponent.active().y - opponent.board().hidden_rows());
+    assert(observed.next_pieces == opponent.next_pieces());
+    assert(!observed.board.locked_cells.empty());
+    assert(observed.board.locked_cells == observe_board(opponent.board()).locked_cells);
+    assert(observed.pieces_locked == 1);
+}
+
+// {
+//   責務: [相手の操作や固定が、自分の公開観測に変化を与えないことを確かめる]
+//   処理: [1: 自分の観測を控える 2: 相手だけを3回ハードドロップして advance する 3: 自分の観測が控えと同じで、相手の観測だけが進んだことを確かめる]
+//   引数: [なし]
+//   戻り値: [なし]
+//   エラー: [検査に失敗するとassertで停止する]
+//   補足: [旧版の対戦観測は自分と相手の値を別々に作るため、相手の操作が自分の観測へ漏れないことに相当する]
+// }
+void check_opponent_actions_do_not_leak_into_own_observation() {
+    VersusSession session(GameState(21), GameState(22), 3);
+    const PlayerObservation before = observe_player(session.game(0));
+    for (int step = 0; step < 3; ++step) {
+        (void)session.game(1).hard_drop();
+        session.advance();
+    }
+    assert(same_observation(before, observe_player(session.game(0))));
+    assert(observe_player(session.game(1)).pieces_locked == 3);
+}
+
+// {
+//   責務: [ネクストと保留の隠し情報が、相手の観測に混ざらないことを確かめる]
+//   処理: [1: 2人のネクストが違うことを前提として確かめる 2: 各自の観測のネクストが自分の GameState と一致することを確かめる 3: 相手の保留を使っても自分の保留が変わらないことを確かめる]
+//   引数: [なし]
+//   戻り値: [なし]
+//   エラー: [検査に失敗するとassertで停止する]
+//   補足: [前提の確認が落ちる場合は、テストの種を変える。同じネクストなら漏れを検出できない]
+// }
+void check_next_and_hold_are_not_shared() {
+    VersusSession session(GameState(31), GameState(32), 9);
+    const std::vector<PieceType>& own_next = session.game(0).next_pieces();
+    const std::vector<PieceType>& opponent_next = session.game(1).next_pieces();
+    assert(own_next != opponent_next);
+    assert(observe_player(session.game(0)).next_pieces == own_next);
+    assert(observe_player(session.game(1)).next_pieces == opponent_next);
+
+    const bool held = session.game(1).hold_piece();
+    assert(held);
+    (void)held;
+    assert(observe_player(session.game(1)).hold_piece.has_value());
+    assert(!observe_player(session.game(0)).hold_piece.has_value());
+    assert(!observe_player(session.game(0)).hold_used);
+}
+
+// {
+//   責務: [公開観測の型に旧版の禁止リストの内部値が無いことを確かめる]
+//   処理: [1: 禁止リストの6名前について PlayerObservation がメンバを持たないことを static_assert で確かめる 2: 公開観測が1件作れることを確かめる]
+//   引数: [なし]
+//   戻り値: [なし]
+//   エラー: [検査に失敗するとコンパイルか assert で停止する]
+//   補足: [差分: C++ の PlayerObservation は pieces_locked・lines・combo・back_to_back_active を持つ。旧版の Python の VersusPlayerObservation は board・current_piece・hold_piece・next_pieces だけで、これらは持たない。この差分は設計上の既定として残し、テストは書き換えない。送った攻撃（outgoing_attack）と相殺量（cancelled_garbage）は C++ では VersusSession::PlayerResult にあり、公開観測には無い]
+// }
+void check_internal_fields_are_hidden() {
+    static_assert(!HasGameStateMember<PlayerObservation>);
+    static_assert(!HasBagMember<PlayerObservation>);
+    static_assert(!HasRngMember<PlayerObservation>);
+    static_assert(!HasLastLockEventMember<PlayerObservation>);
+    static_assert(!HasOutgoingAttackMember<PlayerObservation>);
+    static_assert(!HasCancelledGarbageMember<PlayerObservation>);
+    const PlayerObservation observed = observe_player(GameState(51));
+    assert(observed.pieces_locked == 0);
+}
+
+// {
+//   責務: [両プレイヤーのおじゃまゲージ（受けている量）が読め、不正な量が拒否されることを確かめる]
+//   処理: [1: 両方向へ攻撃を積み、各自の incoming_garbage が相手の送った量と一致することを確かめる 2: 負の量と範囲外のプレイヤーが invalid_argument で拒否され、ゲージが変わらないことを確かめる]
+//   引数: [なし]
+//   戻り値: [なし]
+//   エラー: [検査に失敗するとassertで停止する]
+//   補足: [旧版の incoming_garbage と opponent_incoming_garbage の検証に相当する。差分: C++ の量は int のため、bool を渡す検査（旧版の TypeError 相当）は無い]
+// }
+void check_garbage_meters_are_visible_to_both_sides() {
+    VersusSession session(GameState(41), GameState(42), 5);
+    session.queue_attack(0, 3);
+    session.queue_attack(1, 2);
+    assert(session.result(1).incoming_garbage == 3);
+    assert(session.result(0).incoming_garbage == 2);
+    assert(session.result(0).outgoing_attack == 3);
+    assert(session.result(1).outgoing_attack == 2);
+
+    bool rejected_negative = false;
+    try {
+        session.queue_attack(0, -1);
+    } catch (const std::invalid_argument&) {
+        rejected_negative = true;
+    }
+    assert(rejected_negative);
+
+    bool rejected_player = false;
+    try {
+        session.queue_attack(2, 1);
+    } catch (const std::invalid_argument&) {
+        rejected_player = true;
+    }
+    assert(rejected_player);
+    assert(session.result(0).incoming_garbage == 2);
+    assert(session.result(1).incoming_garbage == 3);
+}
+
 } // namespace
 
 int main() {
@@ -207,6 +423,11 @@ int main() {
 
     check_field_inventory();
     check_abi_bounds_through_game();
+    check_opponent_board_is_visible();
+    check_opponent_actions_do_not_leak_into_own_observation();
+    check_next_and_hold_are_not_shared();
+    check_internal_fields_are_hidden();
+    check_garbage_meters_are_visible_to_both_sides();
 
     return 0;
 }

@@ -4,7 +4,7 @@
 
 - 目的: 未クローズの Issue 31 件について、種類・依存・優先度（P0〜P2）を整理し、着手の順番を決めます。
 - 状態: 提案（Issue の記述と既存の設計書から判断した整理です。優先度の決定は Issue 側のラベルへ反映していません）
-- 最終確認日: 2026-12-24
+- 最終確認日: 2026-12-25（開いている Issue 31 件、増減・クローズなし、更新日は 2026-10-28 以前。タイトルの [P0]〜[P2] 表記と表の優先度は一致）
 - 親ページ: [設計書の目次](../README.md)
 - 関連: [C++移行の残作業](C++移行の残作業.md)、[証明書インシデント棚卸し](証明書インシデント棚卸し.md)、[学習Dataset Registry](学習Dataset Registry.md)、[../cpp-core-migration.md](../cpp-core-migration.md)、[../python-learning-bridge.md](../python-learning-bridge.md)、[../ci-trust-remediation.md](../ci-trust-remediation.md)
 

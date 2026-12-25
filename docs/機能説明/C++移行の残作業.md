@@ -51,7 +51,7 @@
 | ID | 機能名 | Python 版の場所 | C++ 版の対応 | 状態 | 備考 |
 |----|--------|----------------|--------------|------|------|
 | R11 | 自然落下（重力） | 無し（`src/tetris/application/tick_engine.py` に自然落下は無い） | `core/include/kadoka/tetris/gravity_policy.hpp`、`runtime/include/kadoka/tetris/runtime/headless_runtime.hpp`（`RuntimeGravityOptions`） | 部分 | Python 版に重力の規則が無いため、Python との一致は「レベルで変化しない」（どちらも無し）の 1 件だけ。間隔 30 tick・ロック遅延 30 tick・リセット上限 15 回は仕様の仮置きを採用し、仕様どおりの規則を `tests_cpp/gravity_policy_test.cpp` で固定した。出典は未確認。比較と差分は下の「R11 重力の規則の比較」節に記録。仕様 [重力とロック待ち.md](重力とロック待ち.md) は提案 |
-| R12 | ロック待ち（接地後の自動ロック） | 無し | `gravity_policy.hpp` | 部分 | lock reset は未対応（TETR.IO 準拠）。SDL 版の既定値 30 tick は仕様の既定値に従う |
+| R12 | ロック待ち（接地後の自動ロック） | 無し | `gravity_policy.hpp` | 部分 | lock reset は実装済み（`core/src/gravity_policy.cpp`）。接地中に位置または向きが変わると、ロック待ちを0に戻す。1ミノあたりのリセットは上限15回で、上限後は戻らず、15回目のリセットから lock_delay_ticks 経過でロックする。上限15回と TETR.IO 準拠の出典は未確認。SDL 版の既定値 30 tick は仕様の既定値に従う |
 | R13 | tick の進行とコマンドの順序 | `src/tetris/application/tick_engine.py`、`input_router.py`、`command.py` | `runtime/include/kadoka/tetris/runtime/headless_runtime.hpp`（`SemanticCommand`、`advance`） | 完了 | 過去 tick・重複コマンドの拒否条件の一致は未確認 |
 
 ### 得点・レベル
@@ -180,6 +180,21 @@
 | 新しいミノで待ち状態を初期化する | 無し | カウンタとリセット回数を 0 に戻す | 差分 | 仕様の「新しいミノでリセット回数を 0 に戻す」に従う。Python に規則が無いため C++ を採用する |
 | レベルによる落下速度の変化 | 無し（[単独レベル.md](単独レベル.md) は「落下速度は未実装」と記録） | 無し（引数に level は無い） | 一致 | どちらも変化しない。実行時の性質ではなく構造の性質のため、テストでは固定せず、この表で記録する |
 
+### 既定値の出典
+
+確認日は 2026-12-25 です。一次資料（公式の Guideline 文書）は直接取得できなかったため、コミュニティの資料で確かめました。時間は 1 tick を 1/60 秒（60 FPS）と仮定して換算しています。60 FPS の時間単位は [Tetris Guideline（tetris.wiki）](https://tetris.wiki/Tetris_Guideline) の記述（120Hz / 60FPS）に従いました。
+
+| 既定値 | C++ 版の既定 | 確かめた資料と値 | 判定 | 採用と理由 |
+|--------|--------------|------------------|------|------------|
+| ロック遅延 | 30 tick（0.5 秒） | Guideline は 0.5 秒（[tetris.wiki](https://tetris.wiki/Tetris_Guideline)）。TETR.IO は既定 500 ms で、接地・移動・回転・出現でリセットされる（[TETR.IO Wiki](https://tetrio.wiki.gg/wiki/Gravity)） | 一致（2 件） | C++ の 30 を維持する。2 つの資料と一致するため |
+| リセット上限 | 15 回 | Guideline は移動・回転のリセットを 15 回までとする（[tetris.wiki](https://tetris.wiki/Tetris_Guideline)）。TETR.IO は上限の記載が無い | 一致（Guideline）。TETR.IO は未確認 | C++ の 15 を維持する。Guideline と一致し、TETR.IO の上限は資料で確認できないため |
+| 落下間隔 | 30 tick（0.5 秒/行） | Guideline は落下速度がレベルで決まる。レベル 1 は 1/60 G（約 60 tick/行）、レベル 4 は 0.035256 G（約 28.4 tick/行）（[Hard Drop Wiki の Tetris Worlds 節](https://harddrop.com/wiki/Tetris_Worlds)）。TETR.IO は単位が G（1 tick に 1 行 = 1G）で、既定の数値は記載が無い（[TETR.IO Wiki](https://tetrio.wiki.gg/wiki/Gravity)） | 不一致（Guideline のレベル 1 と一致しない）。TETR.IO は未確認 | C++ の 30 を維持する。Guideline は速度がレベルで決まり、レベルを持たない C++ 版に単一の既定値として合わせる根拠が無いため。30 tick はレベル 3 と 4 の間に当たる。レベルを導入する時に決め直す |
+
+- 確かめた値: 3 件（ロック遅延、リセット上限、落下間隔）。一致は 2 件（ロック遅延の 2 資料、リセット上限の Guideline）、不一致は 1 件（落下間隔）。
+- 未確認: 2 件（TETR.IO の落下間隔の数値、TETR.IO のリセット上限）。
+- 出典の資料はいずれもコミュニティの Wiki である。公式文書で再確認するまでは「資料で確認した」値として扱う。
+- 本節の既定値は変更しない。コードとテストは変えない。
+
 ### テストで固定した規則
 
 `tests_cpp/gravity_policy_test.cpp` で次を固定する。いずれも仕様 [重力とロック待ち.md](重力とロック待ち.md) との一致であり、Python 版との一致ではない。
@@ -193,7 +208,7 @@
 
 ### 残る未解決事項
 
-- 間隔 30・ロック遅延 30・リセット上限 15 の出典は未確認である。Python 版に基準が無いため、値の正しさは検証できていない。
+- 既定値の出典は、上の「既定値の出典」節で確かめた。ロック遅延とリセット上限は資料と一致し、落下間隔は Guideline のレベル 1 と一致しない。TETR.IO の落下間隔の数値とリセット上限は未確認である。Python 版に基準が無いことは変わらない。
 - Python 版に重力を新設するかは未決定である。新設しない場合は、C++ の仮置きを正とし、本節の判断を確定扱いにする。
 - [TETRIO準拠ルール.md](TETRIO準拠ルール.md) は lock reset を TETR.IO 準拠の項目としているが、数値は未検証である。
 - R12 の備考「lock reset は未対応」は、`GravityPolicy` にリセット上限の実装があるため食い違う。R12 の行は本作業の編集範囲外のため、別作業で直す。
