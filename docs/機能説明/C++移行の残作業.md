@@ -4,7 +4,7 @@
 
 - 目的: Issue #20（ゲーム本体のC++移行）と Issue #36（authoritative core の C++ 移行）の残作業を、旧 Python 版（`src/tetris/`）と C++ 版（`core/`、`runtime/`、`app/`）の差分から洗い出す。
 - 状態: 提案
-- 最終確認日: 2026-12-24
+- 最終確認日: 2026-12-26
 - 親ページ: [../README.md](../README.md)
 - 関連: [../cpp-core-migration.md](../cpp-core-migration.md)、[CPU移植範囲.md](CPU移植範囲.md)、[配布入口の切替計画.md](配布入口の切替計画.md)、[TETRIO準拠ルール.md](TETRIO準拠ルール.md)、[JSONL_TCP待ち受け.md](JSONL_TCP待ち受け.md)、[SDL2画面設計.md](SDL2画面設計.md)
 
@@ -14,10 +14,10 @@
 
 ## 要約（結果）
 
-- 項目数: 57 件。内訳は完了 22 件、部分 21 件、未着手 10 件、未確認 4 件です（「件数」の節を参照）。
+- 項目数: 57 件。内訳は完了 23 件、部分 21 件、未着手 9 件、未確認 4 件です（「件数」の節を参照）。
 - 完了は多くが盤面・ピース・消去・HOLD・対戦セッションの規則です。C++ 版に同等の実装があり、Python 版との対応が取れています。
 - 部分は、重力・ロック待ち、単独モードの得点とレベル、TETR.IO 準拠の攻撃、CPU の制御への接続、入力と描画（1 人分だけ）、JSONL の受け口、ベンチマークです。
-- 未着手は、対戦の観測、相殺とおじゃまのキュー、対戦の入力と描画、JSONL の TCP 待ち受け、配布の切替、旧 Python core の撤去などです。外部 AI プロセスの接続は、必要な範囲が未確認です。
+- 未着手は、相殺とおじゃまのキュー、対戦の入力と描画、JSONL の TCP 待ち受け、配布の切替、旧 Python core の撤去などです。外部 AI プロセスの接続は、必要な範囲が未確認です。
 - 最優先は、重力とロック待ちの規則の確定、攻撃量の TETR.IO 準拠、対戦の観測です。後続の CPU・対戦 UI・配布がこれらに依存します。
 
 ## 状態の定義
@@ -73,7 +73,7 @@
 | R21 | おじゃま行の挿入（穴の位置、オーバーフロー） | `src/tetris/core/board.py`（`add_garbage`）、`src/tetris/application/versus.py`（`_garbage_rng`） | `core/src/board.cpp`（`add_garbage`）、`core/src/versus_session.cpp`（`apply_pending_garbage`） | 完了 | 乱数列は Python と異なる（C++ が基準） |
 | R22 | おじゃまのキュー、遅延、messiness、識別 | 無し | 無し | 未着手 | TETR.IO 準拠の項目（[TETRIO準拠ルール.md](TETRIO準拠ルール.md)） |
 | R23 | 対戦セッション（tick 進行、結果集計、敗北判定） | `src/tetris/application/versus.py`（`VersusSession`、`PlayerResult`） | `core/include/kadoka/tetris/versus_session.hpp` | 完了 | 集計項目（攻撃、受け取り、消去、T-Spin、PC、最大コンボ、defeated）は Python と同じ |
-| R24 | 対戦の観測（相手の盤面、妨害の状況） | `src/tetris/observation/versus_player_observation.py`、`visible_versus_observer.py` | 無し（`runtime/include/kadoka/tetris/runtime/observation.hpp` は 1 人分） | 未着手 | ベンチマークは妨害と相手の状況を 0 として扱っている（R52） |
+| R24 | 対戦の観測（相手の盤面、妨害の状況） | `src/tetris/observation/versus_player_observation.py`、`visible_versus_observer.py` | `runtime/include/kadoka/tetris/runtime/observation.hpp`（`VersusPlayerObservation`、`observe_versus`） | 完了 | 視点ごとに自分と相手の公開観測と両者のおじゃまゲージを返す。`tests_cpp/observation_test.cpp` で確認。ベンチマークは妨害と相手の状況を 0 として扱っている（R52） |
 
 ### 観測・API・AI
 
@@ -113,7 +113,7 @@
 | R46 | 盤面と操作中のミノの描画 | `src/tetris/adapters/pygame_view.py` | `app/view/board_layout.hpp`、`board_layout.cpp`、`app/sdl/main_sdl.cpp` | 部分 | 最小ウィンドウ。隠し行は描かない |
 | R47 | HOLD と NEXT の表示 | `src/tetris/adapters/pygame_view.py`（`HOLD`、`NEXT`） | `app/view/hud_layout.cpp`（NEXT は先頭 1 個だけ、HOLD は無し） | 部分 | HOLD の表示が無い。NEXT は R10 と同じ制限 |
 | R48 | 得点、残ライン、レベルの HUD | 無し | `app/sdl/main_sdl.cpp`、`app/view/hud_layout.cpp` | 部分 | SDL 版は値を描く。一方で [配布入口の切替計画.md](配布入口の切替計画.md) はレベルの HUD を未完了と記録しており、食い違いは未確認 |
-| R49 | 対戦画面（2 人分の盤面、HOLD、攻撃表示） | `src/tetris/adapters/pygame_versus_view.py`、`pygame_versus_app.py` | 無し | 未着手 | R24 と R45 に依存 |
+| R49 | 対戦画面（2 人分の盤面、HOLD、攻撃表示） | `src/tetris/adapters/pygame_versus_view.py`、`pygame_versus_app.py` | 無し | 未着手 | R24 は完了済み。R45 に依存 |
 | R50 | CLI 引数（対戦、CPU、API、ベンチマークの指定） | `src/tetris/main.py`（`build_parser`） | `app/sdl/main_sdl.cpp`（`--frames` のみ）、`app/benchmark/main_benchmark.cpp`（`--strength` など） | 部分 | 旧版の指定の大半は C++ 版に無い |
 | R51 | 保存先とデータの解決（UserData） | `src/tetris/runtime_paths.py`（`ensure_user_data`） | `runtime/include/kadoka/tetris/runtime/data_paths.hpp`、`runtime/src/data_paths.cpp`、`config_file.hpp` | 完了 | [配布入口の切替計画.md](配布入口の切替計画.md) で完了 |
 
@@ -132,9 +132,9 @@
 
 | 状態 | 件数 |
 |------|------|
-| 完了 | 22 |
+| 完了 | 23 |
 | 部分 | 21 |
-| 未着手 | 10 |
+| 未着手 | 9 |
 | 未確認 | 4 |
 | 合計 | 57 |
 
@@ -147,10 +147,10 @@
 3. R10 NEXT キューの複数観測（R25、R47、R49 の前提）。
 4. R18 攻撃量の TETR.IO 準拠（Spin、Mini、Multiplier、B2B charging）。R17 の式を置き換える。
 5. R20 相殺のキューとタイミング、R22 おじゃまのキュー、遅延、messiness。
-6. R24 対戦の観測（相手の盤面、妨害の状況）。R26 の橋と R37 の CPU、R49 が依存する。
+6. R24 対戦の観測は完了（`observe_versus`）。R26 の橋と R37 の CPU、R49 がこの前提を使う。
 7. R15、R16 単独モードの得点とレベルの出典確認。R48 の HUD が依存する。
 8. R33、R34 の T-Spin と PC の準備度を CPU に接続する。R35 の攻撃加点の選択も同時に扱う。
-9. R36 攻守の切替の接続。R24 に依存する。
+9. R36 攻守の切替の接続。R24 は完了済み。
 10. R37 CPU の制御入口の接続（作業ツリーの `--cpu` 経路の確定を含む）。R32 と R38 の旧版との一致確認も含む。
 11. R39 CPU の Hold 判断の接続。R09 の TETR.IO 準拠（IHS、IRS）と合わせて扱う。
 12. R52、R53、R54、R55 ベンチマーク（Hold、妨害、未計測項目、強さ比較、sweep）。R37 と R18 に依存する。
@@ -221,7 +221,16 @@
 - [CPU_Hold判断.md](CPU_Hold判断.md) は「現行の `decide_cpu` は Hold を扱わない」と書いていますが、コードには `decide_cpu_with_hold` があります。設計書の更新が必要かは、この作業では判断していません。
 - SDL 版のレベル表示と [配布入口の切替計画.md](配布入口の切替計画.md) の記述が食い違います（R48）。
 
+## R24 対戦の観測の確認
+
+- 確認日: 2026-12-26。対象は未着手の項目のうち、R36、R37、R49 が前提とする R24 である（依存元が最も多い）。
+- 追加した範囲: `VersusPlayerObservation`（own、opponent、incoming_garbage、opponent_incoming_garbage）と `observe_versus(session, player)`。Python 版の `VersusPlayerObservation` の 4 項目と同じ形にした。
+- 規則: 自分と相手の公開観測は、既存の `observe_player` で別々に作る。ゲージは `VersusSession::result` の `incoming_garbage` を読む。セッションは読むだけで変更しない。
+- 確認: `tests_cpp/observation_test.cpp` の `check_versus_observation_is_viewed_from_each_player`。視点 0 と 1 で own と opponent が入れ替わること、ゲージが入れ替わること、相手の操作が自分の観測を変えないこと、範囲外の player が `std::invalid_argument` になることを確かめる。
+- 範囲外（未完了のまま）: 対戦の CPU への接続（R36、R37）と、対戦画面（R49）は対象外。ベンチマークの妨害の扱い（R52）は変えていない。
+
 ## 変更履歴
 
 - 2026-12-24: 初版。Issue #20 と #36 の残作業を、Python 版と C++ 版の差分から整理した。
 - 2026-12-24: R11 の重力の規則を比較した。Python 版に規則が無いことを記録し、C++ の既定値と仕様どおりの規則をテストで固定した。
+- 2026-12-26: R24 の対戦の観測を完了した。依存元（R36、R37、R49）が最も多い未着手項目を選んだ。

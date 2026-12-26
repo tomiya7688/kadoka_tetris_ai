@@ -359,6 +359,47 @@ void check_garbage_meters_are_visible_to_both_sides() {
     assert(session.result(1).incoming_garbage == 3);
 }
 
+// {
+//   責務: [対戦観測が、見る側の視点で自分と相手の公開観測とおじゃまゲージを返すことを確かめる]
+//   処理: [1: 両方向へ攻撃を積み、player 0 と 1 それぞれの視点で own・opponent・ゲージが入れ替わることを確かめる 2: 相手だけをハードドロップし、自分の観測が変わらず相手の観測だけが進むことを確かめる 3: 範囲外のプレイヤーが invalid_argument で拒否されることを確かめる]
+//   引数: [なし]
+//   戻り値: [なし]
+//   エラー: [検査に失敗するとassertで停止する]
+//   補足: [R24 の確認。observe_versus は session を読むだけで、ゲージは result の incoming_garbage と一致する]
+// }
+void check_versus_observation_is_viewed_from_each_player() {
+    VersusSession session(GameState(61), GameState(62), 7);
+    session.queue_attack(0, 3);
+    session.queue_attack(1, 2);
+
+    const VersusPlayerObservation from_zero = observe_versus(session, 0);
+    assert(same_observation(from_zero.own, observe_player(session.game(0))));
+    assert(same_observation(from_zero.opponent, observe_player(session.game(1))));
+    assert(from_zero.incoming_garbage == 2);
+    assert(from_zero.opponent_incoming_garbage == 3);
+
+    const VersusPlayerObservation from_one = observe_versus(session, 1);
+    assert(same_observation(from_one.own, observe_player(session.game(1))));
+    assert(same_observation(from_one.opponent, observe_player(session.game(0))));
+    assert(from_one.incoming_garbage == 3);
+    assert(from_one.opponent_incoming_garbage == 2);
+
+    const VersusPlayerObservation before = observe_versus(session, 0);
+    (void)session.game(1).hard_drop();
+    const VersusPlayerObservation after = observe_versus(session, 0);
+    assert(same_observation(after.own, before.own));
+    assert(after.opponent.pieces_locked == 1);
+    assert(same_observation(after.opponent, observe_player(session.game(1))));
+
+    bool rejected_player = false;
+    try {
+        (void)observe_versus(session, 2);
+    } catch (const std::invalid_argument&) {
+        rejected_player = true;
+    }
+    assert(rejected_player);
+}
+
 } // namespace
 
 int main() {
@@ -428,6 +469,7 @@ int main() {
     check_next_and_hold_are_not_shared();
     check_internal_fields_are_hidden();
     check_garbage_meters_are_visible_to_both_sides();
+    check_versus_observation_is_viewed_from_each_player();
 
     return 0;
 }

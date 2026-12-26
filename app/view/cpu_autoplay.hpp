@@ -8,6 +8,10 @@
 #include "kadoka/tetris/tetromino.hpp"
 #include "kadoka/tetris/versus_session.hpp"
 
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <optional>
 #include <vector>
 
 namespace kadoka::tetris::view {
@@ -64,5 +68,18 @@ namespace kadoka::tetris::view {
 //   補足: [移動・回転の失敗（置けない位置）は無視する。CPU が決めた経路なので通常は起きない。runtime の versus_autoplay と同じ対応づけである]
 // }
 void apply_cpu_action(GameState& game, runtime::SemanticAction action);
+
+// {
+//   責務: [advance_cpu_versus_frame: 対戦表示の1フレーム分として、両プレイヤーの CPU 操作を1件ずつ適用し、VersusSession を1回進める。SDL に依存しない]
+//   処理: [1: 各プレイヤーについて、ゲームオーバーなら操作列を捨てて飛ばす 2: ロック ID が進んでいれば、対戦の文脈を入れた操作列を作り直す 3: 操作列の先頭を1件だけ適用する 4: 両者の操作の後に VersusSession::advance を1回呼ぶ]
+//   引数: [session: 対戦セッション。両プレイヤーの盤面を操作し、ロックの集計を進める / queue: プレイヤーごとの残り操作列。呼び出しごとに更新する / plan_lock_id: プレイヤーごとに操作列を作った時のロック ID。呼び出しごとに更新する / strength: CPU の強さ]
+//   戻り値: [なし]
+//   副作用: [session の盤面と集計が進む。queue の先頭が1件減るか作り直され、plan_lock_id が更新される]
+//   エラー: [cpu_versus_actions と apply_cpu_action から伝播する std::invalid_argument。表示側へは伝えず、呼び出し元の例外として扱う]
+//   補足: [操作列が空（置ける配置が無い）の時は、その盤面では何もしない。ゲームオーバーの判定は VersusSession の defeated に任せる。main_sdl.cpp の advance_versus_frame から呼ぶ]
+// }
+void advance_cpu_versus_frame(VersusSession& session, std::array<std::deque<runtime::SemanticAction>, 2>& queue,
+                              std::array<std::optional<std::uint64_t>, 2>& plan_lock_id,
+                              CpuStrength strength = CpuStrength::Normal);
 
 } // namespace kadoka::tetris::view

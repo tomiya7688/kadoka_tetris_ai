@@ -137,6 +137,51 @@
 - 起動時に設定ディレクトリの `input.json` を読み、player 0 のキー割当に反映します。読み込みは `runtime/src/input_file_loader.cpp` にあり、無ければ既定の割当、不正なら理由を1行出して既定の割当で続行します。P キーは一時停止に固定で、`input.json` で割り当てても一時停止が優先されます。
 - 得点の表示は上の欄で実装済みです。レベルの表示も実装済みです。`app/sdl/main_sdl.cpp` が累計の消去行数（ロックごとに `LockEvent::lines` を積算）から `solo_level_for_lines`（`core/include/kadoka/tetris/solo_level.hpp`）でレベルを求め、得点の欄の下に同じ数字描画で描きます。欄の寸法は `level_field_rect`（テスト付き）が求め、表示は3桁を上限に丸めます。レベルの式（1 + 消去行数 / 10）は未検証の暫定式です。表示用の盤面はガベージ行を3段積んだ固定の状態です。
 
+## 人間対 CPU
+
+### 要約
+
+- 目的: SDL2 版で、人間（player 0）が操作し、CPU（player 1）と対戦する表示の入力を決める。
+- 状態: 提案。実装は別の作業単位で行う。コードは変えない。
+- 結論: 人間は player 0 の割り当て（既定は矢印・`z`・`space`・`c`、`input.json` があればその値）で操作し、盤面の配置は `--versus` と同じにする。操作は `rt::SemanticAction` で表し、`VersusSession` に直接適用する（`HeadlessRuntime` は使わない）。CLI は `--versus-human` を新設する。
+- 根拠: 旧 Python 版の `--versus` と `--versus-cpu-level` は、player 0 を人間、player 1 を CPU にする組み合わせを既に持っています（`src/tetris/main.py` の `_run_versus`。`PygameVersusApp` は `cpu_strategy` を `VisibleVersusCpuController(1, ...)` に渡す）。この規則に合わせると、利用者が旧版と同じ手で遊べます。
+
+### 案の比較
+
+| 案 | 内容 | 利点 | 欠点 | 採否 |
+|----|------|------|------|------|
+| A | player 0 の割り当てを人間に使い、CPU を player 1 にする。盤面は `--versus` と同じ配置にする | 旧版の `--versus --versus-cpu-level` と同じ割り当て。単独表示と同じキーで遊べる。既存の `action_for_config_key` と `load_player0_key_config` をそのまま使える | 特になし（盤面の描画は `--versus` と共通） | 採用 |
+| B | player 1 の割り当て（`a`・`d`・`w`・`q`・`s`・`f`・`e`）を人間に使い、CPU を player 0 にする | 左右の割り当てを入れ替えられる | CPU が左（自分側）に来て、`--versus` の「自分は左」の規則に反する。既定のキー配置を人間が使う理由が無い | 不採用 |
+| C | 両プレイヤーに人間のキーを与える（2人で同時に操作） | 同じ画面で 2 人が遊べる | 人間対 CPU の要求から外れる。キーの衝突を調整する作業が増える | 不採用（対象外） |
+
+### 決定
+
+1. 操作の割り当て: 人間の操作は player 0 の割り当てを使う。読み込みは単独表示と同じ規則にする。`input.json` が使えれば `load_player0_key_config` の結果を `action_for_config_key` で引き、使えなければ `action_for_key(0, キー名)` の既定値を使う。
+   - 理由: 単独表示の `main_sdl.cpp` の経路（`player0_keys` の有無で分岐する部分）をそのまま使える。旧版の `--versus-cpu-level` と同じ割り当てになる。
+   - 補足: `P` は一時停止の切り替えに使い、割り当てには含めない（単独表示と同じ）。
+2. 盤面の配置: 人間（player 0）の盤面を左に、単独表示と同じ 1 セル 20px で置く。相手（CPU、player 1）は右上に、`--versus` と同じ縮小率 3/4（640x480 では 1 セル 12px、x=520、y=0）で描く。
+   - 理由: 決定事項 8 と同じ配置にすると、描画の経路（`draw_versus_frame`、`versus_opponent_cell_rects`）を変えずに済む。
+   - 補足: 自分の盤面が「左」、相手が「右上」という規則は `--versus` の決定事項 1 と 8 に従う。
+3. 操作の表現と適用: 人間の操作は `runtime::SemanticAction`（`runtime/include/kadoka/tetris/runtime/headless_runtime.hpp` の `enum class`、7 種）で表す。キー名から操作への変換は `action_for_config_key` または `action_for_key` を使う。適用は、CPU の操作と同じく `GameState` へ 1 件ずつ行う（`apply_cpu_action` の流用を第一候補とする）。`HeadlessRuntime` は使わない。
+   - 理由: `HeadlessRuntime` は 1 人用の tick と重力を持つため、`VersusSession::advance` と二重になる。決定事項「対戦表示では HeadlessRuntime を使わない」と同じ理由である。
+   - 補足: キーリピートは受け付けない（`event.key.repeat == 0` の `KEYDOWN` だけを使う。単独表示と同じ）。
+4. 1 フレームの順序: (a) そのフレームに届いたキーを、届いた順に人間の盤面（player 0）へ適用する。(b) CPU の操作を player 1 にだけ適用する（`cpu_versus_actions` の結果のうち player 1 の分。`advance_versus_frame` の player 0 の CPU 処理は、この表示では行わない）。(c) `VersusSession::advance` を 1 回呼ぶ。(d) 描画する。
+   - 理由: 決定事項 5 と 10 の順序（操作を適用してから `advance` を 1 回呼ぶ）を保つ。
+5. 人間の KO: `game_over()` が真になった後は、player 0 の操作を無視する。KO の表示は既存の赤い帯と `KO` の描画を使う。
+   - 理由: 終了後に盤面を変えない。勝敗の判定は別の作業で決める（決定事項の制限と同じく、`VersusSession` に敗北の API が無い）。
+6. CLI: `--versus-human` を新設する。値は取らず、指定されると人間対 CPU の表示にする。
+   - 名前の理由: 既存の `--versus` は CPU 対 CPU（決定事項 9）のため、意味を変えない。旧 Python の `--versus-cpu-level` と `--versus-garbage-seed` と同じ `--versus-` の接頭辞を使い、既存名と完全一致しない。`--human` だけでは、対戦か単独かが分からないため採らない。
+   - 併用: `--versus` と `--versus-human` を同時に指定したら、終了コード 2 で拒否する（`--seed` の拒否と同じ規則）。`--cpu` と同時に指定した場合も拒否する（player 0 が二重に操作されるため）。
+   - seed: `--seed N` を使える。既定は 1 で、盤面は `GameState(seed)` と `GameState(seed + 1000)` にする（決定事項 2 と同じ）。
+   - CPU の強さ: 既定の easy に固定する。`--versus-cpu-level` は SDL 版では初版では作らない。
+
+### 未確認
+
+- 未確認: `apply_cpu_action`（`app/view/cpu_autoplay.hpp`）を人間の操作にも流用してよいか。名前が CPU 用のため、実装時に共通の名前へ改めるかは決めていない。
+- 未確認: 旧 Python 版で、`--versus-cpu-level` のときに KO 後の入力と勝敗がどう扱われるか（この節では旧版の該当コードを読んでいない）。
+- 未確認: `--versus` と `--versus-human` の意味を、将来 Python 版と同じ（`--versus` の既定を人間対人間にする）にそろえるかどうか。
+- 未確認: `--versus-human` の表示で、CPU の強さを選ぶ手段（`--versus-cpu-level` 相当）を後で作るかどうか。
+
 ## 決定事項
 
 SDL の対戦表示で、相手盤面の入力元を次のとおり決める。根拠は C++ の既存 API（`core/include/kadoka/tetris/versus_session.hpp`、`board_occupancy.hpp`、`app/view/opponent_layout.hpp`、`runtime/src/versus_autoplay.cpp`）である。

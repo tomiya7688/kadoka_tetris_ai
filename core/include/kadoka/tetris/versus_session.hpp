@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace kadoka::tetris {
 
@@ -23,7 +24,8 @@ namespace kadoka::tetris {
     "advance で両プレイヤーの新しいロックイベントを record_lock へ渡す",
     "保留おじゃま同士を cancel_attack で相殺する",
     "ロックしたプレイヤーの保留おじゃまを add_garbage で適用する",
-    "終了判定を defeated へ反映する"
+    "終了判定を defeated へ反映する",
+    "winner で片方だけが game over の時に生存側を勝者として返す"
   ],
   "引数": { "garbage_seed": "おじゃまの穴列を決める初期乱数状態" },
   "戻り値": { "なし": "クラス定義のため戻り値はない" },
@@ -181,6 +183,26 @@ class VersusSession {
     }
     */
     void advance();
+
+    /*
+    {
+      "責務": { "winner": "GameState の game over の組み合わせから勝者を求める" },
+      "処理": [
+        "両プレイヤーの game_over を読む",
+        "片方だけが game over なら、もう一方のプレイヤー番号を返す",
+        "両方 game over（同時敗北）、または両方生存なら勝者を決めない"
+      ],
+      "引数": { "なし": "引数はない" },
+      "戻り値": { "winner": "勝者のプレイヤー番号（0 または 1）。勝者が決まらない場合は std::nullopt" },
+      "副作用": { "なし": "状態を変更しない" },
+      "補足": [
+        "Python の VersusSession 側の _winner_player と同じ規則（同時敗北は引き分け）",
+        "std::nullopt は同時敗北と未決定の両方を表し、時間切れ・ピース上限による引き分けは判定しない",
+        "game_over は GameState の状態を直接読むため、advance を呼ばなくても最新の状態を返す"
+      ]
+    }
+    */
+    [[nodiscard]] std::optional<int> winner() const;
 
   private:
     /*

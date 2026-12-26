@@ -204,6 +204,52 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 | L63〜90 | CLI `--benchmark-weight-sweep easy --benchmark-games 1 --benchmark-max-pieces 1 --benchmark-seed 90 --benchmark-weight-step 0.1` | 終了コード 0。`UserData/Logs/cpu-weight-sweep.json` に出力。`mode` は `weight-sweep`、`step_fraction` は 0.1、`candidate_count` は 13、`candidates[0].report.games[0].seed` は 90 |
 | L92〜102 | CLI で `--benchmark-cpu easy --benchmark-weight-sweep easy` を同時に指定する | `SystemExit`（モードは排他） |
 
+## 旧版テストの移植方針（monte carlo）
+
+旧版の `tests/test_monte_carlo_planner.py`（3件）を C++ でどう移すかを定める。対象は `src/tetris/ai/monte_carlo_planner.py` の `MonteCarloPlanner` である。
+
+### 旧版の内容
+
+- `test_same_seed_and_observation_return_same_move`: 同じ seed と同じ観測で、`choose` の結果が一致する。
+- `test_future_search_is_bounded_by_visible_next_queue`: 先読みは可視 NEXT の範囲に限り、選ばれた手の最後の行動は `hard_drop` である。
+- `test_invalid_rollout_count_is_rejected`: `rollouts=0` の設定を `ValueError` で拒否する。
+
+旧版の実装は `random.Random(seed)` でロールアウトの候補を選び、評価は旧版の `VisibleBoardEvaluator` を使う。C++ の評価器と旧版の評価器は別実装であり、乱数列も一致しない（[乱数streamと再現性.md](乱数streamと再現性.md) の「互換性」）。そのため、旧版と数値が一致することは求めない。
+
+### 比較
+
+| 方針 | 再現性 | テストの速さ | 旧版との一致 | 判定 |
+|------|--------|--------------|--------------|------|
+| (a) C++ の固定 seed の乱数で、同じ seed と観測に同じ手を返すことを確かめる。3件の契約を移す | 高い。同じ入力で同じ手を返すことを直接確かめる | 速い。テストの `rollouts` は 2〜3 である | 契約（同じ seed、先読みの上限、拒否）は一致する。数値は一致しない | 採用 |
+| (b) 件数だけ確かめる（ロールアウト数、先読みの段数、拒否） | 低い。同じ手になるかは確かめない | 速い | 件数は一致するが、旧版の「同じ手」の契約を欠く | 不採用 |
+| (c) 移植しない（未対応のまま） | なし | なし | なし。R42 の未着手を延ばす | 不採用 |
+
+### 採用
+
+(a) を採用する。理由は次の2行である。
+
+1. 旧版の3件のうち、同じ seed の同じ手と先読みの上限は、C++ でも固定 seed で検証できる契約であり、数値の一致を求めなくても意味が残る。
+2. 比較の3観点のうち、再現性と速さを満たし、旧版との一致は契約の水準で保つ。(b) は再現性を欠き、(c) は未対応を続ける。
+
+### C++ の作業
+
+採用した (a) で必要な作業は次のとおりである。
+
+| 対象 | 種別 | 内容 |
+|------|------|------|
+| `core/include/kadoka/tetris/cpu_monte_carlo.hpp` | 新規 | 設定（ロールアウト数 1〜10000、候補幅、可視未来数、seed、割引率）と結果（回転、x、スコア、行動列）の型。設定の検証を含む |
+| `core/src/cpu_monte_carlo.cpp` | 新規 | 候補ごとのロールアウトと平均報酬の計算。seed 付きの乱択で候補を選ぶ |
+| `core/include/kadoka/tetris/placement_search.hpp`、`core/include/kadoka/tetris/reachable_placement.hpp`、`core/include/kadoka/tetris/board_evaluator.hpp` | 既存（参照のみ） | 落下先の候補、到達可能な配置、盤面評価を再利用する。変更は見込まない |
+| `tests_cpp/monte_carlo_planner_test.cpp` | 新規 | 旧版の3件の契約を移す。同じ seed の同じ手、先読みの上限（最後の行動が `hard_drop`）、`rollouts=0` の拒否 |
+| `CMakeLists.txt` | 既存（追記） | `kadoka_add_cpp_test` で `tests_cpp/monte_carlo_planner_test.cpp` を `kadoka_tetris_core` と組み合わせて登録する |
+
+注意:
+
+- 乱数は、既存の `core/include/kadoka/tetris/random_stream.hpp` の用途別 stream（`planner`）を使う案がある。採用するかは未確認である。
+- 初版は Hold の候補を含めない。旧版の `used_hold` と Hold の判断は、[CPU_Hold判断.md](CPU_Hold判断.md) の仕様が固まってから扱う（R39 と関連）。
+- 観測の型（C++ の可視観測）の具体的なファイル名は未確認である。実装時に確認する。
+- 実装後は、本書の対応表（`test_monte_carlo_planner.py` の行）と [C++移行の残作業.md](C++移行の残作業.md) の R42 を更新する。
+
 ## 決定事項
 
 C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める。根拠は `app/benchmark/main_benchmark.cpp` の実装と、その検査（`tests_cpp/versus_autoplay_cli_test.cpp`）である。
@@ -227,7 +273,7 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 
 - 目的: 旧版（Python）の CPU 関連テストと、C++ 版のテストの対応を示し、対応していない箇所を明記する。
 - 対象: 探索、評価、Hold、攻撃、対戦に関わる `tests/*.py`（18 ファイル、`def test_` の合計 89 件）。AI バックエンド通信、ネイティブ ABI、学習、画面のテストは対象外とする。
-- 結果: 対応済み 2 ファイル、部分 12 ファイル、未対応 4 ファイル。未対応の一覧は「次に書く C++ テスト」の節に優先度の順で置く。
+- 結果: 対応済み 3 ファイル、部分 11 ファイル、未対応 4 ファイル。未対応の一覧は「次に書く C++ テスト」の節に優先度の順で置く。
 
 ### 確認方法と状態の定義
 
@@ -242,11 +288,11 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 | `tests/test_attack.py` | 2 | 攻撃表（`test_clear_table_and_combo`）、相殺（`test_cancel`） | `tests_cpp/attack_rules_test.cpp`（`main`。責務コメントに「Python の攻撃表・相殺テストと同じ期待値」）。`assert` 約26件 | 対応済み | 同じ期待値で確認している |
 | `tests/test_game_state.py` | 2 | Hold（`test_hold_once_per_piece`）。移動と回転（`test_move_rotate_drop_locks`）は CPU の範囲外 | `tests_cpp/game_state_test.cpp`（`main` の hold 関連の `assert`、L29〜38） | 対応済み | Hold の1件だけを対象にする |
 | `tests/test_ai.py` | 2 | 旧版の `HeuristicEvaluator`（空盤面は 0、消去行を加点） | 対応する名前は無い。`tests_cpp/board_evaluator_test.cpp` は C++ の `BoardEvaluator` を対象にする | 未対応 | 旧版の評価器に当たる部品が C++ に無い |
-| `tests/test_kadoka_ai.py` | 5 | 速度倍率、seed による変動、平らな面の優先、`choose` の契約 | `tests_cpp/lookahead_search_test.cpp`（平らな面と凹凸の語を含む。対応する検証は確認していない） | 部分 | 速度倍率は画面寄りの仕様である。対応は未確認 |
+| `tests/test_kadoka_ai.py` | 5 | 速度倍率、seed による変動、平らな面の優先、`choose` の契約 | `tests_cpp/lookahead_search_test.cpp`（`main` で先読みを `best_placement` と照合するだけで、平らな面と seed の検証は見つからなかった。対応は未確認） | 部分 | 速度倍率は画面寄りの仕様である。対応は未確認 |
 | `tests/test_monte_carlo_planner.py` | 3 | 同じ seed と観測で同じ手、NEXT の範囲で先読み、ロールアウト数の検証 | 無し | 未対応 | モンテカルロ探索は未着手（`docs/機能説明/C++移行の残作業.md` の R42） |
 | `tests/test_reachable_placement_search.py` | 5 | ミノ形状、O の左右の壁への到達、spawn の不正値、計画操作の再生、降下後の移動 | `tests_cpp/reachable_placement_test.cpp`（`main`。包含、盤面不変、出発点不正、順序）、`tests_cpp/cpu_reachable_search_test.cpp`（`main`。`best_placement_reachable`）、`tests_cpp/cpu_action_runner_test.cpp`（`placement_to_actions`） | 部分 | ミノ形状、壁への到達、計画操作の再生は、対応する検証を確認していない |
-| `tests/test_standard_cpu.py` | 7 | 探索強度のプロファイル、穴の罰、計画の共通操作、Hold の選択、空の Hold で NEXT を使う、行動間隔、共通入力ルータ経由の1手 | `tests_cpp/cpu_controller_test.cpp`（`test_easy_profile`、`test_hard_profile`、`test_hold_chosen_when_held_is_better`、`test_hold_empty_uses_next_front`）、`tests_cpp/cpu_action_runner_test.cpp`（行動間隔の tick の `assert`）、`tests_cpp/board_evaluator_test.cpp`（穴の語を含む。対応は未確認） | 部分 | Hold の選択と空の Hold は対応済み。入力ルータ経由の1手は、対応する C++ テストが無い |
-| `tests/test_standard_cpu_config.py` | 5 | 既定の重み、カスタム重み、未知の項目・欠落・非有限値の拒否 | `tests_cpp/cpu_config_test.cpp`（`is_rejected`、`main` の既定往復、カスタム読込、検証違反の拒否）、`tests_cpp/cpu_weights_test.cpp`（`main` の既定一致と単一項目の変化） | 部分 | 非有限値と欠落の拒否は、対応する入力の有無を確認していない |
+| `tests/test_standard_cpu.py` | 7 | 探索強度のプロファイル、穴の罰、計画の共通操作、Hold の選択、空の Hold で NEXT を使う、行動間隔、共通入力ルータ経由の1手 | `tests_cpp/cpu_controller_test.cpp`（`test_easy_profile`、`test_hard_profile`、`test_hold_chosen_when_held_is_better`、`test_hold_empty_uses_next_front`）、`tests_cpp/cpu_action_runner_test.cpp`（行動間隔の tick の `assert`）、`tests_cpp/board_evaluator_test.cpp`（`main` の「one hole」「two holes」。穴 1 つと 2 つの期待値で、穴の減点を確かめる） | 部分 | Hold の選択と空の Hold は対応済み。入力ルータ経由の1手は、対応する C++ テストが無い |
+| `tests/test_standard_cpu_config.py` | 5 | 既定の重み、カスタム重み、未知の項目・欠落・非有限値の拒否 | `tests_cpp/cpu_config_test.cpp`（`is_rejected`、`main` の既定往復、カスタム読込、検証違反の拒否）、`tests_cpp/cpu_weights_test.cpp`（`main` の既定一致と単一項目の変化） | 対応済み | 既定、カスタム、未知の項目、欠落（`"bumpiness"` の無い入力）、非有限値（`1e999`）の5件を確かめた |
 | `tests/test_visible_attack_planner.py` | 14 | 可視の攻撃配置、T-Spin 準備、パーフェクトクリア準備、攻守の重み、既定の planner | `tests_cpp/attack_planner_test.cpp`（`main`。消去行数、攻撃量、盤面不変）、`tests_cpp/tspin_readiness_test.cpp`（`expect_attack`）、`tests_cpp/perfect_clear_readiness_test.cpp`（`main`。`assert` 約14件）、`tests_cpp/cpu_readiness_selection_test.cpp`（`test_mode_weights`、`test_defense_ignores_perfect_clear`、`test_negative_inputs`）、`tests_cpp/versus_mode_test.cpp`（`test_mode_weights`） | 部分 | 隠し行を占有行と見なさないこと、既定 planner が PC 準備版を使うこと、有限値の重み検証は、対応を確認していない |
 | `tests/test_versus_cpu.py` | 6 | 攻守モードの判定（中立、防御、圧力）、防御の優先、重みの変化、対戦の観測の作成 | `tests_cpp/versus_mode_test.cpp`（`test_mode_boundaries`、`test_mode_weights`、`test_scale_board_weights`）、`tests_cpp/cpu_controller_test.cpp`（`test_defense_scales_weights`、`test_neutral_equals_base`） | 部分 | 防御の優先と、対戦の観測の作成は、対応する C++ テストを確認していない |
 | `tests/test_visible_versus_observation.py` | 3 | 対戦の可視観測（表示の状態とおじゃまゲージ、内部値の非公開、ゲージ値の検証） | 対応する検証を確認していない（`tests_cpp/observation_test.cpp` は存在する） | 未対応 | 確認が済むまで未対応とする |
@@ -264,8 +310,8 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 
 | 状態 | ファイル数 | 該当 |
 |------|-----------|------|
-| 対応済み | 2 | `test_attack.py`、`test_game_state.py`（Hold） |
-| 部分 | 12 | `test_kadoka_ai.py`、`test_reachable_placement_search.py`、`test_standard_cpu.py`、`test_standard_cpu_config.py`、`test_visible_attack_planner.py`、`test_versus_cpu.py`、`test_combat_events.py`、`test_garbage.py`、`test_versus.py`、`test_cpu_benchmark.py`、`test_cpu_benchmark_combat_metrics.py`、`test_cpu_versus_benchmark.py` |
+| 対応済み | 3 | `test_attack.py`、`test_game_state.py`（Hold）、`test_standard_cpu_config.py` |
+| 部分 | 11 | `test_kadoka_ai.py`、`test_reachable_placement_search.py`、`test_standard_cpu.py`、`test_visible_attack_planner.py`、`test_versus_cpu.py`、`test_combat_events.py`、`test_garbage.py`、`test_versus.py`、`test_cpu_benchmark.py`、`test_cpu_benchmark_combat_metrics.py`、`test_cpu_versus_benchmark.py` |
 | 未対応 | 4 | `test_ai.py`、`test_monte_carlo_planner.py`、`test_visible_versus_observation.py`、`test_cpu_weight_sweep.py` |
 
 ### 次に書く C++ テスト

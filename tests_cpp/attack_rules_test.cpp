@@ -71,6 +71,45 @@ int main() {
     // 通常 2 ライン: base = 1、(4 + x) = INT_MAX + 3 = 2^31 + 2、(2^31 + 2) / 4 = 2^29 = 536870912。
     assert(attack_for_clear(2, std::numeric_limits<int>::max()) == 536870912);
 
+    // T-Spin Mini の基本値の確認（TETR.IO 攻撃表の画像 2 件で確定）。
+    // Mini Single: base = 0、combo 0 なので x = 0、倍率なしで 0。
+    assert(attack_for_clear(1, 0, false, true, false, true) == 0);
+    // Mini Double: base = 1、combo 0 なので x = 0、倍率なしで 1。
+    assert(attack_for_clear(2, 0, false, true, false, true) == 1);
+    // Mini Single + B2B: 難しい消去なので base = 0 + 1 = 1（画像の B2B 1 の行と一致）。
+    assert(attack_for_clear(1, 0, true, true, false, true) == 1);
+    // Mini Double + B2B: base = 1 + 1 = 2（画像の B2B 1 の行と一致）。
+    assert(attack_for_clear(2, 0, true, true, false, true) == 2);
+    // Mini Double + combo 3: base = 1、x = 2、1 * (4 + 2) / 4 = 1（整数の切り捨て）。
+    assert(attack_for_clear(2, 3, false, true, false, true) == 1);
+    // Mini Double + combo 5 + PC: base = 1、x = 4、1 * 8 / 4 = 2。PC は倍率の後に +10 して 12。
+    assert(attack_for_clear(2, 5, false, true, true, true) == 12);
+    // Mini 0 ライン: 消去がないので 0。
+    assert(attack_for_clear(0, 0, false, true, false, true) == 0);
+    // mini の省略（false）は従来の T-Spin と同じ値（Single 2、Double 4）。
+    assert(attack_for_clear(1, 0, false, true, false, false) == 2);
+    assert(attack_for_clear(2, 0, false, true, false, false) == 4);
+    // mini を省略した既定引数の呼び出しも、従来の T-Spin と同じ値（Double 4）。
+    assert(attack_for_clear(2, 0, false, true) == 4);
+
+    // Mini は T-Spin の一種なので、t_spin が false の mini は例外で拒否する。
+    bool mini_without_spin_rejected = false;
+    try {
+        (void)attack_for_clear(1, 0, false, false, false, true);
+    } catch (const std::invalid_argument&) {
+        mini_without_spin_rejected = true;
+    }
+    assert(mini_without_spin_rejected);
+
+    // Mini の Triple 以上は存在しないため、例外で拒否する。
+    bool mini_triple_rejected = false;
+    try {
+        (void)attack_for_clear(3, 0, false, true, false, true);
+    } catch (const std::invalid_argument&) {
+        mini_triple_rejected = true;
+    }
+    assert(mini_triple_rejected);
+
     // Python test_cancel の写し。相殺後の残りの組を比較する。
     assert(cancel_attack(3, 1) == std::make_pair(2, 0));
     assert(cancel_attack(1, 3) == std::make_pair(0, 2));

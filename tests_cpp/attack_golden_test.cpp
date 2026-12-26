@@ -38,6 +38,24 @@ struct DiffRow {
 };
 
 // {
+//   "責務": { "MiniRow": "Mini 節の 1 行（入力の組と確定の攻撃量）を保持する" },
+//   "フィールド": {
+//     "lines": "消去したライン数（1 または 2）",
+//     "back_to_back": "B2B か",
+//     "combo": "消去後の連続数（1 連目で 1）",
+//     "perfect_clear": "パーフェクトクリアか",
+//     "expected": "確定の攻撃量（Mini の基本値に攻撃量の式を当てはめた値）"
+//   }
+// }
+struct MiniRow {
+    int lines = 0;
+    bool back_to_back = false;
+    int combo = 0;
+    bool perfect_clear = false;
+    int expected = 0;
+};
+
+// {
 //   "責務": { "split_tabs": "タブ区切りの 1 行を欄ごとに分ける" },
 //   "処理": ["タブの位置で切り、空の欄も残す"],
 //   "引数": { "line": "タブ区切りの 1 行" },
@@ -107,31 +125,32 @@ bool parse_key(const std::vector<std::string>& fields, Key& key) {
 }
 
 // {
-//   "責務": { "load_golden": "データファイルの本体と差分の節を読み込む" },
+//   "責務": { "load_golden": "データファイルの本体・差分の節・Mini の節を読み込む" },
 //   "処理": [
 //     "ファイルを開けなければ false を返す",
 //     "空行と # の行を飛ばす",
-//     "[本体] と [差分] の節の見出しで読み先を切り替える",
-//     "本体は 6 欄、差分は 7 欄として解析する",
+//     "[本体]・[差分]・[Mini] の節の見出しで読み先を切り替える",
+//     "本体は 6 欄、差分は 7 欄、Mini は 5 欄として解析する",
 //     "解析できない行があれば false を返す"
 //   ],
 //   "引数": {
 //     "path": "データファイルのパス",
 //     "body": "本体の行を追加する先",
-//     "diffs": "差分の行を追加する先（キーで引く）"
+//     "diffs": "差分の行を追加する先（キーで引く）",
+//     "mini": "Mini の行を追加する先"
 //   },
 //   "戻り値": { "ok": "読み込みに成功したか" },
-//   "副作用": { "body": "本体の行を追加する", "diffs": "差分の行を追加する" },
+//   "副作用": { "body": "本体の行を追加する", "diffs": "差分の行を追加する", "mini": "Mini の行を追加する" },
 //   "エラー": {},
 //   "補足": ["同じキーが本体に2回あれば読み込みを失敗にする"]
 // }
-bool load_golden(const std::string& path, std::vector<BodyRow>& body, std::map<Key, DiffRow>& diffs) {
+bool load_golden(const std::string& path, std::vector<BodyRow>& body, std::map<Key, DiffRow>& diffs, std::vector<MiniRow>& mini) {
     std::ifstream in(path);
     if (!in) {
         std::fprintf(stderr, "データファイルを開けない: %s\n", path.c_str());
         return false;
     }
-    // 0 は読み込み前、1 は本体、2 は差分の節。
+    // 0 は読み込み前、1 は本体、2 は差分の節、3 は Mini の節。
     int section = 0;
     std::string line;
     while (std::getline(in, line)) {
@@ -147,6 +166,10 @@ bool load_golden(const std::string& path, std::vector<BodyRow>& body, std::map<K
         }
         if (line == "[差分]") {
             section = 2;
+            continue;
+        }
+        if (line == "[Mini]") {
+            section = 3;
             continue;
         }
         const std::vector<std::string> fields = split_tabs(line);
@@ -174,6 +197,20 @@ bool load_golden(const std::string& path, std::vector<BodyRow>& body, std::map<K
                 return false;
             }
             diffs[key] = row;
+        } else if (section == 3) {
+            // Mini の行は 5 欄（lines, back_to_back, combo, perfect_clear, 確定の攻撃量）。
+            Key values{};
+            if (!parse_key(fields, values) || fields.size() != 5) {
+                std::fprintf(stderr, "Mini の行を解析できない: %s\n", line.c_str());
+                return false;
+            }
+            MiniRow row;
+            row.lines = values[0];
+            row.back_to_back = values[1] != 0;
+            row.combo = values[2];
+            row.perfect_clear = values[3] != 0;
+            row.expected = values[4];
+            mini.push_back(row);
         } else {
             std::fprintf(stderr, "節の前に行がある: %s\n", line.c_str());
             return false;
@@ -193,6 +230,7 @@ bool load_golden(const std::string& path, std::vector<BodyRow>& body, std::map<K
 //     "差分の節に載っている組は C++ の値と差分の記録の両方を照合する",
 //     "差分の節に無い組は旧版と C++ が一致することを確かめる",
 //     "差分の節の各行が本体に存在し、旧版と C++ が実際に違うことを確かめる",
+//     "Mini の節の各行で、mini を true にした C++ の値が確定の攻撃量と一致することを確かめる",
 //     "件数と結果を表示する"
 //   ],
 //   "引数": { "argv[1]": "データファイルのパス（省略時は既定値）" },
@@ -206,11 +244,16 @@ int main(int argc, char** argv) {
 
     std::vector<BodyRow> body;
     std::map<Key, DiffRow> diffs;
-    if (!load_golden(path, body, diffs)) {
+    std::vector<MiniRow> mini;
+    if (!load_golden(path, body, diffs, mini)) {
         return 1;
     }
     if (body.empty()) {
         std::fprintf(stderr, "本体の行が無い\n");
+        return 1;
+    }
+    if (mini.empty()) {
+        std::fprintf(stderr, "Mini の行が無い\n");
         return 1;
     }
 
@@ -258,7 +301,21 @@ int main(int argc, char** argv) {
         }
     }
 
-    std::printf("総数: %zu, 一致: %d, 差分: %zu（差分の一致: %d）\n", body.size(), matched, diffs.size(), diff_matched);
+    // Mini の節は、mini 引数を true にした C++ の値が確定の攻撃量と一致することを確かめる。
+    int mini_matched = 0;
+    for (const MiniRow& row : mini) {
+        const int cpp = attack_for_clear(row.lines, row.combo, row.back_to_back, true, row.perfect_clear, true);
+        if (cpp == row.expected) {
+            ++mini_matched;
+        } else {
+            ++failures;
+            std::fprintf(stderr, "Mini の不一致: lines=%d b2b=%d combo=%d pc=%d expected=%d cpp=%d\n", row.lines,
+                         row.back_to_back, row.combo, row.perfect_clear, row.expected, cpp);
+        }
+    }
+
+    std::printf("総数: %zu, 一致: %d, 差分: %zu（差分の一致: %d）, Mini: %zu（一致: %d）\n", body.size(), matched,
+                diffs.size(), diff_matched, mini.size(), mini_matched);
     if (failures != 0) {
         std::fprintf(stderr, "失敗: %d 件\n", failures);
         return 1;

@@ -264,34 +264,7 @@ static int solo_score_for_lock(const kadoka::tetris::LockEvent& event) {
 }
 */
 static void advance_versus_frame(kadoka::tetris::VersusSession& session, VersusCpuState& cpu) {
-    for (int player = 0; player < 2; ++player) {
-        kadoka::tetris::GameState& game = session.game(player);
-        // 敗北した盤面は操作しない（残りの操作列も捨てる）
-        if (game.game_over()) {
-            cpu.queue[static_cast<std::size_t>(player)].clear();
-            continue;
-        }
-
-        // 新しいロックがあったら（新しいミノが出たら）、盤面から操作列を作り直す
-        const auto& last_lock = game.last_lock_event();
-        const std::uint64_t lock_id = last_lock.has_value() ? last_lock->lock_id : 0;
-        const auto index = static_cast<std::size_t>(player);
-        if (!cpu.plan_lock_id[index].has_value() || *cpu.plan_lock_id[index] != lock_id) {
-            const std::vector<rt::SemanticAction> planned =
-                kadoka::tetris::view::cpu_versus_actions(session, player, kVersusStrength);
-            cpu.queue[index].assign(planned.begin(), planned.end());
-            cpu.plan_lock_id[index] = lock_id;
-        }
-
-        // 操作列の先頭を1件だけ適用する
-        if (!cpu.queue[index].empty()) {
-            kadoka::tetris::view::apply_cpu_action(game, cpu.queue[index].front());
-            cpu.queue[index].pop_front();
-        }
-    }
-
-    // 両者の操作の後に1回だけ進め、新しいロックの集計と保留おじゃまの適用を行う
-    session.advance();
+    kadoka::tetris::view::advance_cpu_versus_frame(session, cpu.queue, cpu.plan_lock_id, kVersusStrength);
 }
 
 /*

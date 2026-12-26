@@ -6,6 +6,7 @@
 #include "kadoka/tetris/versus_mode.hpp"
 #include "kadoka/tetris/versus_session.hpp"
 
+#include <cstddef>
 #include <stdexcept>
 
 namespace kadoka::tetris::view {
@@ -147,6 +148,45 @@ void apply_cpu_action(GameState& game, runtime::SemanticAction action) {
         throw std::invalid_argument("CPU の操作列は Hold を使わない");
     }
     throw std::invalid_argument("未知の操作です");
+}
+
+// {
+//   責務: [advance_cpu_versus_frame の実装。ゲームオーバーの飛ばし、操作列の作り直し、先頭1件の適用、session.advance の1回呼び出しを行う]
+//   処理: [1: 敗北したプレイヤーは操作列を捨てて飛ばす 2: 最後のロック ID が計画と違えば cpu_versus_actions で操作列を作り直す 3: 先頭の操作を apply_cpu_action で1件適用して取り除く 4: 両者の後に session.advance を1回呼ぶ]
+//   引数: [session・queue・plan_lock_id・strength は宣言側の説明と同じ]
+//   戻り値: [なし]
+//   副作用: [session・queue・plan_lock_id が宣言側の説明どおりに変わる]
+//   エラー: [cpu_versus_actions・apply_cpu_action から伝播する std::invalid_argument]
+// }
+void advance_cpu_versus_frame(VersusSession& session, std::array<std::deque<runtime::SemanticAction>, 2>& queue,
+                              std::array<std::optional<std::uint64_t>, 2>& plan_lock_id, CpuStrength strength) {
+    for (int player = 0; player < 2; ++player) {
+        GameState& game = session.game(player);
+        const auto index = static_cast<std::size_t>(player);
+        // 敗北した盤面は操作しない（残りの操作列も捨てる）
+        if (game.game_over()) {
+            queue[index].clear();
+            continue;
+        }
+
+        // 新しいロックがあったら（新しいミノが出たら）、盤面から操作列を作り直す
+        const auto& last_lock = game.last_lock_event();
+        const std::uint64_t lock_id = last_lock.has_value() ? last_lock->lock_id : 0;
+        if (!plan_lock_id[index].has_value() || *plan_lock_id[index] != lock_id) {
+            const std::vector<runtime::SemanticAction> planned = cpu_versus_actions(session, player, strength);
+            queue[index].assign(planned.begin(), planned.end());
+            plan_lock_id[index] = lock_id;
+        }
+
+        // 操作列の先頭を1件だけ適用する
+        if (!queue[index].empty()) {
+            apply_cpu_action(game, queue[index].front());
+            queue[index].pop_front();
+        }
+    }
+
+    // 両者の操作の後に1回だけ進め、新しいロックの集計と保留おじゃまの適用を行う
+    session.advance();
 }
 
 } // namespace kadoka::tetris::view

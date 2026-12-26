@@ -96,6 +96,16 @@ void VersusSession::advance() {
     }
 }
 
+std::optional<int> VersusSession::winner() const {
+    // 片方だけが game over の時に、生存しているもう一方を勝者とする。
+    const bool first_over = games_[0].game_over();
+    const bool second_over = games_[1].game_over();
+    if (first_over == second_over) {
+        return std::nullopt;
+    }
+    return first_over ? 1 : 0;
+}
+
 void VersusSession::apply_pending_garbage(int player) {
     const std::size_t index = checked_player(player);
     const int amount = results_[index].incoming_garbage;

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 using namespace kadoka::tetris;
 
@@ -295,6 +296,47 @@ int main() {
         assert(session.result(0).incoming_garbage == 2);
         assert(session.result(0).garbage_received == received_before);
         assert(same_occupancy(before, session.game(0).board()));
+    }
+
+    // 片方だけが game over なら、生存側を勝者とする（Python の _winner_player と同じ）。
+    {
+        VersusSession session(GameState(1, 4, 4, 0), GameState(2, 4, 4, 0));
+        session.queue_attack(1, 5);
+        (void)session.game(0).hard_drop();
+        session.advance();
+
+        assert(session.game(0).game_over());
+        assert(!session.game(1).game_over());
+        assert(session.winner().has_value());
+        assert(*session.winner() == 1);
+        assert(session.result(0).defeated);
+        assert(!session.result(1).defeated);
+    }
+
+    // 同時敗北（両方の game over）は勝者を決めない（引き分け）。
+    {
+        VersusSession session(GameState(3, 4, 4, 0), GameState(4, 4, 4, 0));
+        (void)session.game(0).add_garbage(std::vector<int>(5, 0));
+        (void)session.game(1).add_garbage(std::vector<int>(5, 0));
+        session.advance();
+
+        assert(session.game(0).game_over());
+        assert(session.game(1).game_over());
+        assert(session.result(0).defeated);
+        assert(session.result(1).defeated);
+        assert(!session.winner().has_value());
+    }
+
+    // 両方が生存している時は勝者が決まらない。おじゃまの保留だけでは勝敗は変わらない。
+    {
+        VersusSession session(GameState(5), GameState(6));
+        assert(!session.winner().has_value());
+
+        session.queue_attack(0, 2);
+        session.advance();
+        assert(!session.game(0).game_over());
+        assert(!session.game(1).game_over());
+        assert(!session.winner().has_value());
     }
 
     // 不正な入力は std::invalid_argument で拒否する。
