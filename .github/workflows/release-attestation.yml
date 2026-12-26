@@ -1,0 +1,161 @@
+name: Release attestation
+
+# 配布物（Windows portable zip）をビルドし、SHA-256マニフェストと
+# GitHub Artifact Attestation を付けて、検証に通った時だけ下書きReleaseを作る。
+# 詳細は docs/release-attestation.md を参照。
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-attestation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      KADOKA_TETRIS_BRIDGE: ${{ github.workspace }}/build-cpp/Release/kadoka_tetris_bridge.dll
+      KADOKA_TETRIS_NATIVE_BENCHMARK: ${{ github.workspace }}/build-cpp/Release/kadoka_tetris_runtime_benchmark.exe
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-build.txt
+            requirements-security.txt
+
+      - name: Remove blocked CA roots from hosted runner
+        shell: pwsh
+        run: |
+          python tools/ci_remediate_trust.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Bootstrap and audit Python CA bundles
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r requirements-security.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_python_trust.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Configure C++ targets
+        shell: cmd
+        run: cmake -S . -B build-cpp -DBUILD_TESTING=ON
+
+      - name: Build C++ core
+        shell: cmd
+        run: cmake --build build-cpp --config Release
+
+      - name: Build and smoke-test Python distribution
+        shell: cmd
+        run: build.bat
+
+      - name: Package final distribution file
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          Compress-Archive -Path dist/KadokaTetrisAI -DestinationPath dist/release/KadokaTetrisAI-windows.zip -Force
+
+      - name: Write SHA-256 manifest
+        shell: bash
+        working-directory: dist/release
+        run: |
+          sha256sum KadokaTetrisAI-windows.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          path: dist/release/
+          if-no-files-found: error
+          retention-days: 14
+
+  attest:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Download release candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          path: release-candidate
+
+      - name: Attest zip and manifest
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-candidate/KadokaTetrisAI-windows.zip
+            release-candidate/SHA256SUMS.txt
+
+  verify:
+    needs: attest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Download release candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          path: release-candidate
+
+      - name: Check SHA-256 manifest
+        working-directory: release-candidate
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Verify attestations of zip and manifest
+        run: |
+          gh attestation verify release-candidate/KadokaTetrisAI-windows.zip --repo "$GITHUB_REPOSITORY"
+          gh attestation verify release-candidate/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    # 検証に通った成果物だけを下書きReleaseへ載せる。公開は人が行う。
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Download release candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          path: release-candidate
+
+      - name: Create draft release with verified files
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "SHA-256 と Artifact Attestation の検証手順は docs/release-attestation.md を参照してください。" \
+            release-candidate/KadokaTetrisAI-windows.zip \
+            release-candidate/SHA256SUMS.txt

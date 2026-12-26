@@ -18,3 +18,5 @@ logs/
 runs/
 checkpoints/
 build-cpp/
+build-san/
+build-tidy/

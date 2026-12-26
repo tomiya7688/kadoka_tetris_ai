@@ -1,0 +1,207 @@
+#include "view/cpu_autoplay.hpp"
+
+#include "kadoka/tetris/active_piece.hpp"
+#include "kadoka/tetris/board.hpp"
+#include "kadoka/tetris/game_state.hpp"
+#include "kadoka/tetris/search_profile.hpp"
+#include "kadoka/tetris/tetromino.hpp"
+#include "kadoka/tetris/versus_session.hpp"
+
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <optional>
+#include <vector>
+
+using namespace kadoka::tetris;
+using runtime::SemanticAction;
+
+namespace {
+
+/*
+{
+  "責務": { "make_next": "テスト用のネクストのミノ列（T、I、O の順）を作る" },
+  "処理": ["固定の3件を並べたベクタを返す"],
+  "戻り値": { "next": "ネクストのミノ列" },
+  "副作用": { "なし": "外部状態を変更しない" },
+  "補足": ["入力を決まった値にして、テストの結果が毎回同じになるようにする"]
+}
+*/
+std::vector<PieceType> make_next() {
+    return {PieceType::T, PieceType::I, PieceType::O};
+}
+
+/*
+{
+  "責務": { "FrameRig": "対戦の1フレーム進行テスト用に、セッションと CPU の操作列・計画ロック ID をまとめて保持する" },
+  "フィールド": {
+    "session": "両プレイヤーの対戦セッション",
+    "queue": "プレイヤーごとの残り操作列（advance_cpu_versus_frame が更新する）",
+    "plan_lock_id": "プレイヤーごとに操作列を作った時のロック ID（advance_cpu_versus_frame が更新する）"
+  },
+  "補足": ["main_sdl.cpp の VersusCpuState と同じ形の状態を持つ"]
+}
+*/
+struct FrameRig {
+    VersusSession session;
+    std::array<std::deque<SemanticAction>, 2> queue{};
+    std::array<std::optional<std::uint64_t>, 2> plan_lock_id{};
+};
+
+/*
+{
+  "責務": { "make_rig": "同じシードから対戦の進行テスト用の FrameRig を作る" },
+  "処理": ["両プレイヤーの GameState を同じシードで作る", "FrameRig へ対戦セッションを入れて返す"],
+  "引数": { "seed": "盤面のミノ順を決めるシード" },
+  "戻り値": { "rig": "新しい FrameRig" },
+  "副作用": { "なし": "外部状態を変更しない" },
+  "補足": ["同じシードなら同じ結果になることを、決定性のテストで使う"]
+}
+*/
+FrameRig make_rig(std::uint64_t seed) {
+    return FrameRig{VersusSession(GameState(seed), GameState(seed), seed), {}, {}};
+}
+
+/*
+{
+  "責務": { "advance_rig": "FrameRig の1フレームを、CPU の強さ既定値で進める" },
+  "処理": ["advance_cpu_versus_frame を rig の状態で1回呼ぶ"],
+  "引数": { "rig": "進める対象の FrameRig（状態が変わる）" },
+  "戻り値": { "なし": "状態の更新のみを行う" },
+  "副作用": { "rig": "盤面・操作列・計画ロック ID が1フレーム分変わる" },
+  "補足": ["テストで同じ呼び出しを繰り返すための薄いラッパー"]
+}
+*/
+void advance_rig(FrameRig& rig) {
+    view::advance_cpu_versus_frame(rig.session, rig.queue, rig.plan_lock_id);
+}
+
+/*
+{
+  "責務": { "board_signature": "盤面の占有状態を行ごとに並べた数値列にし、盤面の一致を比べられるようにする" },
+  "処理": ["全セルを上から順に走査し、占有なら 1、空なら 0 を並べる"],
+  "引数": { "board": "調べる盤面。変更しない" },
+  "戻り値": { "signature": "占有状態の列" },
+  "副作用": { "なし": "盤面を変更しない" },
+  "補足": ["決定性のテストで、2つの盤面が同じかを比べるために使う"]
+}
+*/
+std::vector<int> board_signature(const Board& board) {
+    std::vector<int> signature;
+    for (int y = 0; y < board.height(); ++y) {
+        for (int x = 0; x < board.width(); ++x) {
+            signature.push_back(board.occupied(x, y) ? 1 : 0);
+        }
+    }
+    return signature;
+}
+
+/*
+{
+  "責務": { "flood_to_game_over": "指定プレイヤーの盤面におじゃまを積み、ゲームオーバーにする" },
+  "処理": ["穴が1つの行を繰り返し押し込み、game_over になったら止める", "上限回数まで押しても終わらなければ、テストが失敗するよう assert する"],
+  "引数": {
+    "session": "対戦セッション。指定プレイヤーの盤面を変える",
+    "player": "ゲームオーバーにするプレイヤー番号（0 または 1）"
+  },
+  "戻り値": { "なし": "状態の更新のみを行う" },
+  "副作用": { "session": "指定プレイヤーの盤面と game_over が変わる" },
+  "補足": ["GameState::add_garbage はあふれると game_over にする。おじゃまの穴は毎回同じ列にして決定的にする"]
+}
+*/
+void flood_to_game_over(VersusSession& session, int player) {
+    const std::vector<int> hole{0};
+    for (int i = 0; i < 100 && !session.game(player).game_over(); ++i) {
+        (void)session.game(player).add_garbage(hole);
+    }
+    assert(session.game(player).game_over());
+}
+
+} // namespace
+
+int main() {
+    // 空の盤面で、操作列が1つ以上返り、最後が HardDrop になる
+    {
+        const Board board{};
+        const ActivePiece active{PieceType::T, 3, 0, 0};
+        const std::vector<SemanticAction> actions = view::cpu_autoplay_actions(board, active, make_next());
+        assert(!actions.empty());
+        assert(actions.back() == SemanticAction::HardDrop);
+    }
+
+    // 同じ入力には同じ操作列を返す（決定的であること）
+    {
+        const Board board{};
+        const ActivePiece active{PieceType::L, 3, 0, 0};
+        const std::vector<PieceType> next = make_next();
+        const std::vector<SemanticAction> first = view::cpu_autoplay_actions(board, active, next);
+        const std::vector<SemanticAction> second = view::cpu_autoplay_actions(board, active, next);
+        assert(first == second);
+    }
+
+    // 強さを Easy にしても、空の盤面では操作列が1つ以上返る
+    {
+        const Board board{};
+        const ActivePiece active{PieceType::S, 3, 0, 0};
+        const std::vector<SemanticAction> actions =
+            view::cpu_autoplay_actions(board, active, make_next(), CpuStrength::Easy);
+        assert(!actions.empty());
+        assert(actions.back() == SemanticAction::HardDrop);
+    }
+
+    // 同じシードで同じ回数だけフレームを進めると、盤面・ライン数・置いたミノ数が一致する（決定的に進む）
+    {
+        FrameRig first = make_rig(7);
+        FrameRig second = make_rig(7);
+        for (int frame = 0; frame < 300; ++frame) {
+            advance_rig(first);
+            advance_rig(second);
+        }
+        for (int player = 0; player < 2; ++player) {
+            const auto index = static_cast<std::size_t>(player);
+            assert(first.session.game(player).pieces_locked() == second.session.game(player).pieces_locked());
+            assert(first.session.game(player).lines() == second.session.game(player).lines());
+            assert(board_signature(first.session.game(player).board()) ==
+                   board_signature(second.session.game(player).board()));
+            assert(first.queue[index] == second.queue[index]);
+        }
+    }
+
+    // 1フレームで操作は1つだけ適用される。残りの操作列は、作り直した列の先頭を除いた分になる
+    {
+        FrameRig rig = make_rig(7);
+        const std::vector<SemanticAction> expected = view::cpu_versus_actions(rig.session, 0);
+        assert(expected.size() >= 2);
+        advance_rig(rig);
+        assert(rig.queue[0].size() == expected.size() - 1);
+        assert(rig.queue[0].front() == expected[1]);
+        assert(rig.plan_lock_id[0].has_value());
+    }
+
+    // 操作を繰り返すと置いたミノ数が増え、ゲームオーバーにならずに進む
+    {
+        FrameRig rig = make_rig(7);
+        const std::uint64_t before = rig.session.game(0).pieces_locked();
+        for (int frame = 0; frame < 500 && !rig.session.game(0).game_over(); ++frame) {
+            advance_rig(rig);
+        }
+        assert(rig.session.game(0).pieces_locked() > before);
+        assert(!rig.session.game(0).game_over());
+        assert(!rig.session.result(0).defeated);
+    }
+
+    // ゲームオーバーの盤面は操作しない。操作列を捨て、置いたミノ数は増えず、敗北として検出される
+    {
+        FrameRig rig = make_rig(7);
+        flood_to_game_over(rig.session, 0);
+        const std::uint64_t locked_before = rig.session.game(0).pieces_locked();
+        advance_rig(rig);
+        assert(rig.queue[0].empty());
+        assert(rig.session.game(0).pieces_locked() == locked_before);
+        assert(rig.session.result(0).defeated);
+    }
+
+    return 0;
+}

@@ -194,6 +194,64 @@ void check_benchmark_policy_parity() {
     }
 }
 
+// {
+//   責務: [check_jsonl_line: kt_submit_jsonl_lineの成功・失敗応答と sequence 管理を検証する]
+//   処理: [1: 正常な move_left が成功応答になり、直接の kt_submit と同じ結果になることを確認する 2: 不正なJSONがエラー応答になり sequence と状態が変わらないことを確認する 3: バッファ不足が KT_OUT_OF_RANGE になり状態が変わらないことを確認する]
+//   引数: [なし]
+//   戻り値: [なし。失敗時は require が例外を投げる]
+// }
+void check_jsonl_line() {
+    constexpr uint32_t kBufferSize = 64;
+    const char line[] = R"({"player":0,"action":"move_left"})";
+    const auto line_length = static_cast<uint32_t>(sizeof(line) - 1);
+
+    // 正常な move_left は成功応答になり、sequence が1進む。
+    auto owner = create(5);
+    auto direct = create(5);
+    uint64_t sequence = 0;
+    char response[kBufferSize]{};
+    uint32_t response_length = 0;
+    require(kt_submit_jsonl_line(owner.get(), line, line_length, &sequence,
+        response, kBufferSize, &response_length) == KT_OK);
+    require(std::string(response) == R"({"ok":true,"queued":true})");
+    require(response_length == 25 && sequence == 1);
+    // 同じ入力を kt_submit で投入した結果と、tick 進行後の観測が一致する。
+    const uint8_t actions[]{KT_MOVE_LEFT};
+    require(kt_submit(direct.get(), 0, 0, 0, actions, 1) == KT_OK);
+    uint64_t tick = 0;
+    uint64_t commands = 0;
+    require(kt_advance(owner.get(), &tick, &commands) == KT_OK && commands == 1);
+    require(kt_advance(direct.get(), &tick, &commands) == KT_OK && commands == 1);
+    require(observe(owner).active_x == observe(direct).active_x);
+
+    // 不正な JSON はエラー応答になり、sequence は変わらず、投入も起きない。
+    auto invalid = create(5);
+    uint64_t invalid_sequence = 5;
+    // エラー応答は長さが可変なので、十分大きいバッファを使う。
+    constexpr uint32_t kWideBufferSize = 256;
+    char wide[kWideBufferSize]{};
+    const char broken[] = R"({"player":0,"action":)";
+    require(kt_submit_jsonl_line(invalid.get(), broken, static_cast<uint32_t>(sizeof(broken) - 1),
+        &invalid_sequence, wide, kWideBufferSize, &response_length) == KT_OK);
+    require(std::string(wide).rfind(R"({"ok":false,"error":")", 0) == 0);
+    require(response_length == std::string(wide).size() && invalid_sequence == 5);
+    require(kt_advance(invalid.get(), &tick, &commands) == KT_OK && commands == 0);
+
+    // 必要な長さに満たないバッファは KT_OUT_OF_RANGE になり、状態も sequence も変わらない。
+    char small[10]{};
+    uint64_t small_sequence = 3;
+    require(kt_submit_jsonl_line(invalid.get(), line, line_length, &small_sequence,
+        small, 10, &response_length) == KT_OUT_OF_RANGE);
+    require(response_length == 26 && small_sequence == 3);
+    require(kt_advance(invalid.get(), &tick, &commands) == KT_OK && commands == 0);
+
+    // NULL の引数は KT_INVALID_ARGUMENT になる。
+    require(kt_submit_jsonl_line(nullptr, line, line_length, &sequence,
+        response, kBufferSize, &response_length) == KT_INVALID_ARGUMENT);
+    require(kt_submit_jsonl_line(owner.get(), line, line_length, nullptr,
+        response, kBufferSize, &response_length) == KT_INVALID_ARGUMENT);
+}
+
 }  // namespace
 
 int main() {
@@ -203,6 +261,7 @@ int main() {
         check_native_parity_and_lifetime();
         check_multiple_players();
         check_benchmark_policy_parity();
+        check_jsonl_line();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

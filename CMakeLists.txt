@@ -24,11 +24,37 @@ endif()
 
 add_library(kadoka_tetris_core
     core/src/active_piece.cpp
+    core/src/attack_rules.cpp
     core/src/board.cpp
+    core/src/board_evaluator.cpp
+    core/src/board_occupancy.cpp
+    core/src/board_scoring.cpp
+    core/src/placement_search.cpp
+    core/src/placement_clear.cpp
+    core/src/cpu_search.cpp
+    core/src/versus_mode.cpp
+    core/src/search_profile.cpp
+    core/src/lookahead_search.cpp
+    core/src/benchmark_metrics.cpp
+    core/src/cpu_reachable_search.cpp
+    core/src/cpu_readiness_selection.cpp
+    core/src/reachable_placement.cpp
+    core/src/tspin_readiness.cpp
+    core/src/perfect_clear_readiness.cpp
+    core/src/attack_context.cpp
+    core/src/solo_score.cpp
+    core/src/solo_level.cpp
+    core/src/random_stream.cpp
+    core/src/placement_regret.cpp
+    core/src/cpu_controller.cpp
+    core/src/attack_planner.cpp
+    core/src/placement_rules.cpp
     core/src/combat_rules.cpp
     core/src/game_state.cpp
+    core/src/gravity_policy.cpp
     core/src/seven_bag.cpp
     core/src/tetromino.cpp
+    core/src/versus_session.cpp
 )
 
 target_include_directories(kadoka_tetris_core
@@ -39,8 +65,23 @@ target_include_directories(kadoka_tetris_core
 target_compile_features(kadoka_tetris_core PUBLIC cxx_std_20)
 
 add_library(kadoka_tetris_runtime
+    runtime/src/data_paths.cpp
+    runtime/src/input_bindings.cpp
+    runtime/src/json_min.cpp
+    runtime/src/versus_autoplay.cpp
+    runtime/src/cpu_config.cpp
+    runtime/src/config_file.cpp
+    runtime/src/input_config.cpp
+    runtime/src/jsonl_request.cpp
+    runtime/src/jsonl_dispatch.cpp
+    runtime/src/cpu_weights.cpp
     runtime/src/headless_runtime.cpp
     runtime/src/observation.cpp
+    runtime/src/benchmark_report.cpp
+    runtime/src/cpu_action_runner.cpp
+    runtime/src/input_file_loader.cpp
+    runtime/src/benchmark_runner.cpp
+    core/src/placement_actions.cpp
 )
 
 target_include_directories(kadoka_tetris_runtime
@@ -90,14 +131,118 @@ if(BUILD_TESTING)
         tests_cpp/assertions_enabled_test.cpp)
     kadoka_add_cpp_test(kadoka_tetris_c_api_tests tests_cpp/c_api_test.cpp
         kadoka_tetris_bridge kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_attack_rules_tests tests_cpp/attack_rules_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_data_paths_tests tests_cpp/data_paths_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_input_bindings_tests tests_cpp/input_bindings_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_board_evaluator_tests tests_cpp/board_evaluator_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_board_occupancy_tests tests_cpp/board_occupancy_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_board_layout_tests tests_cpp/board_layout_test.cpp
+        kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_hud_layout_tests tests_cpp/hud_layout_test.cpp
+        kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_board_scoring_tests tests_cpp/board_scoring_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_placement_search_tests tests_cpp/placement_search_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_placement_clear_tests tests_cpp/placement_clear_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_reachable_placement_tests tests_cpp/reachable_placement_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_tspin_readiness_tests tests_cpp/tspin_readiness_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_perfect_clear_readiness_tests tests_cpp/perfect_clear_readiness_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_attack_context_tests tests_cpp/attack_context_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_controller_tests tests_cpp/cpu_controller_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_placement_actions_tests tests_cpp/placement_actions_test.cpp         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_status_layout_tests tests_cpp/status_layout_test.cpp         kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_benchmark_metrics_tests tests_cpp/benchmark_metrics_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_reachable_search_tests tests_cpp/cpu_reachable_search_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_readiness_selection_tests tests_cpp/cpu_readiness_selection_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_action_runner_tests tests_cpp/cpu_action_runner_test.cpp         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_benchmark_report_tests tests_cpp/benchmark_report_test.cpp         kadoka_tetris_runtime)
+    # 照合テストはデータのパスを引数で受けるため、ヘルパーを使わず登録する。
+    add_executable(kadoka_tetris_tspin_golden_tests tests_cpp/tspin_golden_test.cpp)
+    target_compile_options(kadoka_tetris_tspin_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_tspin_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_tspin_golden_tests COMMAND kadoka_tetris_tspin_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/tspin_golden.txt)
+    add_executable(kadoka_tetris_pc_golden_tests tests_cpp/pc_golden_test.cpp)
+    target_compile_options(kadoka_tetris_pc_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_pc_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_pc_golden_tests COMMAND kadoka_tetris_pc_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/pc_golden.txt)
+    kadoka_add_cpp_test(kadoka_tetris_input_file_loader_tests tests_cpp/input_file_loader_test.cpp         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_benchmark_runner_tests tests_cpp/benchmark_runner_test.cpp         kadoka_tetris_runtime)
+    add_executable(kadoka_tetris_benchmark_cli app/benchmark/main_benchmark.cpp)
+    target_link_libraries(kadoka_tetris_benchmark_cli PRIVATE kadoka_tetris_runtime)
+    add_executable(kadoka_tetris_reachable_golden_tests tests_cpp/reachable_golden_test.cpp)
+    target_compile_options(kadoka_tetris_reachable_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_reachable_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_reachable_golden_tests COMMAND kadoka_tetris_reachable_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/reachable_golden.txt)
+    kadoka_add_cpp_test(kadoka_tetris_lookahead_search_tests tests_cpp/lookahead_search_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_search_profile_tests tests_cpp/search_profile_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_versus_mode_tests tests_cpp/versus_mode_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_search_tests tests_cpp/cpu_search_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_attack_planner_tests tests_cpp/attack_planner_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_jsonl_dispatch_tests tests_cpp/jsonl_dispatch_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_weights_tests tests_cpp/cpu_weights_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_placement_rules_tests tests_cpp/placement_rules_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_json_min_tests tests_cpp/json_min_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_config_tests tests_cpp/cpu_config_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_config_file_tests tests_cpp/config_file_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_input_config_tests tests_cpp/input_config_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_jsonl_request_tests tests_cpp/jsonl_request_test.cpp
+        kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_rotation_kick_parity_tests tests_cpp/rotation_kick_parity_test.cpp
+        kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_game_state_tests tests_cpp/game_state_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_gravity_policy_tests tests_cpp/gravity_policy_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_headless_runtime_tests tests_cpp/headless_runtime_test.cpp
         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_observation_tests tests_cpp/observation_test.cpp
         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_versus_attack_pipeline_tests tests_cpp/versus_attack_pipeline_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_solo_score_tests tests_cpp/solo_score_test.cpp         kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_solo_level_tests tests_cpp/solo_level_test.cpp kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_random_stream_tests tests_cpp/random_stream_test.cpp kadoka_tetris_core)
+    # データのパスを引数で渡すため、引数なしの自動登録は使わない。
+    add_executable(kadoka_tetris_attack_golden_tests tests_cpp/attack_golden_test.cpp)
+    target_compile_options(kadoka_tetris_attack_golden_tests PRIVATE -UNDEBUG)
+    target_link_libraries(kadoka_tetris_attack_golden_tests PRIVATE kadoka_tetris_core)
+    add_test(NAME kadoka_tetris_attack_golden_data COMMAND kadoka_tetris_attack_golden_tests ${CMAKE_SOURCE_DIR}/tests_cpp/data/attack_golden.txt)
+    kadoka_add_cpp_test(kadoka_tetris_placement_regret_tests tests_cpp/placement_regret_test.cpp kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_versus_session_tests tests_cpp/versus_session_test.cpp
+        kadoka_tetris_core)
+    kadoka_add_cpp_test(kadoka_tetris_versus_autoplay_tests tests_cpp/versus_autoplay_test.cpp kadoka_tetris_runtime)
+    # {
+    #   責務: [--versus の CLI 出力を検査するテストを ctest に登録する]
+    #   処理: [1: テスト実行ファイルを定義する 2: CLI への依存を明示する 3: CLI の実行ファイルのパスを引数で渡して ctest に登録する]
+    #   引数: [なし]
+    #   戻り値: [なし]
+    # }
+    add_executable(kadoka_tetris_versus_autoplay_cli_tests tests_cpp/versus_autoplay_cli_test.cpp)
+    add_dependencies(kadoka_tetris_versus_autoplay_cli_tests kadoka_tetris_benchmark_cli)
+    add_test(
+        NAME kadoka_tetris_versus_autoplay_cli_tests
+        COMMAND kadoka_tetris_versus_autoplay_cli_tests $<TARGET_FILE:kadoka_tetris_benchmark_cli>
+    )
 
     add_test(
         NAME kadoka_tetris_runtime_benchmark_smoke
@@ -108,4 +253,32 @@ if(BUILD_TESTING)
             --warmup 1
             --repeats 3
     )
+endif()
+
+# SDL2 の最小ウィンドウは、SDL2 の開発パッケージが見つかったときだけビルドする。
+# 見つからない環境では既存のビルドを止めず、状態だけを表示する。
+# 盤面の描画位置を計算する部分。SDL に依存しないため、SDL の有無に関係なくテストできる
+add_library(kadoka_tetris_view STATIC app/view/board_layout.cpp app/view/hud_layout.cpp
+    app/view/color_profile.cpp app/view/cpu_autoplay.cpp app/view/opponent_layout.cpp)
+target_include_directories(kadoka_tetris_view PUBLIC app app/view)
+target_link_libraries(kadoka_tetris_view PUBLIC kadoka_tetris_core kadoka_tetris_runtime)
+if(BUILD_TESTING)
+    kadoka_add_cpp_test(kadoka_tetris_color_profile_tests tests_cpp/color_profile_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_cpu_autoplay_tests tests_cpp/cpu_autoplay_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_opponent_layout_tests tests_cpp/opponent_layout_test.cpp kadoka_tetris_view)
+endif()
+
+find_package(SDL2 QUIET)
+if(SDL2_FOUND)
+    add_executable(kadoka_tetris_sdl_app app/sdl/main_sdl.cpp)
+    target_link_libraries(kadoka_tetris_sdl_app PRIVATE SDL2::SDL2 kadoka_tetris_view kadoka_tetris_runtime)
+    target_compile_features(kadoka_tetris_sdl_app PRIVATE cxx_std_20)
+    message(STATUS "kadoka_tetris_sdl_app: SDL2 を検出したためビルドします")
+    if(BUILD_TESTING)
+        # ダミードライバで描画せずにウィンドウを開き、3 フレームで終了することを確かめる。
+        add_test(NAME kadoka_tetris_sdl_app_smoke COMMAND kadoka_tetris_sdl_app --frames 3)
+        set_tests_properties(kadoka_tetris_sdl_app_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+    endif()
+else()
+    message(STATUS "kadoka_tetris_sdl_app: SDL2 が見つからないためスキップします")
 endif()

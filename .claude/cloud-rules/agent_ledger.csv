@@ -1,0 +1,25 @@
+date,model,count,label
+2026-12-20,haiku,4,"並列: SDL重力/HUD, JSONL C ABI, 配置候補, 配置後の消去行数"
+2026-12-20,haiku,3,"並列: S1 配置評価, S3 攻撃量, S2 配布計画の文書"
+2026-12-20,haiku,1,U2: 攻撃量の値を確かめるテスト
+2026-12-20,haiku,3,"R1 攻守切替, R2 探索の深さ, R3 CPUテスト所在（読み取りのみ）"
+2026-12-20,haiku,1,U3: 攻守切替の純関数 versus_mode（規則は旧 versus_standard_cpu_strategy の _select_mode）
+2026-12-20,haiku,1,U4: 探索の深さプロファイルの純関数（旧 standard_cpu_profile の値）
+2026-12-23,haiku,1,U6: 先読み探索の純関数 best_placement_lookahead（旧 visible_placement_planner の choose と _root_options）
+2026-12-23,haiku,8,"並列8件: A到達配置, B Tスピン準備度, C PC準備度, D攻撃文脈, E操作列, F SDL HUD等, H CPU制御入口, I ベンチマーク設計書"
+2026-12-23,haiku,8,"並列8件: A1到達探索, A2準備度の重み, A3得点レベルAPI, A4操作列の実行, A5ベンチ盤面指標, A6ベンチ出力, A7Tスピン照合, A8PC照合"
+2026-12-24,haiku,8,"調査8件: S1基本攻撃表, S2コンボ, S3B2B, S4全消し, S5T-Spin Mini, S6得点, S7攻撃テスト棚卸し, S8呼び出し元棚卸し"
+2026-12-24,haiku,8,"調査8件（出典の自己調査）: R1 tetris.wiki本文, R2 Garbage/T-Spin, R3 tetrowars, R4 公式, R5 互換実装, R6 コミュニティ解説, R7 Quick Play規則, R8 別資料の照合"
+2026-12-24,haiku,8,"攻撃式の実装8件: A攻撃式, B攻撃テスト, C攻撃文脈テスト, D対戦テスト, E設計書, F用語統一, G判断ルール, H読み取り確認"
+2026-12-24,haiku,8,統合テスト8件（対戦の攻撃量・各担当が新規ファイル1つずつ）
+2026-12-24,haiku,8,"並列8件（別種の作業）: 対戦統合テスト, 単独得点, ベンチJSON省略, ベンチHold, JSONL仕様書, 配布計画更新, ベンチCLI引数, attack_context命名"
+2026-12-24,haiku,8,"並列8件（維持）: A CPU Hold設計, B HUD得点, C JSONL大文字小文字, D JSONL TCP設計, E 旧版差分表, F ベンチ対戦文脈, G 単独得点境界, H PC統合"
+2026-12-24,haiku,8,"GPU学習8件: U1設計, U2デバイス, U3オフロード, U4設定, U5CUDA実行, U6テスト, U7テスト, U8テスト"
+2026-12-24,haiku,8,"並列8件: S1 Hold配線, S2 乱数stream, S3 regret, S4 Dataset Registry, S5 ctypesブリッジ, S6 JSONL仕様不一致, S7 Hard性能, S8 pre_pr学習テスト"
+2026-12-24,haiku,8,"並列8件: T1 乱数fixture, T2 Python乱数, T3 CPUベンチ評価更新, T4 game_stateコメント, T5 headless_runtimeコメント, T6 versus_sessionコメント, T7 hud_layoutコメント, T8 PR本文"
+2026-12-24,haiku,8,"並列8件（在庫から）: V1 証明書棚卸し, V2 CI必須ゲート, V3 CPU自動操作, V4 色設定, V5 C++移行残作業, V6 AGENTS.md整理, V7 Registry schema_version, V8 AIBackend transport設計"
+2026-12-24,haiku,8,"並列8件（完結単位）: N1 Hold接続, N2 レベル表示と切替計画, N3 切替計画の再設計, N4 自動対戦ループ, N5 単独得点の出典, N6 攻撃量の旧版照合, N7 JSONコメントCI, N8 Issue優先度整理"
+2026-12-24,haiku,8,"並列8件（完結単位・次）: M1 Hold後操作, M2 自動対戦の統合テストとCLI, M3 Mini T-Spin, M4 単独得点の再調査, M5 SDL対戦盤面, M6 P0 Issue96, M7 教師データ生成, M8 配布入口段階0"
+2026-12-24,haiku,8,"並列8件（次）: S1 段階0のC3決定, S2 対戦仕様, S3 versus CLIのCMake登録, S4 Hold 7引数への移行, S5 Authenticode設計, S6 重力規則R11, S7 観測R24, S8 旧版テスト対応表"
+2026-12-25,haiku,8,"並列8件（次）: U1 SDL対戦, U2 R12備考, U3 レベル式出典, U4 重力出典, U5 対戦観測テスト, U6 Mini出典, U7 Issue確認, U8 対戦Hold判断"
+2026-12-26,haiku,8,"並列8件（次）: A1 攻撃ルール節, A2 Mini T-Spin実装, A3 敗北判定API, A4 人間対CPU設計, A5 SDL進行の純関数化, A6 残作業1件, A7 monte carlo移植比較, A8 対応表の検証名確認"

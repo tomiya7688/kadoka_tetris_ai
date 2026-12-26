@@ -1,5 +1,13 @@
 # AI Runtime Backend Boundary
 
+## 要約
+
+- 目的: AIの実行境界（AIBackend、AIProposal、コマンド検証、権威ある状態遷移）の構造を定義する。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [CPUベンチマーク](CPUベンチマーク.md)
+
 Kadoka Tetris AI uses the same execution-boundary vocabulary as the Othello and Shogi sibling projects while keeping Tetris-specific observations and semantic actions.
 
 ## Boundary
