@@ -32,6 +32,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 tools/work_stock.py >&2 || { echo \"作業在庫が 8 件未満です。WORK_STOCK.md に単位を補充してから終えてください。\" >&2; exit 2; }",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

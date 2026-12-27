@@ -20,3 +20,6 @@ checkpoints/
 build-cpp/
 build-san/
 build-tidy/
+
+# 並列作業の台帳（モデル名を含むためリポジトリに入れない）
+.claude/cloud-rules/agent_ledger.csv
