@@ -132,7 +132,7 @@
   - 描画: 相手盤面は `versus_opponent_cell_rects`（`app/view/opponent_layout`、テスト付き）で求め、縮小率は 3/4 です（640x480 では1セル12ピクセル、x=520、y=0）。自分の盤面は単独表示と同じ1セル20ピクセルで、中央に置きます。
   - 対戦表示では HeadlessRuntime を使わず、得点・レベル・残ライン数の欄は出しません。P キーの一時停止は従来どおり効きます。キー入力は P 以外を無視します。
   - 制限: 置ける配置が無い CPU は操作を止めるだけで、敗北としては扱いません（`VersusSession` に敗北を入れる API が無いため）。敗北の扱いは後続の作業で決めます。
-  - 勝者の表示: `VersusSession::winner()` が勝者を返した最初のフレームで、ウィンドウのタイトルを「kadoka tetris ai - P0 WIN」または「kadoka tetris ai - P1 WIN」に1回だけ変えます。文字列は `versus_winner_label`（`app/view/hud_layout`、テスト付き）が作ります。同時敗北や勝者なしは何も出さず、DRAW とも出しません。決まった勝者は保持し、後から `winner()` が空に戻っても表示を消しません。文字の描画は未実装のため、タイトルで代替します（フォントの扱いは「未確定の点」）。
+  - 勝者の表示: `VersusSession::winner()` が勝者を返した最初のフレームで、ウィンドウのタイトルを「kadoka tetris ai - P0 WIN」または「kadoka tetris ai - P1 WIN」に1回だけ変えます。文字列は `versus_winner_label`（`app/view/hud_layout`、テスト付き）が作ります。同時敗北や勝者なしは何も出さず、DRAW とも出しません。決まった勝者は保持し、後から `winner()` が空に戻っても表示を消しません。画面内には、盤面の中央へ黄色の5x7ビットマップ文字（`app/view/bitmap_font.hpp` の字形、`bitmap_text_rects` で矩形化、1画素4ピクセル、黒い帯の上）で同じ文字列を描きます。SDL_ttf は使いません。字形は大文字英字・数字・空白と一部の記号だけで、未定義の文字は空白の幅で消灯として描きます。
 - ゲームオーバー時は盤面の縦中央に赤い帯を描きます。文字の描画は未実装のため、帯で代替しています。
 - P キーで一時停止と再開を切り替えます。停止中は advance を呼ばず、操作キーも受け付けません。停止中の表示は未実装です。
 - 起動時に設定ディレクトリの `input.json` を読み、player 0 のキー割当に反映します。読み込みは `runtime/src/input_file_loader.cpp` にあり、無ければ既定の割当、不正なら理由を1行出して既定の割当で続行します。P キーは一時停止に固定で、`input.json` で割り当てても一時停止が優先されます。
@@ -180,7 +180,7 @@
 
 - 実装: `app/view/cpu_autoplay.cpp` の `advance_human_versus_frame` が 1 フレームの処理を行う（人間の操作を player 0 へ届いた順に適用し、player 1 の CPU 操作を 1 件適用してから `VersusSession::advance` を 1 回呼ぶ）。`app/sdl/main_sdl.cpp` の `--versus-human` が呼ぶ。
 - 実装: `--versus-human` は `--versus` または `--cpu` と同時に指定すると終了コード 2 で拒否する。`--seed N` は `--versus` と同じく使える。
-- テスト: `tests_cpp/cpu_autoplay_test.cpp` で、人間の操作の反映、CPU 操作の従来どおりの進行、敗北後の停止（player 0 と player 1）、壁の移動と Hold の無視を確認する。
+- テスト: `tests_cpp/cpu_autoplay_test.cpp` で、人間の操作の反映、CPU 操作の従来どおりの進行、敗北後の停止（player 0 と player 1）、壁の移動と Hold の無視を確認する。`tests_cpp/human_versus_integration_test.cpp`（`kadoka_tetris_human_versus_integration_tests`）で、同じ人間の操作列とシードの 2 回の実行が一致すること、人間の左右移動と HardDrop が player 0 の盤面に反映されること、人間が何も操作しない時に CPU（player 1）が操作列を 1 件ずつ進めて 1 手置くことを、ヘッドレスで確認する（SDL の窓は使わない）。
 - 未確認: 実際のキー入力による手動の操作感（SDL の窓での確認は行っていない。`--frames` のスモークのみ）。
 
 ### 未確認

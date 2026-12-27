@@ -237,18 +237,90 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 
 | 対象 | 種別 | 内容 |
 |------|------|------|
-| `core/include/kadoka/tetris/cpu_monte_carlo.hpp` | 新規 | 設定（ロールアウト数 1〜10000、候補幅、可視未来数、seed、割引率）と結果（回転、x、スコア、行動列）の型。設定の検証を含む |
+| `core/include/kadoka/tetris/cpu_monte_carlo.hpp` | 新規 | 設定型 `MonteCarloSettings` と関数 `best_placement_monte_carlo` の宣言（[採用した API](#採用した-api) を参照）。結果は既存の `ScoredPlacement` を使う。設定の検証を含む |
 | `core/src/cpu_monte_carlo.cpp` | 新規 | 候補ごとのロールアウトと平均報酬の計算。seed 付きの乱択で候補を選ぶ |
-| `core/include/kadoka/tetris/placement_search.hpp`、`core/include/kadoka/tetris/reachable_placement.hpp`、`core/include/kadoka/tetris/board_evaluator.hpp` | 既存（参照のみ） | 落下先の候補、到達可能な配置、盤面評価を再利用する。変更は見込まない |
+| `core/include/kadoka/tetris/placement_search.hpp`、`core/include/kadoka/tetris/reachable_placement.hpp`、`core/include/kadoka/tetris/board_evaluator.hpp`、`core/include/kadoka/tetris/board_scoring.hpp`、`core/include/kadoka/tetris/cpu_search.hpp`、`core/include/kadoka/tetris/random_stream.hpp` | 既存（参照のみ） | 落下先の候補、到達可能な配置、盤面評価、`ScoredPlacement`、用途別 seed を再利用する。変更は見込まない |
 | `tests_cpp/monte_carlo_planner_test.cpp` | 新規 | 旧版の3件の契約を移す。同じ seed の同じ手、先読みの上限（最後の行動が `hard_drop`）、`rollouts=0` の拒否 |
 | `CMakeLists.txt` | 既存（追記） | `kadoka_add_cpp_test` で `tests_cpp/monte_carlo_planner_test.cpp` を `kadoka_tetris_core` と組み合わせて登録する |
 
 注意:
 
-- 乱数は、既存の `core/include/kadoka/tetris/random_stream.hpp` の用途別 stream（`planner`）を使う案がある。採用するかは未確認である。
+- 乱数は、既存の `core/include/kadoka/tetris/random_stream.hpp` の用途別 seed（`RandomPurpose::Planner`）を使う。採用の内容は「採用した API」の節のとおりである。
 - 初版は Hold の候補を含めない。旧版の `used_hold` と Hold の判断は、[CPU_Hold判断.md](CPU_Hold判断.md) の仕様が固まってから扱う（R39 と関連）。
 - 観測の型（C++ の可視観測）の具体的なファイル名は未確認である。実装時に確認する。
 - 実装後は、本書の対応表（`test_monte_carlo_planner.py` の行）と [C++移行の残作業.md](C++移行の残作業.md) の R42 を更新する。
+
+## モンテカルロ移植の API
+
+旧版の `MonteCarloPlanner`（`src/tetris/ai/monte_carlo_planner.py`）を C++ へ移す API を1案に決めます。旧版の内容は、読んだ関数名を添えて記します。
+
+### 旧版の入出力
+
+- 公開関数: `MonteCarloPlanner.choose(observation)`。入力は `PlayerObservation` で、使うのは `current_piece`、`next_pieces`、`hold_piece`、`board`（`locked_cells`、`width`、`height`）です。
+- 設定: `MonteCarloSettings`（`rollouts` 既定 8、`rollout_width` 既定 2、`max_visible_future` 既定 3、`seed` 既定 0、`discount` 既定 0.5）。`__post_init__` で範囲を検証し、違反は `ValueError` です。
+- 出力: `MonteCarloPlannedMove`（`rotation`、`x`、`score`、`actions`、`used_hold`）。`actions` は `placement.actions` の末尾に `hard_drop` を含み、Hold を選んだ時だけ先頭に `hold` を付けます。
+- 根の候補: `_root_options` が現在のミノを返し、`_reachable_placements` が到達可能な配置を列挙します。出発点は `x = (width - 4) // 2`、`y = self.spawn_y`、回転 0 です。
+- 候補の点: 即時点（`placement.cells` を `evaluator.score` で評価し、消去行数を含む）に、`discount` × ロールアウトの平均を足します。
+- ロールアウト: `_rollout` が `_drop_placements` の候補を評価の降順に並べ、先頭 `rollout_width` 個から `rng.choice` で1個選びます。候補が無い段は `-1000000 × discount^段` を返して打ち切ります。
+- 乱数: `choose` の中で1つの `random.Random(seed)` を全候補・全ロールアウトで共有します。
+
+### 比較する案
+
+| 案 | 内容 | 利点 | 欠点 |
+|----|------|------|------|
+| A | `cpu_search` と同じ形の純関数。盤面・操作中ミノ・次のミノ・重み・設定を受け、`std::optional<ScoredPlacement>` を返す | `best_placement` と `best_placement_lookahead` と入出力が同じ。観測型が要らない | 行動列は呼び出し側で `placement_to_actions` を使って作る。Hold は返さない |
+| B | 独立した planner。`MonteCarloPlanner(weights, settings)` を作り、`choose(board, current, next)` で行動列を含む結果を返す | 旧版の class の形に近い。設定の検証を生成時に1回で行える | 内部に状態を持たないため（seed は設定に含まれる）、クラスにする利点が薄い。行動列を作るため出発点の `ActivePiece` を組む依存が増える |
+| C | 観測型を受け取る `choose(observation)` | 旧版の `choose(observation)` の形を保てる | C++ に観測型が無い（`core/include` を検索して見つからなかった）ため、型の新設が要る。観測の範囲の判断が広がる |
+
+### 採用した API
+
+案 A を採用します。理由は次の3行です。
+
+1. `best_placement` と `best_placement_lookahead` と同じ入出力のため、CPU の判断の呼び出し側を変えずに差し替えられます。
+2. 観測型を新設せずに済み、C++ の盤面と次のミノの列だけで決まります。
+3. 乱数は用途別 seed から候補とロールアウトの番号ごとに導くため、候補の処理順に依らず、同じ入力で同じ手になります。
+
+ヘッダ `core/include/kadoka/tetris/cpu_monte_carlo.hpp`（新規）に次を宣言します。
+
+```cpp
+struct MonteCarloSettings {
+    int rollouts{8};            // ロールアウト数。1〜10000
+    int rollout_width{2};       // ロールアウトで選ぶ上位候補の幅。1以上
+    int max_visible_future{3};  // 先読みする次のミノの数の上限。0以上
+    std::uint64_t seed{0};      // 乱数の root seed
+    double discount{0.5};       // 割引率。0以上1以下
+};
+
+[[nodiscard]] std::optional<ScoredPlacement> best_placement_monte_carlo(
+    const Board& board, PieceType current, const std::vector<PieceType>& next,
+    const BoardWeights& weights, const MonteCarloSettings& settings);
+```
+
+- 引数: `board` は配置先の盤面で、変更しません。`current` は操作中のミノ、`next` は先頭から順に並べた次のミノの列です。先読みに使うのは先頭 `min(max_visible_future, next.size())` 個です。`weights` は盤面評価の重み、`settings` は上の設定です。
+- 戻り値: 評価点が最も高い候補と評価点の組（既存の `ScoredPlacement`）。置ける候補が無ければ `std::nullopt` です。旧版は `ValueError` を送出しますが、`cpu_search` に合わせます。
+- エラー: `settings` の範囲違反は `std::invalid_argument` とし、メッセージに項目名を含めます。未知のミノ種別は列挙関数から伝播します。
+- 副作用: なし。`board` は変更せず、評価用の盤面はコピーで作ります。
+- 処理:
+  1. `settings` を検証します。
+  2. 根の候補を `enumerate_reachable_placements(board, current, (board.width - 4) / 2, 0)` で得ます。出発点の `y` は `best_placement_lookahead` と同じ 0 とします（旧版の `spawn_y` は未確認です）。
+  3. 候補ごとの即時点は、候補を固定して `clear_full_rows` した盤面の `score_board` に、消去行数 × `weights.cleared_lines` を足した値とします。`score_board` は消去行数を 0 として評価するため、この加点が必要です。
+  4. ロールアウト `r`（0 から `rollouts - 1`）は、候補番号 `i` とあわせて `item_index = i × rollouts + r` とし、`item_seed = derive_item_seed(settings.seed, RandomPurpose::Planner, item_index)` で seed を得ます。段 `s` では `enumerate_hard_drop_placements` で候補を列挙し、即時点と同じ式で評価して降順に安定ソートします。先頭 `min(rollout_width, 件数)` 個から `derive_bounded_value(item_seed, s, k)` で1個選び、その盤面を次の段の盤面とします。
+  5. 候補が無い段では、それまでの合計に `-1000000 × discount^s` を足して打ち切ります（旧版の `_rollout` と同じ）。
+  6. 候補の点は「即時点 + discount ×（全ロールアウトの合計 ÷ rollouts）」です。最大の候補を選び、同点は先に列挙したものを残します。
+- 乱数: `core/include/kadoka/tetris/random_stream.hpp` の `RandomPurpose::Planner`、`derive_item_seed`、`derive_bounded_value` を使います（名前は同ファイルの宣言で確認済み）。`derive_raw_value` は直接使いません。
+
+### 旧版との差（意図的）
+
+- 乱数列と数値は旧版と一致しません（[乱数streamと再現性.md](乱数streamと再現性.md) の「互換性」と、上の「採用」の節）。移すのは契約（同じ seed と入力で同じ手、先読みの上限、拒否）です。
+- Hold は初版では扱いません（「C++ の作業」の注意を参照）。
+
+### 未確認
+
+- 旧版の `spawn_y` の値（`VisiblePlacementPlanner` の初期化を読んでいません）。
+- 旧版の `_drop_placements` の重複排除（`seen_shapes` は回転ごとの形で判定）と、C++ の `enumerate_hard_drop_placements` の「同じ最終セル集合は1つ」の規則が、同点の扱いで一致するか。`_drop_placements` の本体は読んでいません。
+- 旧版の `_reachable_placements` の列挙順と、C++ の `enumerate_reachable_placements` の（x, y, rotation）順の違いによる同点の扱い。
+- 観測から `board`、`current`、`next` を取り出す手順。C++ の観測型は見つかっていません。
+- ロールアウト数を 10000 まで上げた時の実行時間。
 
 ## 決定事項
 
@@ -340,10 +412,11 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 - C++ 側は対戦に関係するヘッダ（`versus_session.hpp`、`versus_autoplay.hpp`）と `main_benchmark.cpp` だけを読んだ。他の部品は [CPU移植範囲.md](CPU移植範囲.md) の記述を根拠にした。
 - C++ の対戦は1局だけで、座席を入れ替えた 2 leg を持たない（[決定事項](#決定事項) 3）。2 leg を追加する時期と方法は未確認。
 - 旧版の `--benchmark-versus` の 2 レベル指定と、1人あたりの上限（`max_pieces_per_player`）を、C++ の `--strength` と総数の上限へどう対応させるかは未確認。旧版の CLI の形を残すかは決めていない。
-- 対戦の勝敗は `_winner_player`（[standard_cpu_versus_benchmark.py](../../src/tetris/benchmark/standard_cpu_versus_benchmark.py) L228〜234）の定義だけに基づく。`VersusSession::outcome`（上限到達と同時敗北を `draw`、未決定を `undecided` とする）はこの規則に合わせて追加したが、時間切れ（tick 上限）は判定しない。
+- 対戦の勝敗は `_winner_player`（[standard_cpu_versus_benchmark.py](../../src/tetris/benchmark/standard_cpu_versus_benchmark.py) L228〜234）の定義だけに基づく。`VersusSession::outcome`（上限到達と同時敗北を `draw`、未決定を `undecided` とする）はこの規則に合わせて追加したが、時間切れ（tick 上限）は判定しない。時間切れは `run_versus_autoplay` の `max_ticks` で判定し、経過 tick（両プレイヤーの行動時刻の大きい方）が上限に達して決着しなければ引き分けとする（既定は無制限）。
 
 ## 変更履歴
 
 - 2026-12-23: 初版。旧版のベンチマークとテストの期待値から作成。
 - 2026-12-24: C++ 版 CLI の `--versus` の仕様を「決定事項」に追加。対戦の未確認の点を更新。
+- 2026-12-27: `run_versus_autoplay` に tick 上限（`max_ticks`、既定は無制限）を追加した。上限に達して決着しなければ引き分けとする。
 - 2026-12-27: 対応表の「未確認」8 件を C++ テストの検証内容と照合した。確認済み 3 件（`test_reachable_placement_search.py`、`test_versus_cpu.py`、`test_garbage.py`）、未対応 1 件（`test_kadoka_ai.py`）、未確認のまま 1 件（`test_visible_attack_planner.py` の既定 planner）。残る 3 件は部分のまま、未対応の項目を備考に記した。

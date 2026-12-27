@@ -198,7 +198,14 @@
   - TETR.IO Wiki の検索（「lock reset gravity」「reset limit」「infinite lock」「gravity default」「immobile」）: 該当の数値を含むページは見つからず。
   - [Tetris Guideline（tetris.wiki）](https://tetris.wiki/Tetris_Guideline): Guideline の 15 回の上限を再確認。TETR.IO の数値は含まない。
   - 未取得: TETR.IO の公式な仕様文書（開発元の公開資料）は見つからず、取得もできなかった。
-- 出典の資料はいずれもコミュニティの Wiki である。公式文書で再確認するまでは「資料で確認した」値として扱う。
+- 2026-12-27 の追加調査（2 回目。テキストで読めた資料のみ。画像のみの資料は無い）: 確定できた項目は 0 件で、TETR.IO の 2 件は引き続き未確認である。
+  - [TETR.IO 公式サイトの About](https://tetr.io/about/): 開発元の紹介のみで、落下やロックの数値は無し。試した公式の Guideline・FAQ・ヘルプ・パッチノートの URL（tetr.io/about/guideline ほか）は 404 で、取得できなかった。
+  - [Hard Drop Wiki の TETR.IO](https://harddrop.com/wiki/TETR.IO): ゲームモードの説明のみで、重力・ロック遅延の数値は無し。
+  - [Hard Drop Wiki の Infinity](https://harddrop.com/wiki/Infinity): 「最近の Guideline 系ゲームではロック遅延の再設定が 15 回まで」と書くが、TETR.IO の記述ではない。Guideline の 15 回を補う出典として参考になる（TETR.IO の上限ではない）。
+  - [TETR.IO Wiki の Lock Delay](https://tetrio.wiki.gg/wiki/Lock_Delay)（Mechanics へ転送）: 既定 500 ms のみ。上限の記述は無し。
+  - [TetrisWiki の Gravity](https://tetris.wiki/Gravity): 曖昧さ回避のページで、数値は無し。
+  - 公開リポジトリの [tetrio/faq](https://github.com/tetrio/faq)（README のみ確認。GitHub の本体は取得できず、raw の README は重力の記述なし）、[lemoncove/tetrio-bot-docs](https://github.com/lemoncove/tetrio-bot-docs)（README のみ。重力の記述なし）、[halp1/triangle](https://github.com/halp1/triangle)（README と `src/index.ts` の先頭のみ。重力の記述なし）。ソースの全体は確認できず、互換実装の既定値は未確認である。
+- 出典の資料は、TETR.IO の公式サイト（About のみ）を除き、コミュニティの Wiki・解説・公開リポジトリである。公式文書で再確認するまでは「資料で確認した」値として扱う。
 - 本節の既定値は変更しない。コードとテストは変えない。
 
 ### テストで固定した規則

@@ -266,6 +266,7 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_color_profile_tests tests_cpp/color_profile_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_cpu_autoplay_tests tests_cpp/cpu_autoplay_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_opponent_layout_tests tests_cpp/opponent_layout_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_human_versus_integration_tests tests_cpp/human_versus_integration_test.cpp kadoka_tetris_view)
 endif()
 
 find_package(SDL2 QUIET)

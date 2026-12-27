@@ -87,4 +87,27 @@ struct PixelRect {
 // }
 [[nodiscard]] std::string versus_winner_label(std::optional<int> winner);
 
+// {
+//   責務: [text_pixel_width: 文字列を5x7ビットマップで描いたときの幅（ピクセル）を求める純関数]
+//   処理: [1: pixel_size を検査する 2: 文字数が0なら0を返す 3: 文字数ぶんの字形幅（5画素）と字間（1画素）を並べた幅を返す]
+//   引数: [text: 文字列 / pixel_size: 1画素の一辺（ピクセル、1以上）]
+//   戻り値: [描いたときの幅（ピクセル）。空文字なら0。幅は 文字数 * 6 * pixel_size - pixel_size]
+//   副作用: [なし]
+//   エラー: [pixel_size が1未満のとき std::invalid_argument]
+//   補足: [未定義の文字も空白と同じ5画素の幅として数える。SDL に依存しない]
+// }
+[[nodiscard]] int text_pixel_width(const std::string& text, int pixel_size);
+
+// {
+//   責務: [bitmap_text_rects: 文字列を5x7ビットマップで描くときの点灯画素の矩形一覧を求める純関数]
+//   処理: [1: pixel_size を検査する 2: 各文字を左から順に、字形の5列と字間1列ぶん送る 3: 字形の点灯画素ごとに pixel_size 四方の矩形を置く 4: 未定義の文字は消灯として幅だけ送る]
+//   引数: [text: 描く文字列（大文字英字・数字・空白・一部の記号） / pixel_size: 1画素の一辺（ピクセル、1以上） / origin_x・origin_y: 文字列の左上（ピクセル）]
+//   戻り値: [点灯画素の矩形の一覧。空文字なら空。文字列の高さは 7 * pixel_size で、すべての矩形はその領域の内側に収まる]
+//   副作用: [なし]
+//   エラー: [pixel_size が1未満のとき std::invalid_argument。引数の検査は text の内容に関係なく先に行う]
+//   補足: [小文字は大文字として扱わず未定義の文字として消灯で描く。SDL に依存しない]
+// }
+[[nodiscard]] std::vector<PixelRect> bitmap_text_rects(const std::string& text, int pixel_size, int origin_x,
+                                                       int origin_y);
+
 } // namespace kadoka::tetris::view

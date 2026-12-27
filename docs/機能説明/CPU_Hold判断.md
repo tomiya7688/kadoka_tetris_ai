@@ -114,6 +114,14 @@ Python側の `src/tetris/cpu/visible_placement_planner.py` は保有ミノを候
 2. `apply_action` の Hold 対応と、`step_cpu_player` の 7 引数化を、Hold の正常系・異常系のテストと同じ単位で用意できる。
 3. 配布入口の切替計画で、対戦の Hold を配布の範囲へ入れると決める。現在は範囲外と決定済みのため、この決定を変える時に限る。
 
+### 判定（2026-12-27）
+
+- 結論: 3 つとも満たさないため、B は着手せず、案 A のまま `runtime/src/versus_autoplay.cpp` を変更しない。
+- 条件 1（未達）: Hold 有効版の対戦の同 seed 計測は無い。`benchmarks_cpp` にも対戦の Hold 有効版の数値は無く、「影響範囲」の表と同じく未計測のまま。計測の対象は B の実装後の経路のため、B を前に計測して満たすこともできない。
+- 条件 2（未達）: `apply_action` は `SemanticAction::Hold` で `std::invalid_argument` を送出する（`runtime/src/versus_autoplay.cpp` の Hold 分岐）。`step_cpu_player` は 6 引数の `decide_cpu` を使う。`tests_cpp/versus_autoplay_test.cpp` に Hold の正常系・異常系のテストは無い。
+- 条件 3（未達）: `配布入口の切替計画.md` の「CPU 対戦（Hold、妨害と相手の状況）は、段階 3 の配布に含めません。決定済みです。」が残っている。この決定の変更は行っていない。
+- 次に見直す時期: 条件 3 の決定が変わった時。その時点で条件 2 の実装とテストを同じ単位で行い、条件 1 の計測をその単位の中で取る。
+
 ### 影響範囲
 
 | 対象 | 影響 |

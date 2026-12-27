@@ -1,8 +1,13 @@
 #include "hud_layout.hpp"
 
+#include "bitmap_font.hpp"
+
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace kadoka::tetris::view {
 
@@ -227,6 +232,65 @@ std::string versus_winner_label(std::optional<int> winner) {
         throw std::invalid_argument("winner は0か1である必要があります");
     }
     return *winner == 0 ? std::string("P0 WIN") : std::string("P1 WIN");
+}
+
+// {
+//   責務: [text_pixel_width の実装。字形の幅と字間から文字列の幅を求める]
+//   処理: [1: pixel_size を検査する 2: 文字数が0なら0を返す 3: 文字数 * 6 * pixel_size - pixel_size を返す]
+//   引数: [text・pixel_size は宣言側の説明と同じ]
+//   戻り値: [描いたときの幅（ピクセル）]
+//   エラー: [pixel_size が1未満なら std::invalid_argument]
+// }
+int text_pixel_width(const std::string& text, int pixel_size) {
+    // 1画素は1ピクセル以上でなければ描けない
+    if (pixel_size < 1) {
+        throw std::invalid_argument("pixel_size は1以上である必要があります");
+    }
+    // 空文字は幅を持たない
+    if (text.empty()) {
+        return 0;
+    }
+    // 字形の幅（5画素）と字間（1画素）を、文字ごとに6画素ぶん送る。最後の字間は含めない
+    const int advance = static_cast<int>(kBitmapGlyphWidth + 1) * pixel_size;
+    return static_cast<int>(text.size()) * advance - pixel_size;
+}
+
+// {
+//   責務: [bitmap_text_rects の実装。文字ごとの字形の点灯画素を、文字の送り位置へ並べた矩形にする]
+//   処理: [1: pixel_size を検査する 2: 各文字の送り位置 x を求める 3: 字形の行 r と列 c について、'1' の画素へ pixel_size 四方の矩形を置く 4: 未定義の文字は何も置かず送りだけ進める]
+//   引数: [text・pixel_size・origin_x・origin_y は宣言側の説明と同じ]
+//   戻り値: [点灯画素の矩形の一覧]
+//   エラー: [pixel_size が1未満なら std::invalid_argument]
+// }
+std::vector<PixelRect> bitmap_text_rects(const std::string& text, int pixel_size, int origin_x, int origin_y) {
+    // 1画素は1ピクセル以上でなければ描けない
+    if (pixel_size < 1) {
+        throw std::invalid_argument("pixel_size は1以上である必要があります");
+    }
+
+    std::vector<PixelRect> rects;
+    const int advance = static_cast<int>(kBitmapGlyphWidth + 1) * pixel_size;
+    // 文字を左から順に描く。i 番目の文字の左端は origin_x + i * advance
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const int glyph_x = origin_x + static_cast<int>(i) * advance;
+        const std::optional<BitmapGlyph> glyph = bitmap_font_glyph(text[i]);
+        // 未定義の文字は消灯として扱い、送りの幅だけ進める
+        if (!glyph.has_value()) {
+            continue;
+        }
+        for (std::size_t row = 0; row < kBitmapGlyphHeight; ++row) {
+            const std::string_view line = glyph->rows[row];
+            for (std::size_t col = 0; col < kBitmapGlyphWidth; ++col) {
+                // '1' の画素だけを pixel_size 四方の矩形にする
+                if (line[col] != '1') {
+                    continue;
+                }
+                rects.push_back(PixelRect{glyph_x + static_cast<int>(col) * pixel_size,
+                                          origin_y + static_cast<int>(row) * pixel_size, pixel_size, pixel_size});
+            }
+        }
+    }
+    return rects;
 }
 
 } // namespace kadoka::tetris::view

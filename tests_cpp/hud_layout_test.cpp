@@ -1,10 +1,14 @@
 #include "hud_layout.hpp"
+#include "bitmap_font.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
 #include <stdexcept>
+#include <cstddef>
 #include <string>
+#include <string_view>
+#include <vector>
 
 using kadoka::tetris::view::CellRect;
 using kadoka::tetris::view::PixelRect;
@@ -13,6 +17,11 @@ using kadoka::tetris::view::score_digit_rects;
 using kadoka::tetris::view::level_field_rect;
 using kadoka::tetris::view::score_field_rect;
 using kadoka::tetris::view::versus_winner_label;
+using kadoka::tetris::view::bitmap_text_rects;
+using kadoka::tetris::view::text_pixel_width;
+using kadoka::tetris::view::BitmapGlyph;
+using kadoka::tetris::view::bitmap_font_glyph;
+using kadoka::tetris::view::kBitmapFontGlyphs;
 
 namespace {
 
@@ -161,6 +170,62 @@ int main() {
     // プレイヤー番号が 0 と 1 以外なら例外
     expect_score_invalid([] { (void)versus_winner_label(2); }, "勝者 2 は例外であるべき");
     expect_score_invalid([] { (void)versus_winner_label(-1); }, "勝者 -1 は例外であるべき");
+
+    // 字形の点灯画素数が既知の文字は、その数と一致する（1 は10、0 は19、I は11、- は5、空白は0）
+    check(bitmap_text_rects("1", 1, 0, 0).size() == 10, "字形 1 の点灯画素は10であるべき");
+    check(bitmap_text_rects("0", 1, 0, 0).size() == 19, "字形 0 の点灯画素は19であるべき");
+    check(bitmap_text_rects("I", 1, 0, 0).size() == 11, "字形 I の点灯画素は11であるべき");
+    check(bitmap_text_rects("-", 1, 0, 0).size() == 5, "字形 - の点灯画素は5であるべき");
+    check(bitmap_text_rects(" ", 1, 0, 0).empty(), "空白は点灯画素を持たないべき");
+
+    // 定義したすべての字形について、描く矩形の数は字形の '1' の数と一致する
+    for (const BitmapGlyph& glyph : kBitmapFontGlyphs) {
+        std::size_t lit = 0;
+        for (const std::string_view row : glyph.rows) {
+            for (const char cell : row) {
+                lit += cell == '1' ? 1 : 0;
+            }
+        }
+        check(bitmap_text_rects(std::string(1, glyph.character), 1, 0, 0).size() == lit,
+              "字形の矩形数は点灯画素数と一致するべき");
+    }
+    // A-Z と 0-9 は必ず字形を持つ
+    for (char c = 'A'; c <= 'Z'; ++c) {
+        check(bitmap_font_glyph(c).has_value(), "A-Z は字形を持つべき");
+    }
+    for (char c = '0'; c <= '9'; ++c) {
+        check(bitmap_font_glyph(c).has_value(), "0-9 は字形を持つべき");
+    }
+
+    // 文字列の幅は 文字数 * 6 * pixel_size - pixel_size（字形5列と字間1列）
+    check(text_pixel_width("P0 WIN", 2) == 70, "P0 WIN を pixel_size=2 で描く幅は70であるべき");
+    check(text_pixel_width("A", 3) == 15, "A を pixel_size=3 で描く幅は15であるべき");
+    check(text_pixel_width("AB", 1) == 11, "AB を pixel_size=1 で描く幅は11であるべき");
+    check(text_pixel_width("", 4) == 0, "空文字の幅は0であるべき");
+    // 描く矩形はすべて、幅と高さ（7 * pixel_size）の領域の内側に収まる
+    const int width = text_pixel_width("P0 WIN", 3);
+    for (const PixelRect& rect : bitmap_text_rects("P0 WIN", 3, 100, 50)) {
+        check(rect.x >= 100 && rect.x + rect.width <= 100 + width, "文字列の矩形は幅の内側に収まるべき");
+        check(rect.y >= 50 && rect.y + rect.height <= 50 + 7 * 3, "文字列の矩形は高さの内側に収まるべき");
+    }
+
+    // 未定義の文字（小文字と記号の無いもの）は消灯として幅だけ送る
+    check(!bitmap_font_glyph('a').has_value(), "小文字 a は未定義であるべき");
+    check(!bitmap_font_glyph('?').has_value(), "? は未定義であるべき");
+    check(bitmap_text_rects("?", 1, 0, 0).empty(), "未定義の文字は矩形を作らないべき");
+    check(text_pixel_width("?", 1) == 5, "未定義の文字も5画素の幅として数えるべき");
+    // 未定義の文字の後の 1 は、送りの幅（6画素）だけ右にずれる。1 の最も左の点灯画素は 6 + 1 = 7（2行目の列1）
+    const std::vector<PixelRect> after_unknown = bitmap_text_rects("?1", 1, 0, 0);
+    check(after_unknown.size() == 10, "未定義の文字の後でも 1 の点灯画素は10であるべき");
+    int min_x = after_unknown.front().x;
+    for (const PixelRect& rect : after_unknown) {
+        min_x = rect.x < min_x ? rect.x : min_x;
+    }
+    check(min_x == 7, "未定義の文字の後の 1 は x=7 から始まるべき");
+
+    // pixel_size が1未満なら std::invalid_argument を投げる
+    expect_score_invalid([] { (void)text_pixel_width("A", 0); }, "text_pixel_width の pixel_size=0 は例外であるべき");
+    expect_score_invalid([] { (void)bitmap_text_rects("A", 0, 0, 0); }, "bitmap_text_rects の pixel_size=0 は例外であるべき");
 
     return 0;
 }

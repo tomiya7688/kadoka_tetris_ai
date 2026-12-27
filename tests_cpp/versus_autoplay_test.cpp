@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 
@@ -129,6 +130,82 @@ void test_invalid_limit(int& failures) {
         thrown = true;
     }
     check(thrown, "max_pieces 0 throws invalid_argument", failures);
+
+    bool tick_thrown = false;
+    try {
+        (void)run_versus_autoplay(1, CpuStrength::Easy, 10, 0);
+    } catch (const std::invalid_argument&) {
+        tick_thrown = true;
+    }
+    check(tick_thrown, "max_ticks 0 throws invalid_argument", failures);
+}
+
+// {
+//   責務: [test_tick_limit_draw: tick 上限に達して両者生存なら引き分けになり、総ピース数が上限を超えないことを確認する]
+//   処理: [決着する seed 2 を tick 上限1と100で実行し、勝者が空で総ピース数が上限内に収まることを確認する]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やすことがある]
+//   エラー: [例外を送出しない]
+//   補足: [上限1は1手目の後に止まるため総ピース数は1になる。上限100は tick 上限で止まり、上限なしの134より少ない]
+// }
+void test_tick_limit_draw(int& failures) {
+    const VersusAutoplayResult one = run_versus_autoplay(2, CpuStrength::Easy, 1500, 1);
+    check(!one.winner.has_value(), "tick limit 1 is a draw", failures);
+    check(one.total_pieces == 1, "tick limit 1 places exactly one piece", failures);
+
+    const VersusAutoplayResult hundred = run_versus_autoplay(2, CpuStrength::Easy, 1500, 100);
+    check(!hundred.winner.has_value(), "tick limit 100 is a draw", failures);
+    check(hundred.total_pieces >= 1 && hundred.total_pieces < 134, "tick limit 100 stops before the game ends",
+          failures);
+}
+
+// {
+//   責務: [test_loss_wins_under_tick_limit: tick 上限に達する前に片方が敗北すれば、その相手が勝者になることを確認する]
+//   処理: [決着する seed 2 を十分大きい tick 上限で実行し、上限なしと同じ勝者・総ピース数・攻撃量になることを確認する]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やすことがある]
+//   エラー: [例外を送出しない]
+//   補足: [上限なしの結果（勝者0、総ピース数134）は、対戦を実行して得た値を基準にしている]
+// }
+void test_loss_wins_under_tick_limit(int& failures) {
+    const VersusAutoplayResult limited = run_versus_autoplay(2, CpuStrength::Easy, 1500, 100000);
+    check(limited.winner == std::optional<int>(0), "loss under a large tick limit gives the winner", failures);
+    check(limited.total_pieces == 134, "loss under a large tick limit keeps the piece count", failures);
+    check(limited.outgoing_attack == std::array<int, 2>{13, 7}, "loss under a large tick limit keeps the attack",
+          failures);
+}
+
+// {
+//   責務: [test_default_matches_previous: tick 上限を省略した呼び出しが、上限の導入前と同じ結果になることを確認する]
+//   処理: [導入前に得た3件の結果（勝者・総ピース数・攻撃量）を、省略時と無制限の明示指定の両方で比べる]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やすことがある]
+//   エラー: [例外を送出しない]
+//   補足: [期待値は tick 上限の導入前の実装で実行して得た値。勝者1・総ピース数52、勝者0・134、引き分け・7]
+// }
+void test_default_matches_previous(int& failures) {
+    constexpr std::uint64_t kUnlimited = std::numeric_limits<std::uint64_t>::max();
+
+    const VersusAutoplayResult decided = run_versus_autoplay(1, CpuStrength::Easy, 120);
+    check(decided.winner == std::optional<int>(1) && decided.total_pieces == 52 &&
+              decided.outgoing_attack == std::array<int, 2>{2, 3},
+          "default tick limit matches the previous result (seed 1)", failures);
+    check(same_result(decided, run_versus_autoplay(1, CpuStrength::Easy, 120, kUnlimited)),
+          "explicit unlimited tick limit matches the default (seed 1)", failures);
+
+    const VersusAutoplayResult long_game = run_versus_autoplay(2, CpuStrength::Easy, 1500);
+    check(long_game.winner == std::optional<int>(0) && long_game.total_pieces == 134 &&
+              long_game.outgoing_attack == std::array<int, 2>{13, 7},
+          "default tick limit matches the previous result (seed 2)", failures);
+    check(same_result(long_game, run_versus_autoplay(2, CpuStrength::Easy, 1500, kUnlimited)),
+          "explicit unlimited tick limit matches the default (seed 2)", failures);
+
+    const VersusAutoplayResult draw = run_versus_autoplay(3, CpuStrength::Easy, 7);
+    check(!draw.winner.has_value() && draw.total_pieces == 7 && draw.outgoing_attack == std::array<int, 2>{0, 0},
+          "default tick limit matches the previous result (piece limit draw)", failures);
 }
 
 // {
@@ -164,6 +241,9 @@ int main() {
     test_piece_limit_bound(failures);
     test_invalid_limit(failures);
     test_decisive_game(failures);
+    test_tick_limit_draw(failures);
+    test_loss_wins_under_tick_limit(failures);
+    test_default_matches_previous(failures);
     if (failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;
