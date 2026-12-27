@@ -22,6 +22,72 @@ BACK_TO_BACK_VALUES = (False, True)
 PERFECT_CLEAR_VALUES = (False, True)
 DEFAULT_OUTPUT = "tests_cpp/data/attack_golden.txt"
 COMMAND = "python3 tools/gen_attack_golden.py tests_cpp/data/attack_golden.txt"
+# Mini の節は Single（1 行）と Double（2 行）だけを対象にする。Triple 以上の Mini は存在しない。
+MINI_LINES_RANGE = (1, 2)
+# Mini 節の先頭に置くコメント行（既存の golden と同じ文言を保つ）。
+MINI_HEADER_LINES = (
+    "# Mini 節（[Mini]）: T-Spin Mini の確定値。形式: lines<TAB>back_to_back<TAB>combo<TAB>perfect_clear<TAB>攻撃量",
+    "# Mini の基本値（Single 0、Double 1）は TETR.IO 攻撃表の画像 2 件で確定。combo 0 の行が画像の確定値で、combo 1 以上は攻撃量の式（倍率・ln・PC +10）に当てはめた値。",
+    "# 旧版（Python）は Mini を区別しないため、Mini は本体・差分の節に載せず、この節で照合する。Triple 以上の Mini は存在しないので含めない。",
+)
+
+
+# {
+#   "責務": { "_scale_attack": "基本攻撃量に、コンボの倍率と PC の固定ボーナスを当てはめる（C++ 写しの後半）" },
+#   "処理": [
+#     "lines > 0 のとき x = combo - 1（それ以外は 0）を求める",
+#     "x = 0 なら base、base >= 1 なら base * (4 + x) / 4 の切り捨て、base = 0 なら floor(ln(1 + 1.25 * x)) とする",
+#     "perfect_clear かつ lines > 0 なら倍率の後に 10 を加える"
+#   ],
+#   "引数": {
+#     "base": "B2B 加算後の基本攻撃量",
+#     "lines": "消去したライン数",
+#     "combo": "現在のコンボ数",
+#     "perfect_clear": "パーフェクトクリアか"
+#   },
+#   "戻り値": { "attack": "攻撃量" },
+#   "エラー": {},
+#   "補足": ["cpp_attack_mirror と mini_attack_mirror が共有する"]
+# }
+def _scale_attack(base: int, lines: int, combo: int, perfect_clear: bool) -> int:
+    # コンボ指数 x
+    x = max(0, combo - 1) if lines > 0 else 0
+
+    if x == 0:
+        attack = base
+    elif base >= 1:
+        attack = base * (4 + x) // 4
+    else:
+        attack = math.floor(math.log(1.0 + 1.25 * x))
+
+    # PC の固定ボーナスは倍率の後
+    if perfect_clear and lines > 0:
+        attack += 10
+    return attack
+
+
+# {
+#   "責務": { "mini_attack_mirror": "T-Spin Mini の確定値を、Mini の基本表と同じ式で求める" },
+#   "処理": [
+#     "Single は基本 0、Double は基本 1 とする（T-Spin 表の値は使わない）",
+#     "lines > 0 なら B2B を倍率の前に 1 加算する",
+#     "_scale_attack で倍率と PC の固定ボーナスを当てはめる"
+#   ],
+#   "引数": {
+#     "lines": "消去したライン数（1 か 2）",
+#     "combo": "現在のコンボ数（0〜5）",
+#     "back_to_back": "B2B か",
+#     "perfect_clear": "パーフェクトクリアか"
+#   },
+#   "戻り値": { "attack": "Mini の確定攻撃量" },
+#   "エラー": {},
+#   "補足": ["画像の確定値（combo 0）と一致する基本表を使う"]
+# }
+def mini_attack_mirror(lines: int, combo: int, back_to_back: bool, perfect_clear: bool) -> int:
+    base = {1: 0, 2: 1}.get(lines, 0)
+    if back_to_back and lines > 0:
+        base += 1
+    return _scale_attack(base, lines, combo, perfect_clear)
 
 
 # {
@@ -66,20 +132,7 @@ def cpp_attack_mirror(
     if back_to_back and difficult:
         base += 1
 
-    # コンボ指数 x
-    x = max(0, combo - 1) if lines > 0 else 0
-
-    if x == 0:
-        attack = base
-    elif base >= 1:
-        attack = base * (4 + x) // 4
-    else:
-        attack = math.floor(math.log(1.0 + 1.25 * x))
-
-    # PC の固定ボーナスは倍率の後
-    if perfect_clear and lines > 0:
-        attack += 10
-    return attack
+    return _scale_attack(base, lines, combo, perfect_clear)
 
 
 # {
@@ -117,6 +170,30 @@ def make_rows() -> list[tuple[int, bool, bool, int, bool, int, int]]:
 
 
 # {
+#   "責務": { "make_mini_rows": "T-Spin Mini の入力の組と、確定の攻撃量を列挙する" },
+#   "処理": [
+#     "消去行数（Single と Double）、B2B、コンボ、PC の直積を順に作る",
+#     "各組について C++ 写しを T-Spin として求め、確定の攻撃量とする"
+#   ],
+#   "引数": {},
+#   "戻り値": { "mini_rows": "(lines, back_to_back, combo, perfect_clear, expected) のリスト" },
+#   "エラー": {},
+#   "補足": ["件数は 2 × 2 × 6 × 2 = 48 件", "旧版は Mini を区別しないため、旧版の値は使わない"]
+# }
+def make_mini_rows() -> list[tuple[int, bool, int, bool, int]]:
+    mini_rows = []
+    for lines, back_to_back, combo, perfect_clear in itertools.product(
+        MINI_LINES_RANGE,
+        BACK_TO_BACK_VALUES,
+        COMBO_RANGE,
+        PERFECT_CLEAR_VALUES,
+    ):
+        expected = mini_attack_mirror(lines, combo, back_to_back, perfect_clear)
+        mini_rows.append((lines, back_to_back, combo, perfect_clear, expected))
+    return mini_rows
+
+
+# {
 #   "責務": { "format_key": "1 組の入力を、データファイルの 5 列（タブ区切り）の文字列にする" },
 #   "処理": ["lines, t_spin, back_to_back, combo, perfect_clear の順に 0/1 と数字で並べる", "タブで連結する"],
 #   "引数": {
@@ -149,19 +226,23 @@ def format_key(
 #   "処理": [
 #     "旧版の値を本体の節へ全件書く",
 #     "旧版と C++ 写しの値が違う組を差分の節へ、両方の値つきで書く",
+#     "Mini の組を [Mini] の節へ、確定の攻撃量つきで書く",
 #     "ヘッダに件数と生成コマンドを書く"
 #   ],
 #   "引数": {
 #     "path": "書き出し先のファイルパス",
-#     "rows": "make_rows が返した行の列"
+#     "rows": "make_rows が返した行の列",
+#     "mini_rows": "make_mini_rows が返した行の列"
 #   },
-#   "戻り値": { "counts": "{総数, 差分数} の辞書" },
+#   "戻り値": { "counts": "{総数, 差分数, Mini 数} の辞書" },
 #   "副作用": { "path": "データファイルを上書きする" },
 #   "エラー": {},
-#   "補足": ["差分の節の行は、本体の同じ組と旧版の値が一致する"]
+#   "補足": ["差分の節の行は、本体の同じ組と旧版の値が一致する", "[Mini] の節は差分の節の後に置く"]
 # }
 def write_golden(
-    path: Path, rows: list[tuple[int, bool, bool, int, bool, int, int]]
+    path: Path,
+    rows: list[tuple[int, bool, bool, int, bool, int, int]],
+    mini_rows: list[tuple[int, bool, int, bool, int]],
 ) -> dict[str, int]:
     diffs = [row for row in rows if row[5] != row[6]]
     lines_out = [
@@ -170,6 +251,7 @@ def write_golden(
         f"# 総数: {len(rows)}, 差分: {len(diffs)}",
         "# 形式: lines<TAB>t_spin<TAB>back_to_back<TAB>combo<TAB>perfect_clear<TAB>旧版の攻撃量",
         "# 差分の節: 上の 5 列<TAB>旧版の攻撃量<TAB>C++ の攻撃量",
+        *MINI_HEADER_LINES,
         "[本体]",
     ]
     for lines, t_spin, back_to_back, combo, perfect_clear, legacy, _cpp in rows:
@@ -180,9 +262,16 @@ def write_golden(
     for lines, t_spin, back_to_back, combo, perfect_clear, legacy, cpp in diffs:
         key = format_key(lines, t_spin, back_to_back, combo, perfect_clear)
         lines_out.append(f"{key}\t{legacy}\t{cpp}")
+    lines_out.append("[Mini]")
+    for lines, back_to_back, combo, perfect_clear, expected in mini_rows:
+        lines_out.append(
+            "\t".join(
+                [str(lines), str(int(back_to_back)), str(combo), str(int(perfect_clear)), str(expected)]
+            )
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines_out) + "\n", encoding="utf-8")
-    return {"総数": len(rows), "差分": len(diffs)}
+    return {"総数": len(rows), "差分": len(diffs), "Mini": len(mini_rows)}
 
 
 # {
@@ -197,9 +286,10 @@ def write_golden(
 def main(argv: list[str]) -> int:
     output = Path(argv[1]) if len(argv) > 1 else REPO_ROOT / DEFAULT_OUTPUT
     rows = make_rows()
-    counts = write_golden(output, rows)
+    mini_rows = make_mini_rows()
+    counts = write_golden(output, rows, mini_rows)
     matched = counts["総数"] - counts["差分"]
-    print(f"総数: {counts['総数']}, 一致: {matched}, 差分: {counts['差分']}")
+    print(f"総数: {counts['総数']}, 一致: {matched}, 差分: {counts['差分']}, Mini: {counts['Mini']}")
     print(f"出力: {output}")
     return 0
 

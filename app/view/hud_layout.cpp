@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <string>
 
 namespace kadoka::tetris::view {
 
@@ -207,6 +208,25 @@ std::vector<PixelRect> score_digit_rects(int score, int digit_count, int digit_s
         append_digit_rects(rects, digits[place], origin_x + slot_index * slot, origin_y, digit_size);
     }
     return rects;
+}
+
+// {
+//   責務: [versus_winner_label の実装。勝者の番号を「P0 WIN」「P1 WIN」へ、勝者なしを空文字へ写す]
+//   処理: [1: 勝者が無ければ空文字を返す 2: 番号が0か1以外なら例外 3: 番号に応じた文字列を返す]
+//   引数: [winner は宣言側の説明と同じ]
+//   戻り値: [勝者の文字列。勝者なしは空文字]
+//   エラー: [winner が0か1以外なら std::invalid_argument]
+// }
+std::string versus_winner_label(std::optional<int> winner) {
+    // 勝者が決まらない（同時敗北を含む）ときは何も出さない
+    if (!winner.has_value()) {
+        return std::string();
+    }
+    // プレイヤー番号は 0 と 1 のみ
+    if (*winner != 0 && *winner != 1) {
+        throw std::invalid_argument("winner は0か1である必要があります");
+    }
+    return *winner == 0 ? std::string("P0 WIN") : std::string("P1 WIN");
 }
 
 } // namespace kadoka::tetris::view

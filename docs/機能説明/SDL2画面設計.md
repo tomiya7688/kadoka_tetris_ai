@@ -132,6 +132,7 @@
   - 描画: 相手盤面は `versus_opponent_cell_rects`（`app/view/opponent_layout`、テスト付き）で求め、縮小率は 3/4 です（640x480 では1セル12ピクセル、x=520、y=0）。自分の盤面は単独表示と同じ1セル20ピクセルで、中央に置きます。
   - 対戦表示では HeadlessRuntime を使わず、得点・レベル・残ライン数の欄は出しません。P キーの一時停止は従来どおり効きます。キー入力は P 以外を無視します。
   - 制限: 置ける配置が無い CPU は操作を止めるだけで、敗北としては扱いません（`VersusSession` に敗北を入れる API が無いため）。敗北の扱いは後続の作業で決めます。
+  - 勝者の表示: `VersusSession::winner()` が勝者を返した最初のフレームで、ウィンドウのタイトルを「kadoka tetris ai - P0 WIN」または「kadoka tetris ai - P1 WIN」に1回だけ変えます。文字列は `versus_winner_label`（`app/view/hud_layout`、テスト付き）が作ります。同時敗北や勝者なしは何も出さず、DRAW とも出しません。決まった勝者は保持し、後から `winner()` が空に戻っても表示を消しません。文字の描画は未実装のため、タイトルで代替します（フォントの扱いは「未確定の点」）。
 - ゲームオーバー時は盤面の縦中央に赤い帯を描きます。文字の描画は未実装のため、帯で代替しています。
 - P キーで一時停止と再開を切り替えます。停止中は advance を呼ばず、操作キーも受け付けません。停止中の表示は未実装です。
 - 起動時に設定ディレクトリの `input.json` を読み、player 0 のキー割当に反映します。読み込みは `runtime/src/input_file_loader.cpp` にあり、無ければ既定の割当、不正なら理由を1行出して既定の割当で続行します。P キーは一時停止に固定で、`input.json` で割り当てても一時停止が優先されます。
@@ -142,7 +143,7 @@
 ### 要約
 
 - 目的: SDL2 版で、人間（player 0）が操作し、CPU（player 1）と対戦する表示の入力を決める。
-- 状態: 提案。実装は別の作業単位で行う。コードは変えない。
+- 状態: 実装済み（`--versus-human`）。決定事項 1〜6 のとおり。CPU の強さは easy に固定し、`--versus-cpu-level` は未実装。
 - 結論: 人間は player 0 の割り当て（既定は矢印・`z`・`space`・`c`、`input.json` があればその値）で操作し、盤面の配置は `--versus` と同じにする。操作は `rt::SemanticAction` で表し、`VersusSession` に直接適用する（`HeadlessRuntime` は使わない）。CLI は `--versus-human` を新設する。
 - 根拠: 旧 Python 版の `--versus` と `--versus-cpu-level` は、player 0 を人間、player 1 を CPU にする組み合わせを既に持っています（`src/tetris/main.py` の `_run_versus`。`PygameVersusApp` は `cpu_strategy` を `VisibleVersusCpuController(1, ...)` に渡す）。この規則に合わせると、利用者が旧版と同じ手で遊べます。
 
@@ -174,6 +175,13 @@
    - 併用: `--versus` と `--versus-human` を同時に指定したら、終了コード 2 で拒否する（`--seed` の拒否と同じ規則）。`--cpu` と同時に指定した場合も拒否する（player 0 が二重に操作されるため）。
    - seed: `--seed N` を使える。既定は 1 で、盤面は `GameState(seed)` と `GameState(seed + 1000)` にする（決定事項 2 と同じ）。
    - CPU の強さ: 既定の easy に固定する。`--versus-cpu-level` は SDL 版では初版では作らない。
+
+### 実装の状況
+
+- 実装: `app/view/cpu_autoplay.cpp` の `advance_human_versus_frame` が 1 フレームの処理を行う（人間の操作を player 0 へ届いた順に適用し、player 1 の CPU 操作を 1 件適用してから `VersusSession::advance` を 1 回呼ぶ）。`app/sdl/main_sdl.cpp` の `--versus-human` が呼ぶ。
+- 実装: `--versus-human` は `--versus` または `--cpu` と同時に指定すると終了コード 2 で拒否する。`--seed N` は `--versus` と同じく使える。
+- テスト: `tests_cpp/cpu_autoplay_test.cpp` で、人間の操作の反映、CPU 操作の従来どおりの進行、敗北後の停止（player 0 と player 1）、壁の移動と Hold の無視を確認する。
+- 未確認: 実際のキー入力による手動の操作感（SDL の窓での確認は行っていない。`--frames` のスモークのみ）。
 
 ### 未確認
 

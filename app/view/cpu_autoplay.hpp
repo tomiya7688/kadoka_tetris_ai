@@ -82,4 +82,18 @@ void advance_cpu_versus_frame(VersusSession& session, std::array<std::deque<runt
                               std::array<std::optional<std::uint64_t>, 2>& plan_lock_id,
                               CpuStrength strength = CpuStrength::Normal);
 
+// {
+//   責務: [advance_human_versus_frame: 人間対 CPU の表示の1フレーム分として、届いた人間の操作を player 0 へ順に適用し、CPU（player 1）の操作を1件適用してから VersusSession を1回進める。SDL に依存しない]
+//   処理: [1: player 0 がゲームオーバーなら人間の操作を無視する 2: 人間の操作を届いた順に1件ずつ apply_cpu_action で適用する（Hold は無視し、途中で敗北したら残りを捨てる） 3: player 1 は advance_cpu_player_once で操作を1件だけ適用する 4: session.advance を1回呼ぶ]
+//   引数: [session: 対戦セッション。player 0 と 1 の盤面を操作し、ロックの集計を進める / human_actions: このフレームに届いた人間の意味操作（届いた順）。変更しない / queue: プレイヤーごとの残り操作列。player 1 の分だけ更新する（player 0 の分は使わない） / plan_lock_id: プレイヤーごとに操作列を作った時のロック ID。player 1 の分だけ更新する / strength: CPU の強さ]
+//   戻り値: [なし]
+//   副作用: [session の盤面と集計が進む。queue[1] と plan_lock_id[1] が更新される。queue[0] と plan_lock_id[0] は変えない]
+//   エラー: [apply_cpu_action と cpu_versus_actions から伝播する std::invalid_argument。表示側へは伝えず、呼び出し元の例外として扱う]
+//   補足: [HeadlessRuntime は使わず、VersusSession の盤面へ直接適用する。人間対 CPU の表示（main_sdl.cpp の --versus-human）から呼ぶ]
+// }
+void advance_human_versus_frame(VersusSession& session, const std::vector<runtime::SemanticAction>& human_actions,
+                                std::array<std::deque<runtime::SemanticAction>, 2>& queue,
+                                std::array<std::optional<std::uint64_t>, 2>& plan_lock_id,
+                                CpuStrength strength = CpuStrength::Normal);
+
 } // namespace kadoka::tetris::view

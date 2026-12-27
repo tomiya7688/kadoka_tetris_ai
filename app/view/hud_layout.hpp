@@ -2,6 +2,8 @@
 
 #include "board_layout.hpp"
 
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace kadoka::tetris::view {
@@ -73,5 +75,16 @@ struct PixelRect {
 //   補足: [セグメントの太さは digit_size / 4（1以上）。描く図形は score_field_rect の矩形の内側に収まる。SDL に依存しない]
 // }
 [[nodiscard]] std::vector<PixelRect> score_digit_rects(int score, int digit_count, int digit_size, int origin_x, int origin_y);
+
+// {
+//   責務: [versus_winner_label: 対戦の勝者を表示する文字列へ変換する純関数]
+//   処理: [1: winner が無ければ空文字を返す 2: winner が 0 か 1 なら「P0 WIN」「P1 WIN」を返す 3: それ以外の値は例外にする]
+//   引数: [winner: 勝者のプレイヤー番号（0 または 1）。勝者が決まらないときは std::nullopt]
+//   戻り値: [「P0 WIN」または「P1 WIN」。勝者が決まらないとき（同時敗北と未決定の両方）は空文字]
+//   副作用: [なし]
+//   エラー: [winner が 0 か 1 以外の値のとき std::invalid_argument]
+//   補足: [同時敗北を「DRAW」と出さないため、引き分けは空文字で表す。SDL に依存しない]
+// }
+[[nodiscard]] std::string versus_winner_label(std::optional<int> winner);
 
 } // namespace kadoka::tetris::view

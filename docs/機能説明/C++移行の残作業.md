@@ -187,11 +187,17 @@
 | 既定値 | C++ 版の既定 | 確かめた資料と値 | 判定 | 採用と理由 |
 |--------|--------------|------------------|------|------------|
 | ロック遅延 | 30 tick（0.5 秒） | Guideline は 0.5 秒（[tetris.wiki](https://tetris.wiki/Tetris_Guideline)）。TETR.IO は既定 500 ms で、接地・移動・回転・出現でリセットされる（[TETR.IO Wiki](https://tetrio.wiki.gg/wiki/Gravity)） | 一致（2 件） | C++ の 30 を維持する。2 つの資料と一致するため |
-| リセット上限 | 15 回 | Guideline は移動・回転のリセットを 15 回までとする（[tetris.wiki](https://tetris.wiki/Tetris_Guideline)）。TETR.IO は上限の記載が無い | 一致（Guideline）。TETR.IO は未確認 | C++ の 15 を維持する。Guideline と一致し、TETR.IO の上限は資料で確認できないため |
-| 落下間隔 | 30 tick（0.5 秒/行） | Guideline は落下速度がレベルで決まる。レベル 1 は 1/60 G（約 60 tick/行）、レベル 4 は 0.035256 G（約 28.4 tick/行）（[Hard Drop Wiki の Tetris Worlds 節](https://harddrop.com/wiki/Tetris_Worlds)）。TETR.IO は単位が G（1 tick に 1 行 = 1G）で、既定の数値は記載が無い（[TETR.IO Wiki](https://tetrio.wiki.gg/wiki/Gravity)） | 不一致（Guideline のレベル 1 と一致しない）。TETR.IO は未確認 | C++ の 30 を維持する。Guideline は速度がレベルで決まり、レベルを持たない C++ 版に単一の既定値として合わせる根拠が無いため。30 tick はレベル 3 と 4 の間に当たる。レベルを導入する時に決め直す |
+| リセット上限 | 15 回 | Guideline は移動・回転のリセットを 15 回までとする（[tetris.wiki](https://tetris.wiki/Tetris_Guideline)）。TETR.IO Wiki の Mechanics（[TETR.IO Wiki](https://tetrio.wiki.gg/wiki/Mechanics)、2026-12-27 確認）は、ロック遅延を出現・移動・回転でリセットすると書くが、回数の上限は書いていない（上限が無いとも書いていない） | 一致（Guideline）。TETR.IO は未確認（上限の記載なし） | C++ の 15 を維持する。Guideline と一致する。TETR.IO の上限は、2026-12-27 に探した資料では確定できなかったため未確認のまま |
+| 落下間隔 | 30 tick（0.5 秒/行） | Guideline は落下速度がレベルで決まる。レベル 1 は 1/60 G（約 60 tick/行）、レベル 4 は 0.035256 G（約 28.4 tick/行）（[Hard Drop Wiki の Tetris Worlds 節](https://harddrop.com/wiki/Tetris_Worlds)）。TETR.IO は単位が G（1G = 1 tick に 1 行）と記載するが、既定の G 値は記載が無い（[TETR.IO Wiki の Mechanics](https://tetrio.wiki.gg/wiki/Mechanics)、2026-12-27 確認。Gravity のページは Mechanics へ転送される）。Custom 節も既定を「Marathon 相当」とだけ書き、数値は無い | 不一致（Guideline のレベル 1 と一致しない）。TETR.IO は未確認（既定の G 値の資料なし） | C++ の 30 を維持する。Guideline は速度がレベルで決まり、レベルを持たない C++ 版に単一の既定値として合わせる根拠が無いため。30 tick はレベル 3 と 4 の間に当たる。レベルを導入する時に決め直す |
 
 - 確かめた値: 3 件（ロック遅延、リセット上限、落下間隔）。一致は 2 件（ロック遅延の 2 資料、リセット上限の Guideline）、不一致は 1 件（落下間隔）。
 - 未確認: 2 件（TETR.IO の落下間隔の数値、TETR.IO のリセット上限）。
+- 2026-12-27 の再調査: 確定できた項目は 0 件で、2 件とも未確認のまま。調べた資料は次のとおり（いずれもテキストで読めた。画像のみの資料は無い）。
+  - [TETR.IO Wiki の Mechanics](https://tetrio.wiki.gg/wiki/Mechanics)（Gravity と Lock Delay の節。Gravity の URL は本ページへ転送される）: 単位 G と 500 ms のロック遅延を記載。既定の G 値とリセット上限の数は記載なし。
+  - [TETR.IO Wiki の Custom](https://tetrio.wiki.gg/wiki/Custom): 既定は Marathon 相当とだけ記載。数値なし。
+  - TETR.IO Wiki の検索（「lock reset gravity」「reset limit」「infinite lock」「gravity default」「immobile」）: 該当の数値を含むページは見つからず。
+  - [Tetris Guideline（tetris.wiki）](https://tetris.wiki/Tetris_Guideline): Guideline の 15 回の上限を再確認。TETR.IO の数値は含まない。
+  - 未取得: TETR.IO の公式な仕様文書（開発元の公開資料）は見つからず、取得もできなかった。
 - 出典の資料はいずれもコミュニティの Wiki である。公式文書で再確認するまでは「資料で確認した」値として扱う。
 - 本節の既定値は変更しない。コードとテストは変えない。
 

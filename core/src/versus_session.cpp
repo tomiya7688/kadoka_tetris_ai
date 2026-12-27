@@ -106,6 +106,29 @@ std::optional<int> VersusSession::winner() const {
     return first_over ? 1 : 0;
 }
 
+VersusSession::MatchResult VersusSession::outcome(int max_pieces_per_player) const {
+    if (max_pieces_per_player < 1) {
+        throw std::invalid_argument("max_pieces_per_player must be positive");
+    }
+
+    // 片方だけの game over は勝者、両方の game over は同時敗北として引き分けにする。
+    const bool first_over = games_[0].game_over();
+    const bool second_over = games_[1].game_over();
+    if (first_over != second_over) {
+        return MatchResult{MatchStatus::winner, first_over ? 1 : 0};
+    }
+    if (first_over) {
+        return MatchResult{MatchStatus::draw, std::nullopt};
+    }
+
+    // 両者が配置上限に達した時点で、勝敗は決まらないまま終わるため引き分けとする。
+    const auto limit = static_cast<std::uint64_t>(max_pieces_per_player);
+    if (games_[0].pieces_locked() >= limit && games_[1].pieces_locked() >= limit) {
+        return MatchResult{MatchStatus::draw, std::nullopt};
+    }
+    return MatchResult{MatchStatus::undecided, std::nullopt};
+}
+
 void VersusSession::apply_pending_garbage(int player) {
     const std::size_t index = checked_player(player);
     const int amount = results_[index].incoming_garbage;

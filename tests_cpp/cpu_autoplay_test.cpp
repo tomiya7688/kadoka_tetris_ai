@@ -80,6 +80,23 @@ void advance_rig(FrameRig& rig) {
 
 /*
 {
+  "責務": { "advance_human_rig": "FrameRig の1フレームを、人間の操作列と CPU の強さ既定値で進める（人間対 CPU の表示と同じ呼び出し）" },
+  "処理": ["advance_human_versus_frame を rig の状態と人間の操作列で1回呼ぶ"],
+  "引数": {
+    "rig": "進める対象の FrameRig（状態が変わる）",
+    "human_actions": "このフレームに届いた人間の意味操作（届いた順）"
+  },
+  "戻り値": { "なし": "状態の更新のみを行う" },
+  "副作用": { "rig": "盤面・操作列・計画ロック ID が1フレーム分変わる" },
+  "補足": ["テストで人間対 CPU の1フレームを繰り返すための薄いラッパー"]
+}
+*/
+void advance_human_rig(FrameRig& rig, const std::vector<SemanticAction>& human_actions) {
+    view::advance_human_versus_frame(rig.session, human_actions, rig.queue, rig.plan_lock_id);
+}
+
+/*
+{
   "責務": { "board_signature": "盤面の占有状態を行ごとに並べた数値列にし、盤面の一致を比べられるようにする" },
   "処理": ["全セルを上から順に走査し、占有なら 1、空なら 0 を並べる"],
   "引数": { "board": "調べる盤面。変更しない" },
@@ -201,6 +218,64 @@ int main() {
         assert(rig.queue[0].empty());
         assert(rig.session.game(0).pieces_locked() == locked_before);
         assert(rig.session.result(0).defeated);
+    }
+
+    // 人間の操作は player 0 の盤面に反映される（左移動で操作中のミノの x が1減り、CPU の操作は player 0 に入らない）
+    {
+        FrameRig rig = make_rig(7);
+        const int x_before = rig.session.game(0).active().x;
+        advance_human_rig(rig, {SemanticAction::MoveLeft});
+        assert(rig.session.game(0).active().x == x_before - 1);
+        assert(rig.queue[0].empty());
+        assert(!rig.plan_lock_id[0].has_value());
+        assert(rig.session.game(0).pieces_locked() == 0);
+    }
+
+    // 人間が操作しないフレームでも、CPU（player 1）の操作は従来どおり1件ずつ進み、player 0 の盤面は変わらない
+    {
+        FrameRig rig = make_rig(7);
+        const std::vector<SemanticAction> expected = view::cpu_versus_actions(rig.session, 1);
+        assert(expected.size() >= 2);
+        const std::vector<int> before = board_signature(rig.session.game(0).board());
+        advance_human_rig(rig, {});
+        assert(rig.queue[1].size() == expected.size() - 1);
+        assert(rig.queue[1].front() == expected[1]);
+        assert(rig.plan_lock_id[1].has_value());
+        assert(board_signature(rig.session.game(0).board()) == before);
+        assert(rig.session.game(0).pieces_locked() == 0);
+    }
+
+    // 置けない時の停止: 人間が敗北した後は、ハードドロップなどの操作を無視する（盤面と置いたミノ数が変わらず、敗北として検出される）
+    {
+        FrameRig rig = make_rig(7);
+        flood_to_game_over(rig.session, 0);
+        const std::uint64_t locked_before = rig.session.game(0).pieces_locked();
+        advance_human_rig(rig, {SemanticAction::HardDrop, SemanticAction::MoveLeft});
+        assert(rig.session.game(0).pieces_locked() == locked_before);
+        assert(rig.session.result(0).defeated);
+    }
+
+    // 置けない時の停止: CPU（player 1）が敗北していれば、CPU は操作列を捨てて何もしない。人間の操作は従来どおり反映される
+    {
+        FrameRig rig = make_rig(7);
+        flood_to_game_over(rig.session, 1);
+        const int x_before = rig.session.game(0).active().x;
+        advance_human_rig(rig, {SemanticAction::MoveLeft});
+        assert(rig.queue[1].empty());
+        assert(rig.session.game(0).active().x == x_before - 1);
+        assert(rig.session.result(1).defeated);
+    }
+
+    // 壁に当たる移動と、対戦で使わない Hold は無視され、例外にならず盤面も壊れない
+    {
+        FrameRig rig = make_rig(7);
+        std::vector<SemanticAction> pushes(20, SemanticAction::MoveLeft);
+        pushes.push_back(SemanticAction::Hold);
+        advance_human_rig(rig, pushes);
+        const int x_at_wall = rig.session.game(0).active().x;
+        advance_human_rig(rig, {SemanticAction::MoveLeft, SemanticAction::Hold});
+        assert(rig.session.game(0).active().x == x_at_wall);
+        assert(!rig.session.game(0).game_over());
     }
 
     return 0;

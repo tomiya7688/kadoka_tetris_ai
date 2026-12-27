@@ -339,6 +339,62 @@ int main() {
         assert(!session.winner().has_value());
     }
 
+    // 両者が配置上限に達すると、勝敗が決まらなくても引き分けになる（Python の上限到達と同じ）。
+    {
+        VersusSession session(GameState(7), GameState(8));
+        (void)session.game(0).hard_drop();
+        (void)session.game(0).hard_drop();
+        (void)session.game(1).hard_drop();
+        (void)session.game(1).hard_drop();
+        assert(!session.game(0).game_over());
+        assert(!session.game(1).game_over());
+        assert(session.game(0).pieces_locked() == 2);
+        assert(session.game(1).pieces_locked() == 2);
+
+        // 上限2では両者到達で引き分け。上限3ではまだ未決定。
+        const VersusSession::MatchResult at_limit = session.outcome(2);
+        assert(at_limit.status == VersusSession::MatchStatus::draw);
+        assert(!at_limit.winner.has_value());
+        const VersusSession::MatchResult before_limit = session.outcome(3);
+        assert(before_limit.status == VersusSession::MatchStatus::undecided);
+        assert(!before_limit.winner.has_value());
+        // 既存の winner() は変わらず、勝者なしを返す。
+        assert(!session.winner().has_value());
+    }
+
+    // 片方だけが game over なら、MatchResult の勝者はもう一方になる。
+    {
+        VersusSession session(GameState(1, 4, 4, 0), GameState(2, 4, 4, 0));
+        session.queue_attack(1, 5);
+        (void)session.game(0).hard_drop();
+        session.advance();
+
+        const VersusSession::MatchResult result = session.outcome(100);
+        assert(result.status == VersusSession::MatchStatus::winner);
+        assert(result.winner.has_value());
+        assert(*result.winner == 1);
+        assert(*session.winner() == *result.winner);
+    }
+
+    // 同時敗北は勝者なしの引き分けになり、winner() の nullopt と区別できる。
+    {
+        VersusSession session(GameState(3, 4, 4, 0), GameState(4, 4, 4, 0));
+        (void)session.game(0).add_garbage(std::vector<int>(5, 0));
+        (void)session.game(1).add_garbage(std::vector<int>(5, 0));
+        session.advance();
+
+        const VersusSession::MatchResult result = session.outcome(100);
+        assert(result.status == VersusSession::MatchStatus::draw);
+        assert(!result.winner.has_value());
+        assert(!session.winner().has_value());
+    }
+
+    // 上限が1未満の outcome は std::invalid_argument で拒否する。
+    {
+        VersusSession session(GameState(1), GameState(2));
+        assert(throws_invalid_argument([&] { (void)session.outcome(0); }));
+    }
+
     // 不正な入力は std::invalid_argument で拒否する。
     {
         VersusSession session(GameState(1), GameState(2));

@@ -167,6 +167,32 @@ static bool has_versus_flag(int argc, char* argv[]) {
 
 /*
 {
+  "責務": "コマンドライン引数に --versus-human があるかを調べ、人間（player 0）対 CPU（player 1）の対戦表示にするかを決める",
+  "処理": [
+    "引数列を先頭から走査し、--versus-human と完全一致する要素があれば真を返す",
+    "見つからなければ偽を返す"
+  ],
+  "引数": {
+    "argc": "引数の個数",
+    "argv": "引数文字列の配列（argv[0] はプログラム名）"
+  },
+  "戻り値": "--versus-human が指定されていれば true、無ければ false",
+  "副作用": "なし。引数を変更しない",
+  "エラー": "なし。--versus-human には値を取らず、余分な値は無視する",
+  "補足": "指定時は player 0 をキー入力（input.json の割当）で動かし、player 1 を CPU が動かす。--versus と --cpu とは併用できない（main で終了コード 2）"
+}
+*/
+static bool has_versus_human_flag(int argc, char* argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--versus-human") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*
+{
   "責務": "コマンドライン引数 --seed N を解析し、対戦表示の乱数 seed を決める",
   "処理": [
     "既定値 1 を out_seed に入れる",
@@ -269,6 +295,30 @@ static void advance_versus_frame(kadoka::tetris::VersusSession& session, VersusC
 
 /*
 {
+  "責務": "人間対 CPU の対戦表示の1フレームを進める。届いた人間の操作を player 0 へ適用し、player 1 は CPU が動かす",
+  "処理": [
+    "view::advance_human_versus_frame に、このフレームに届いた操作列と CPU の残り操作列を渡す",
+    "CPU の強さは kVersusStrength（既定の easy）を使う"
+  ],
+  "引数": {
+    "session": "対戦セッション。両プレイヤーの盤面を更新する",
+    "human_actions": "このフレームに届いた人間の意味操作（届いた順）",
+    "cpu": "CPU（player 1）の残り操作列と計画ロック ID。呼び出しごとに更新する"
+  },
+  "戻り値": "なし",
+  "副作用": "session と cpu が1フレーム分変わる",
+  "エラー": "view 側から伝播する std::invalid_argument は呼び出し元の例外として扱う",
+  "補足": "HeadlessRuntime は使わない（VersusSession を直接操作する）"
+}
+*/
+static void advance_human_frame(kadoka::tetris::VersusSession& session,
+                                const std::vector<rt::SemanticAction>& human_actions, VersusCpuState& cpu) {
+    kadoka::tetris::view::advance_human_versus_frame(session, human_actions, cpu.queue, cpu.plan_lock_id,
+                                                     kVersusStrength);
+}
+
+/*
+{
   "責務": "対戦表示の1フレームを描く。左に自分の盤面、右上に縮小した相手の固定セルを描く",
   "処理": [
     "背景を黒でクリアする",
@@ -353,6 +403,7 @@ static void draw_versus_frame(SDL_Renderer* renderer, const kadoka::tetris::Vers
     "イベントを処理し、P キーで一時停止と再開を切り替える（停止中は advance を呼ばない）",
     "ロックが新しく確定したら、その消去の得点を単独モードの得点として積算し、消去行数を累計へ加える（同じロックは1回だけ数える）",
     "累計の消去行数から solo_level_for_lines でレベルを求め、得点と残ライン数の間の欄に描く",
+    "--versus のとき、勝者が最初に決まったフレームで勝者の文字列（P0 WIN など）をウィンドウのタイトルへ1回だけ出す（同時敗北は何も出さない）",
     "SDL_QUIT か指定フレーム数に達するまで画面を黒でクリアして表示する（ゲームオーバー時は盤面に帯を重ねる）",
     "作成したレンダラ・ウィンドウを破棄し、SDL_Quit を呼ぶ"
   ],
@@ -371,9 +422,14 @@ int main(int argc, char* argv[]) {
     if (!parse_frame_limit(argc, argv, &frame_limit)) {
         return 2;
     }
-    // --seed を解析する（--versus のときだけ使う）。不正なら非 0 で終了する
+    // --seed を解析する（--versus と --versus-human のときだけ使う）。不正なら非 0 で終了する
     std::uint64_t versus_seed = 1;
     if (!parse_versus_seed(argc, argv, &versus_seed)) {
+        return 2;
+    }
+    // --versus-human は --versus と併用できない（対戦の種類が決まらないため）。--cpu とも併用できない（player 0 が二重に操作されるため）
+    if (has_versus_human_flag(argc, argv) && (has_versus_flag(argc, argv) || has_cpu_flag(argc, argv))) {
+        std::fprintf(stderr, "--versus-human は --versus および --cpu と同時に指定できません\n");
         return 2;
     }
 
@@ -464,9 +520,15 @@ int main(int argc, char* argv[]) {
     const bool cpu_enabled = has_cpu_flag(argc, argv);
     // --versus のとき CPU 対 CPU の対戦を表示する。VersusSession は seed と seed + 1000 の盤面で作る（ベンチ CLI と同じ規則）
     const bool versus_enabled = has_versus_flag(argc, argv);
+    // --versus-human のとき人間（player 0）対 CPU（player 1）の対戦を表示する。盤面の作り方は --versus と同じ
+    const bool versus_human_enabled = has_versus_human_flag(argc, argv);
     std::optional<kadoka::tetris::VersusSession> versus_session;
     VersusCpuState versus_cpu{};
-    if (versus_enabled) {
+    // 1フレームに届いた人間の意味操作（届いた順）。フレームの処理で player 0 へ適用してから空にする
+    std::vector<rt::SemanticAction> human_actions;
+    // 対戦の勝者。最初に勝者が決まったフレームの値を保持し、同時敗北や未決定の間は空のまま
+    std::optional<int> versus_winner;
+    if (versus_enabled || versus_human_enabled) {
         versus_session.emplace(kadoka::tetris::GameState(versus_seed), kadoka::tetris::GameState(versus_seed + 1000),
                                versus_seed);
     }
@@ -492,7 +554,10 @@ int main(int argc, char* argv[]) {
                 } else if (!paused && !cpu_enabled && !versus_enabled) {
                     const auto action = player0_keys.has_value() ? rt::action_for_config_key(*player0_keys, name)
                                                                  : rt::action_for_key(0, name);
-                    if (action.has_value()) {
+                    if (action.has_value() && versus_human_enabled) {
+                        // 人間対 CPU では、届いた順に溜めて、フレームの処理で VersusSession へ適用する
+                        human_actions.push_back(*action);
+                    } else if (action.has_value()) {
                         runtime.submit({0, runtime.current_tick(), sequence++, *action});
                     }
                 }
@@ -505,7 +570,21 @@ int main(int argc, char* argv[]) {
         // --versus のときは対戦の表示だけを行う。単独の盤面・HUD の処理と描画は通さない
         if (versus_session.has_value()) {
             if (!paused) {
-                advance_versus_frame(*versus_session, versus_cpu);
+                if (versus_human_enabled) {
+                    advance_human_frame(*versus_session, human_actions, versus_cpu);
+                } else {
+                    advance_versus_frame(*versus_session, versus_cpu);
+                }
+            }
+            // 一時停止中に溜まった操作は捨てる（届いたフレームで使い切る）
+            human_actions.clear();
+            // 勝者が決まったフレームで1回だけ、勝者の文字列をウィンドウのタイトルへ出す（文字の描画は未実装のため）
+            if (!versus_winner.has_value()) {
+                versus_winner = versus_session->winner();
+                const std::string winner_label = kadoka::tetris::view::versus_winner_label(versus_winner);
+                if (!winner_label.empty()) {
+                    SDL_SetWindowTitle(window, ("kadoka tetris ai - " + winner_label).c_str());
+                }
             }
             draw_versus_frame(renderer, *versus_session, kVersusWindowWidth, kVersusWindowHeight);
             SDL_RenderPresent(renderer);

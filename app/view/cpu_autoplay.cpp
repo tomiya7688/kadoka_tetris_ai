@@ -158,34 +158,103 @@ void apply_cpu_action(GameState& game, runtime::SemanticAction action) {
 //   副作用: [session・queue・plan_lock_id が宣言側の説明どおりに変わる]
 //   エラー: [cpu_versus_actions・apply_cpu_action から伝播する std::invalid_argument]
 // }
+namespace {
+
+/*
+{
+  "責務": { "advance_cpu_player_once": "指定プレイヤーの CPU 操作を1件だけ適用する。敗北した盤面は操作列を捨てる" },
+  "処理": [
+    "ゲームオーバーなら操作列を捨てて戻る",
+    "最後のロック ID が計画と違えば cpu_versus_actions で操作列を作り直す",
+    "操作列の先頭を1件 apply_cpu_action で適用して取り除く"
+  ],
+  "引数": {
+    "session": "対戦セッション。指定プレイヤーの盤面を操作する",
+    "player": "CPU を動かすプレイヤー番号（0 または 1）",
+    "queue": "プレイヤーごとの残り操作列。指定プレイヤーの分だけ更新する",
+    "plan_lock_id": "プレイヤーごとに操作列を作った時のロック ID。指定プレイヤーの分だけ更新する",
+    "strength": "CPU の強さ"
+  },
+  "戻り値": { "なし": "状態の更新のみを行う" },
+  "副作用": { "session・queue・plan_lock_id": "指定プレイヤーの盤面と操作列が1件分変わる。session.advance は呼ばない" },
+  "エラー": { "伝播": "cpu_versus_actions と apply_cpu_action から std::invalid_argument が伝播する" },
+  "補足": ["呼び出し側が session.advance を1回だけ呼ぶ。advance_cpu_versus_frame と advance_human_versus_frame が共有する"]
+}
+*/
+void advance_cpu_player_once(VersusSession& session, int player, std::array<std::deque<runtime::SemanticAction>, 2>& queue,
+                             std::array<std::optional<std::uint64_t>, 2>& plan_lock_id, CpuStrength strength) {
+    GameState& game = session.game(player);
+    const auto index = static_cast<std::size_t>(player);
+    // 敗北した盤面は操作しない（残りの操作列も捨てる）
+    if (game.game_over()) {
+        queue[index].clear();
+        return;
+    }
+
+    // 新しいロックがあったら（新しいミノが出たら）、盤面から操作列を作り直す
+    const auto& last_lock = game.last_lock_event();
+    const std::uint64_t lock_id = last_lock.has_value() ? last_lock->lock_id : 0;
+    if (!plan_lock_id[index].has_value() || *plan_lock_id[index] != lock_id) {
+        const std::vector<runtime::SemanticAction> planned = cpu_versus_actions(session, player, strength);
+        queue[index].assign(planned.begin(), planned.end());
+        plan_lock_id[index] = lock_id;
+    }
+
+    // 操作列の先頭を1件だけ適用する
+    if (!queue[index].empty()) {
+        apply_cpu_action(game, queue[index].front());
+        queue[index].pop_front();
+    }
+}
+
+} // namespace
+
+// {
+//   責務: [advance_cpu_versus_frame の実装。両プレイヤーの CPU 操作を1件ずつ適用してから session.advance を1回呼ぶ]
+//   処理: [1: player 0 と 1 のそれぞれについて advance_cpu_player_once を呼ぶ 2: session.advance を1回呼ぶ]
+//   引数: [session・queue・plan_lock_id・strength は宣言側の説明と同じ]
+//   戻り値: [なし]
+//   副作用: [session・queue・plan_lock_id が宣言側の説明どおりに変わる]
+//   エラー: [advance_cpu_player_once から伝播する std::invalid_argument]
+// }
 void advance_cpu_versus_frame(VersusSession& session, std::array<std::deque<runtime::SemanticAction>, 2>& queue,
                               std::array<std::optional<std::uint64_t>, 2>& plan_lock_id, CpuStrength strength) {
     for (int player = 0; player < 2; ++player) {
-        GameState& game = session.game(player);
-        const auto index = static_cast<std::size_t>(player);
-        // 敗北した盤面は操作しない（残りの操作列も捨てる）
-        if (game.game_over()) {
-            queue[index].clear();
-            continue;
-        }
-
-        // 新しいロックがあったら（新しいミノが出たら）、盤面から操作列を作り直す
-        const auto& last_lock = game.last_lock_event();
-        const std::uint64_t lock_id = last_lock.has_value() ? last_lock->lock_id : 0;
-        if (!plan_lock_id[index].has_value() || *plan_lock_id[index] != lock_id) {
-            const std::vector<runtime::SemanticAction> planned = cpu_versus_actions(session, player, strength);
-            queue[index].assign(planned.begin(), planned.end());
-            plan_lock_id[index] = lock_id;
-        }
-
-        // 操作列の先頭を1件だけ適用する
-        if (!queue[index].empty()) {
-            apply_cpu_action(game, queue[index].front());
-            queue[index].pop_front();
-        }
+        advance_cpu_player_once(session, player, queue, plan_lock_id, strength);
     }
 
     // 両者の操作の後に1回だけ進め、新しいロックの集計と保留おじゃまの適用を行う
+    session.advance();
+}
+
+// {
+//   責務: [advance_human_versus_frame の実装。人間の操作を player 0 へ届いた順に適用し、player 1 の CPU 操作を1件適用してから session.advance を1回呼ぶ]
+//   処理: [1: player 0 がゲームオーバーなら以降の操作を捨てる 2: 届いた順に apply_cpu_action で適用し、Hold は無視する 3: player 1 は advance_cpu_player_once で1件適用する 4: session.advance を1回呼ぶ]
+//   引数: [session・human_actions・queue・plan_lock_id・strength は宣言側の説明と同じ]
+//   戻り値: [なし]
+//   副作用: [session・queue[1]・plan_lock_id[1] が宣言側の説明どおりに変わる]
+//   エラー: [apply_cpu_action と advance_cpu_player_once から伝播する std::invalid_argument]
+// }
+void advance_human_versus_frame(VersusSession& session, const std::vector<runtime::SemanticAction>& human_actions,
+                                std::array<std::deque<runtime::SemanticAction>, 2>& queue,
+                                std::array<std::optional<std::uint64_t>, 2>& plan_lock_id, CpuStrength strength) {
+    GameState& me = session.game(0);
+    for (const runtime::SemanticAction action : human_actions) {
+        // 敗北した後は、残りの人間の操作を無視する（盤面を変えない）
+        if (me.game_over()) {
+            break;
+        }
+        // 対戦では保有を使わないため、Hold は無視する
+        if (action == runtime::SemanticAction::Hold) {
+            continue;
+        }
+        apply_cpu_action(me, action);
+    }
+
+    // CPU（player 1）の操作を1件だけ適用する
+    advance_cpu_player_once(session, 1, queue, plan_lock_id, strength);
+
+    // 両者の操作の後に1回だけ進める
     session.advance();
 }
 

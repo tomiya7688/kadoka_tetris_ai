@@ -72,6 +72,34 @@ class VersusSession {
 
     /*
     {
+      "責務": { "MatchStatus": "対戦の結果を勝者・引き分け・未決定の3状態で表す" },
+      "列挙子": {
+        "undecided": "まだ勝敗も引き分けも決まっていない",
+        "winner": "片方だけが game over で、もう一方が勝者",
+        "draw": "同時敗北、または両者が配置上限に達した（引き分け）"
+      },
+      "補足": ["Python の _winner_player が None を返す場合のうち、上限到達と同時敗北を draw とする"]
+    }
+    */
+    enum class MatchStatus { undecided, winner, draw };
+
+    /*
+    {
+      "責務": { "MatchResult": "対戦の結果の状態と、勝者がいる場合の勝者番号を保持する" },
+      "フィールド": {
+        "status": "勝者・引き分け・未決定のいずれか",
+        "winner": "status が winner の時だけ勝者のプレイヤー番号（0 または 1）を持つ。それ以外は std::nullopt"
+      },
+      "補足": ["winner() の戻り値とは別の型で、既存の winner() の意味は変えない"]
+    }
+    */
+    struct MatchResult {
+        MatchStatus status{MatchStatus::undecided};
+        std::optional<int> winner{};
+    };
+
+    /*
+    {
       "責務": { "VersusSession::VersusSession": "2つの GameState と garbage_seed から対戦セッションを作る" },
       "処理": [
         "プレイヤー0と1の GameState を move で受け取る",
@@ -203,6 +231,29 @@ class VersusSession {
     }
     */
     [[nodiscard]] std::optional<int> winner() const;
+
+    /*
+    {
+      "責務": { "outcome": "game over と配置上限から、勝者・引き分け・未決定を判定する" },
+      "処理": [
+        "max_pieces_per_player が1未満なら例外を投げる",
+        "片方だけが game over なら、もう一方を勝者とする",
+        "両方 game over（同時敗北）なら引き分けとする",
+        "両方の pieces_locked が上限以上なら引き分けとする",
+        "それ以外は未決定とする"
+      ],
+      "引数": { "max_pieces_per_player": "各プレイヤーの配置上限（1以上）" },
+      "戻り値": { "result": "勝者・引き分け・未決定を表す MatchResult" },
+      "エラー": { "std::invalid_argument": "max_pieces_per_player が1未満" },
+      "副作用": { "なし": "状態を変更しない" },
+      "補足": [
+        "Python の _stop_reason と _winner_player の順序（KO、上限、未決定）に合わせる",
+        "時間切れ（tick 上限）はセッションが tick を数えないため、判定しない（呼び出し側の責務）",
+        "winner() は変えない。nullopt の意味（同時敗北と未決定）を区別したい時に使う"
+      ]
+    }
+    */
+    [[nodiscard]] MatchResult outcome(int max_pieces_per_player) const;
 
   private:
     /*

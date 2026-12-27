@@ -2,7 +2,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <stdexcept>
+#include <string>
 
 using kadoka::tetris::view::CellRect;
 using kadoka::tetris::view::PixelRect;
@@ -10,6 +12,7 @@ using kadoka::tetris::view::lines_bar_rects;
 using kadoka::tetris::view::score_digit_rects;
 using kadoka::tetris::view::level_field_rect;
 using kadoka::tetris::view::score_field_rect;
+using kadoka::tetris::view::versus_winner_label;
 
 namespace {
 
@@ -148,6 +151,16 @@ int main() {
     expect_score_invalid([] { (void)level_field_rect(0, 0, 0, 2); }, "レベル欄の digit_size=0 は例外であるべき");
     expect_score_invalid([] { (void)level_field_rect(0, 0, 10, 0); }, "レベル欄の digit_count=0 は例外であるべき");
     expect_score_invalid([] { (void)level_field_rect(0, 0, 10, 10); }, "レベル欄の digit_count=10 は例外であるべき");
+
+    // 勝者 P0 は「P0 WIN」を返す
+    check(versus_winner_label(0) == "P0 WIN", "勝者 0 は P0 WIN であるべき");
+    // 勝者 P1 は「P1 WIN」を返す
+    check(versus_winner_label(1) == "P1 WIN", "勝者 1 は P1 WIN であるべき");
+    // 勝者なし（同時敗北・未決定）は何も出さず、DRAW とも出さない
+    check(versus_winner_label(std::nullopt).empty(), "勝者なしは空文字であるべき");
+    // プレイヤー番号が 0 と 1 以外なら例外
+    expect_score_invalid([] { (void)versus_winner_label(2); }, "勝者 2 は例外であるべき");
+    expect_score_invalid([] { (void)versus_winner_label(-1); }, "勝者 -1 は例外であるべき");
 
     return 0;
 }
