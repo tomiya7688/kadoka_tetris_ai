@@ -88,6 +88,17 @@ struct PixelRect {
 [[nodiscard]] std::string versus_winner_label(std::optional<int> winner);
 
 // {
+//   責務: [versus_draw_label: 対戦が引き分け（上限到達）で決着したときの表示文字列を求める純関数]
+//   処理: [1: status_is_draw が偽なら空文字を返す 2: simultaneous_loss が真（同時敗北）なら空文字を返す 3: 「DRAW」を返す]
+//   引数: [status_is_draw: 対戦の結果が draw（MatchStatus::draw）かどうか / simultaneous_loss: 両者が game over（同時敗北）かどうか]
+//   戻り値: [「DRAW」。表示しないとき（draw でない、または同時敗北のとき）は空文字]
+//   副作用: [なし]
+//   エラー: [なし]
+//   補足: [同時敗北と未決定は表示しない（設計書の仕様）。時間切れ（tick 上限）はセッションが判定しないため、呼び出し側が別に扱う。SDL に依存しない]
+// }
+[[nodiscard]] std::string versus_draw_label(bool status_is_draw, bool simultaneous_loss);
+
+// {
 //   責務: [text_pixel_width: 文字列を5x7ビットマップで描いたときの幅（ピクセル）を求める純関数]
 //   処理: [1: pixel_size を検査する 2: 文字数が0なら0を返す 3: 文字数ぶんの字形幅（5画素）と字間（1画素）を並べた幅を返す]
 //   引数: [text: 文字列 / pixel_size: 1画素の一辺（ピクセル、1以上）]

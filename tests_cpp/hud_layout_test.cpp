@@ -17,6 +17,7 @@ using kadoka::tetris::view::score_digit_rects;
 using kadoka::tetris::view::level_field_rect;
 using kadoka::tetris::view::score_field_rect;
 using kadoka::tetris::view::versus_winner_label;
+using kadoka::tetris::view::versus_draw_label;
 using kadoka::tetris::view::bitmap_text_rects;
 using kadoka::tetris::view::text_pixel_width;
 using kadoka::tetris::view::BitmapGlyph;
@@ -170,6 +171,18 @@ int main() {
     // プレイヤー番号が 0 と 1 以外なら例外
     expect_score_invalid([] { (void)versus_winner_label(2); }, "勝者 2 は例外であるべき");
     expect_score_invalid([] { (void)versus_winner_label(-1); }, "勝者 -1 は例外であるべき");
+
+    // 引き分けで決着し同時敗北でなければ「DRAW」を返す
+    check(versus_draw_label(true, false) == "DRAW", "引き分けは DRAW であるべき");
+    // 同時敗北は引き分けでも DRAW と出さない
+    check(versus_draw_label(true, true).empty(), "同時敗北は空文字であるべき");
+    // 引き分けでなければ（勝者あり・未決定）何も出さない
+    check(versus_draw_label(false, false).empty(), "引き分けでなければ空文字であるべき");
+    // DRAW の字形 D・R・A・W が揃っていて、点灯画素の合計は 69 であるべき（D16 R18 A18 W17）
+    check(bitmap_font_glyph('D').has_value() && bitmap_font_glyph('R').has_value() &&
+              bitmap_font_glyph('A').has_value() && bitmap_font_glyph('W').has_value(),
+          "DRAW の字形 D・R・A・W は定義されているべき");
+    check(bitmap_text_rects("DRAW", 1, 0, 0).size() == 69, "DRAW の点灯画素は69であるべき");
 
     // 字形の点灯画素数が既知の文字は、その数と一致する（1 は10、0 は19、I は11、- は5、空白は0）
     check(bitmap_text_rects("1", 1, 0, 0).size() == 10, "字形 1 の点灯画素は10であるべき");

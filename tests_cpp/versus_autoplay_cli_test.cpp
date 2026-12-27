@@ -383,6 +383,89 @@ void test_help_mentions_versus(const std::string& binary, Tally& tally) {
     tally.expect(run.output.find("--versus") != std::string::npos, "使い方に --versus が含まれる");
 }
 
+/*
+{
+  "責務": { "test_max_ticks_limits_ticks_used": "--max-ticks 60 で、ticks_used が上限以下で、上限の値が max_ticks に出ることを確かめる" },
+  "処理": [
+    "--max-ticks 60 で実行し、終了コードが0であることを確かめる",
+    "max_ticks が指定値の60で出ることを確かめる",
+    "ticks_used が上限以下であることを確かめる。easy の行動間隔6は60の約数なので、ちょうど60になる"
+  ],
+  "引数": {
+    "binary": "CLI の実行ファイルのパス",
+    "tally": "検査の件数を数える対象"
+  },
+  "戻り値": { "なし": "戻り値はない" },
+  "副作用": { "プロセス": "CLI を1回起動する" },
+  "エラー": { "なし": "失敗は tally に記録する" }
+}
+*/
+void test_max_ticks_limits_ticks_used(const std::string& binary, Tally& tally) {
+    const CliResult run = run_cli(binary, {"--versus", "--strength", "easy", "--seed", "1", "--max-pieces", "100",
+                                           "--max-ticks", "60"});
+    tally.expect(run.exit_code == 0, "--max-ticks 60 で終了コードが0である");
+    tally.expect(find_int_value(run.output, "max_ticks") == std::optional<long long>(60),
+                 "max_ticks は指定値の60である");
+    const auto ticks = find_int_value(run.output, "ticks_used");
+    tally.expect(ticks.has_value() && *ticks >= 1 && *ticks <= 60, "ticks_used は1以上60以下である");
+    tally.expect(ticks == std::optional<long long>(60), "easy の行動間隔は60の約数なので、ticks_used は60になる");
+}
+
+/*
+{
+  "責務": { "test_max_ticks_null_by_default": "--max-ticks を省略した時、max_ticks が null で、ticks_used が出ることを確かめる" },
+  "処理": [
+    "--max-ticks を付けずに実行し、終了コードが0であることを確かめる",
+    "max_ticks が null であることを確かめる",
+    "ticks_used が1以上の整数として出ることを確かめる"
+  ],
+  "引数": {
+    "binary": "CLI の実行ファイルのパス",
+    "tally": "検査の件数を数える対象"
+  },
+  "戻り値": { "なし": "戻り値はない" },
+  "副作用": { "プロセス": "CLI を1回起動する" },
+  "エラー": { "なし": "失敗は tally に記録する" }
+}
+*/
+void test_max_ticks_null_by_default(const std::string& binary, Tally& tally) {
+    const CliResult run = run_cli(binary, {"--versus", "--strength", "easy", "--seed", "1", "--max-pieces", "100"});
+    tally.expect(run.exit_code == 0, "--max-ticks なしで終了コードが0である");
+    tally.expect(run.output.find("\"max_ticks\":null}") != std::string::npos, "max_ticks は null である");
+    const auto ticks = find_int_value(run.output, "ticks_used");
+    tally.expect(ticks.has_value() && *ticks >= 1, "ticks_used は1以上の整数である");
+}
+
+/*
+{
+  "責務": { "test_max_ticks_invalid_exit_two": "--max-ticks が0、負、不正、値の欠落の時、終了コード2と空の標準出力になることを確かめる" },
+  "処理": [
+    "0、文字列、値の欠落の各場合で --versus と一緒に実行する",
+    "どの場合も終了コードが2で、標準出力が空であることを確かめる"
+  ],
+  "引数": {
+    "binary": "CLI の実行ファイルのパス",
+    "tally": "検査の件数を数える対象"
+  },
+  "戻り値": { "なし": "戻り値はない" },
+  "副作用": { "プロセス": "CLI を不正な引数の数だけ起動する" },
+  "エラー": { "なし": "失敗は tally に記録する" }
+}
+*/
+void test_max_ticks_invalid_exit_two(const std::string& binary, Tally& tally) {
+    const std::vector<std::vector<std::string>> invalid_cases = {
+        {"--versus", "--max-ticks", "0"},
+        {"--versus", "--max-ticks", "x"},
+        {"--versus", "--max-ticks", "-1"},
+        {"--versus", "--max-ticks"},
+    };
+    for (const auto& args : invalid_cases) {
+        const CliResult run = run_cli(binary, args);
+        tally.expect(run.exit_code == 2, "--max-ticks の不正な値で終了コードが2になる: " + args.back());
+        tally.expect(run.output.empty(), "--max-ticks の不正な値では標準出力が空である: " + args.back());
+    }
+}
+
 } // namespace
 
 /*
@@ -409,6 +492,9 @@ int main(int argc, char** argv) {
     test_invalid_args_exit_two(binary, tally);
     test_existing_mode_unchanged(binary, tally);
     test_help_mentions_versus(binary, tally);
+    test_max_ticks_limits_ticks_used(binary, tally);
+    test_max_ticks_null_by_default(binary, tally);
+    test_max_ticks_invalid_exit_two(binary, tally);
 
     std::cout << "検査 " << tally.checks << " 件、失敗 " << tally.failures << " 件\n";
     return tally.failures == 0 ? 0 : 1;

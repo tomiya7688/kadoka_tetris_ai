@@ -144,11 +144,8 @@ bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, s
 }
 */
 std::optional<int> decide_versus_winner(bool lost0, bool lost1) noexcept {
-    // 片方だけが敗北した時に限り、もう片方を勝者とする
-    if (lost0 == lost1) {
-        return std::nullopt;
-    }
-    return lost0 ? 1 : 0;
+    // 勝敗の規則は core の decide_winner_by_defeat に一本化しており、ここは呼び出すだけにする
+    return kadoka::tetris::decide_winner_by_defeat(lost0, lost1);
 }
 
 /*
@@ -161,7 +158,7 @@ std::optional<int> decide_versus_winner(bool lost0, bool lost1) noexcept {
     "生存しているプレイヤーごとに、CPU の1手を進める（置ける候補が無ければ敗北とする）。総ピース数または経過 tick が上限に達したら、以降のプレイヤーは手を進めない",
     "VersusSession::advance でロックを集計し、保留おじゃまを適用する",
     "敗北状態から decide_versus_winner で勝者を決める。上限に達して両者生存なら引き分けになる",
-    "勝者・両者の攻撃量の合計・総ピース数を結果へ詰める"
+    "勝者・両者の攻撃量の合計・総ピース数・経過 tick を結果へ詰める"
   ],
   "引数": {
     "seed": "ミノ列と穴列を決める乱数の seed。同じ値なら同じ結果になる",
@@ -180,6 +177,7 @@ std::optional<int> decide_versus_winner(bool lost0, bool lost1) noexcept {
     "ホールドは扱わない",
     "総ピース数が上限に達した時点で、残りのプレイヤーは手を進めない（総ピース数は上限を超えない）",
     "tick 上限に達しても決着していなければ引き分けになる。tick 上限の時点で既に片方が敗北していれば、その勝者を返す",
+    "tick 上限は行動間隔の分だけ超えることがあり、ticks_used はその実際の値を返す",
     "同じ入力には常に同じ結果を返す"
   ]
 }
@@ -245,6 +243,7 @@ VersusAutoplayResult run_versus_autoplay(std::uint64_t seed, CpuStrength strengt
     result.winner = decide_versus_winner(lost(0), lost(1));
     result.total_pieces = static_cast<int>(total_pieces());
     result.outgoing_attack = {session.result(0).outgoing_attack, session.result(1).outgoing_attack};
+    result.ticks_used = elapsed_ticks();
     return result;
 }
 

@@ -96,14 +96,37 @@ void VersusSession::advance() {
     }
 }
 
-std::optional<int> VersusSession::winner() const {
-    // 片方だけが game over の時に、生存しているもう一方を勝者とする。
-    const bool first_over = games_[0].game_over();
-    const bool second_over = games_[1].game_over();
-    if (first_over == second_over) {
+/*
+{
+  "責務": { "decide_winner_by_defeat": "両プレイヤーの敗北状態から勝者を決める純関数。対戦の勝敗判定の唯一の定義" },
+  "処理": [
+    "両者が敗北、または両者が生存なら勝者なしとして std::nullopt を返す",
+    "片方だけが敗北した時は、もう片方のプレイヤー番号を返す"
+  ],
+  "引数": {
+    "lost0": "プレイヤー0が敗北（game over、または置ける候補が無い）したか",
+    "lost1": "プレイヤー1が敗北したか"
+  },
+  "戻り値": { "winner": "勝者のプレイヤー番号（0 または 1）。勝者が決まらない場合は std::nullopt" },
+  "副作用": { "なし": "状態を持たず、引数だけから求める" },
+  "エラー": { "なし": "例外を送出しない" },
+  "補足": [
+    "VersusSession::winner と outcome、runtime の decide_versus_winner はこの関数を呼ぶ",
+    "上限ピース数・tick 上限に達した時の判定は呼び出し側が行い、両者生存として渡す"
+  ]
+}
+*/
+std::optional<int> decide_winner_by_defeat(bool lost0, bool lost1) noexcept {
+    // 片方だけが敗北した時に限り、もう片方を勝者とする
+    if (lost0 == lost1) {
         return std::nullopt;
     }
-    return first_over ? 1 : 0;
+    return lost0 ? 1 : 0;
+}
+
+std::optional<int> VersusSession::winner() const {
+    // 片方だけが game over の時に、生存しているもう一方を勝者とする。判定は共通関数に任せる。
+    return decide_winner_by_defeat(games_[0].game_over(), games_[1].game_over());
 }
 
 VersusSession::MatchResult VersusSession::outcome(int max_pieces_per_player) const {
@@ -114,8 +137,9 @@ VersusSession::MatchResult VersusSession::outcome(int max_pieces_per_player) con
     // 片方だけの game over は勝者、両方の game over は同時敗北として引き分けにする。
     const bool first_over = games_[0].game_over();
     const bool second_over = games_[1].game_over();
-    if (first_over != second_over) {
-        return MatchResult{MatchStatus::winner, first_over ? 1 : 0};
+    const std::optional<int> decided = decide_winner_by_defeat(first_over, second_over);
+    if (decided.has_value()) {
+        return MatchResult{MatchStatus::winner, decided};
     }
     if (first_over) {
         return MatchResult{MatchStatus::draw, std::nullopt};

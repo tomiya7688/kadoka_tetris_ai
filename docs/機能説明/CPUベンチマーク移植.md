@@ -122,10 +122,11 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 ### C++ 版 CLI の `--versus`（対戦1局）
 
 - 要約: `kadoka_tetris_benchmark_cli --versus` は、同じ強さの CPU 2 人を [run_versus_autoplay](../../runtime/include/kadoka/tetris/runtime/versus_autoplay.hpp) で1局対戦させ、結果を JSON の1行で出す。
-- 指定: `--strength`（easy・normal・hard、既定 easy）、`--seed`（既定 1）、`--max-pieces`（既定 100、両者の総ピース数の上限）。`--games` とは同時に使えず、指定すると終了コード 2 になる。
-- 出力のキー（この順）: `versus_benchmark_schema_version`（値 1）、`mode`（値 `cpu-versus`）、`level`、`seed`、`max_pieces`、`winner`（勝者のプレイヤー番号 0 または 1。引き分けは `null`）、`total_pieces`（両者の配置数の合計）、`outgoing_attack`（添字がプレイヤー番号の攻撃量の配列）。
+- 指定: `--strength`（easy・normal・hard、既定 easy）、`--seed`（既定 1）、`--max-pieces`（既定 100、両者の総ピース数の上限）、`--max-ticks`（任意。正の整数。経過 tick の上限。省略時は無制限）。`--games` とは同時に使えず、指定すると終了コード 2 になる。`--max-ticks` の 0 や不正な値も終了コード 2 になる。
+- 出力のキー（この順）: `versus_benchmark_schema_version`（値 1）、`mode`（値 `cpu-versus`）、`level`、`seed`、`max_pieces`、`winner`（勝者のプレイヤー番号 0 または 1。引き分けは `null`）、`total_pieces`（両者の配置数の合計）、`outgoing_attack`（添字がプレイヤー番号の攻撃量の配列）、`ticks_used`（実際に進んだ経過 tick 数。両プレイヤーの行動時刻のうち大きい方。行動間隔の分だけ `max_ticks` を超えることがある）、`max_ticks`（指定された上限の整数。省略時は `null`）。
+- 版: `versus_benchmark_schema_version` は 1 のまま据え置く。理由: `ticks_used` と `max_ticks` は項目の追加だけで、既存の項目の型と意味は変わらないため。
 - 終了コード: 成功は 0、不正な引数は 2、実行時の例外は 1。
-- 検査: [versus_autoplay_cli_test.cpp](../../tests_cpp/versus_autoplay_cli_test.cpp) が、キーの有無、値の範囲、同じ引数での出力の一致、不正な引数の終了コード 2 を確かめる。
+- 検査: [versus_autoplay_cli_test.cpp](../../tests_cpp/versus_autoplay_cli_test.cpp) が、キーの有無、値の範囲、同じ引数での出力の一致、不正な引数の終了コード 2、`--max-ticks` の上限と `null` の既定値を確かめる。
 
 ## C++ 版で実装する範囲
 
@@ -253,6 +254,8 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 ## モンテカルロ移植の API
 
 旧版の `MonteCarloPlanner`（`src/tetris/ai/monte_carlo_planner.py`）を C++ へ移す API を1案に決めます。旧版の内容は、読んだ関数名を添えて記します。
+
+- 実装状況: 実装済み（`core/src/cpu_monte_carlo.cpp`、テスト `tests_cpp/monte_carlo_planner_test.cpp` の5件が合格）。同点の順序と旧版の `spawn_y` は未確認のまま。Hold は未対応。
 
 ### 旧版の入出力
 
@@ -420,3 +423,4 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 - 2026-12-24: C++ 版 CLI の `--versus` の仕様を「決定事項」に追加。対戦の未確認の点を更新。
 - 2026-12-27: `run_versus_autoplay` に tick 上限（`max_ticks`、既定は無制限）を追加した。上限に達して決着しなければ引き分けとする。
 - 2026-12-27: 対応表の「未確認」8 件を C++ テストの検証内容と照合した。確認済み 3 件（`test_reachable_placement_search.py`、`test_versus_cpu.py`、`test_garbage.py`）、未対応 1 件（`test_kadoka_ai.py`）、未確認のまま 1 件（`test_visible_attack_planner.py` の既定 planner）。残る 3 件は部分のまま、未対応の項目を備考に記した。
+- 2026-12-27: 対戦の勝敗判定を `kadoka::tetris::decide_winner_by_defeat`（core）へ統一した。`VersusSession::winner` と `outcome`、runtime の `decide_versus_winner` はこれを呼ぶ。挙動は変えない。

@@ -15,7 +15,8 @@ namespace kadoka::tetris::runtime {
   "フィールド": {
     "winner": "勝者のプレイヤー番号（0 または 1）。引き分けなら empty",
     "total_pieces": "両プレイヤーが置いたミノ数の合計",
-    "outgoing_attack": "プレイヤーごとに送った攻撃量の合計。添字はプレイヤー番号"
+    "outgoing_attack": "プレイヤーごとに送った攻撃量の合計。添字はプレイヤー番号",
+    "ticks_used": "実際に進んだ経過 tick 数（両プレイヤーの行動時刻のうち大きい方）。行動間隔の分だけ max_ticks を超えることがある"
   },
   "副作用": { "なし": "値を保持するだけで外部状態を変更しない" },
   "補足": [
@@ -28,6 +29,7 @@ struct VersusAutoplayResult {
     std::optional<int> winner{};
     int total_pieces{0};
     std::array<int, 2> outgoing_attack{};
+    std::uint64_t ticks_used{0};
 };
 
 /*
@@ -59,7 +61,7 @@ struct VersusAutoplayResult {
     "生存しているプレイヤーごとに、CPU の1手を進める（置ける候補が無ければ敗北とする）。総ピース数または経過 tick が上限に達したら、以降のプレイヤーは手を進めない",
     "VersusSession::advance でロックを集計し、保留おじゃまを適用する",
     "敗北状態から decide_versus_winner で勝者を決める。上限に達して両者生存なら引き分けになる",
-    "勝者・両者の攻撃量の合計・総ピース数を結果へ詰める"
+    "勝者・両者の攻撃量の合計・総ピース数・経過 tick を結果へ詰める"
   ],
   "引数": {
     "seed": "ミノ列と穴列を決める乱数の seed。同じ値なら同じ結果になる",
@@ -78,6 +80,7 @@ struct VersusAutoplayResult {
     "ホールドは扱わない",
     "総ピース数が上限に達した時点で、残りのプレイヤーは手を進めない（総ピース数は上限を超えない）",
     "tick 上限に達しても決着していなければ引き分けになる。tick 上限の時点で既に片方が敗北していれば、その勝者を返す",
+    "tick 上限は行動間隔の分だけ超えることがあり、ticks_used はその実際の値を返す",
     "同じ入力には常に同じ結果を返す"
   ]
 }

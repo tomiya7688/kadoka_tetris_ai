@@ -1,4 +1,5 @@
 #include "kadoka/tetris/runtime/versus_autoplay.hpp"
+#include "kadoka/tetris/versus_session.hpp"
 
 #include <array>
 #include <cstdint>
@@ -55,6 +56,30 @@ void test_winner_rule(int& failures) {
     check(!decide_versus_winner(true, true).has_value(), "both lost at once is a draw", failures);
     check(decide_versus_winner(true, false) == std::optional<int>(1), "player 0 lost so player 1 wins", failures);
     check(decide_versus_winner(false, true) == std::optional<int>(0), "player 1 lost so player 0 wins", failures);
+}
+
+// {
+//   責務: [test_rule_matches_core: runtime の decide_versus_winner が core の共通判定と同じ勝者を返すことを確認する]
+//   処理: [4通りの敗北の組み合わせで、decide_versus_winner と decide_winner_by_defeat の結果と期待値を比べる]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やすことがある]
+//   エラー: [例外を送出しない]
+//   補足: [判定の統一後も、旧の二重判定と同じ期待値になることを確かめる]
+// }
+void test_rule_matches_core(int& failures) {
+    const std::array<bool, 2> states{false, true};
+    for (const bool lost0 : states) {
+        for (const bool lost1 : states) {
+            const std::optional<int> runtime_winner = decide_versus_winner(lost0, lost1);
+            const std::optional<int> core_winner = kadoka::tetris::decide_winner_by_defeat(lost0, lost1);
+            check(runtime_winner == core_winner, "runtime and core winner rules agree", failures);
+        }
+    }
+    check(decide_versus_winner(false, false) == std::nullopt, "rule: both alive has no winner", failures);
+    check(decide_versus_winner(true, true) == std::nullopt, "rule: both lost has no winner", failures);
+    check(decide_versus_winner(true, false) == std::optional<int>(1), "rule: player 0 lost gives player 1", failures);
+    check(decide_versus_winner(false, true) == std::optional<int>(0), "rule: player 1 lost gives player 0", failures);
 }
 
 // {
@@ -236,6 +261,7 @@ void test_decisive_game(int& failures) {
 int main() {
     int failures = 0;
     test_winner_rule(failures);
+    test_rule_matches_core(failures);
     test_determinism(failures);
     test_piece_limit_draw(failures);
     test_piece_limit_bound(failures);

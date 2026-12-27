@@ -235,6 +235,25 @@ std::string versus_winner_label(std::optional<int> winner) {
 }
 
 // {
+//   責務: [versus_draw_label の実装。引き分けで決着し、同時敗北でないときだけ「DRAW」を返す]
+//   処理: [1: draw でなければ空文字を返す 2: 同時敗北なら空文字を返す 3: 「DRAW」を返す]
+//   引数: [status_is_draw・simultaneous_loss は宣言側の説明と同じ]
+//   戻り値: [「DRAW」または空文字]
+//   エラー: [なし]
+// }
+std::string versus_draw_label(bool status_is_draw, bool simultaneous_loss) {
+    // 引き分けで決着していないなら何も出さない
+    if (!status_is_draw) {
+        return std::string();
+    }
+    // 同時敗北は引き分けでも DRAW と出さない（設計書の仕様）
+    if (simultaneous_loss) {
+        return std::string();
+    }
+    return std::string("DRAW");
+}
+
+// {
 //   責務: [text_pixel_width の実装。字形の幅と字間から文字列の幅を求める]
 //   処理: [1: pixel_size を検査する 2: 文字数が0なら0を返す 3: 文字数 * 6 * pixel_size - pixel_size を返す]
 //   引数: [text・pixel_size は宣言側の説明と同じ]

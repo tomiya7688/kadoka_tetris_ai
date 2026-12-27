@@ -72,6 +72,23 @@ int main() {
         assert(parse_jsonl_action("hold").has_value());
     }
 
+    // parse_jsonl_action は前後の空白を含む操作名を拒否する（完全一致）
+    {
+        assert(!parse_jsonl_action(" hold").has_value());
+        assert(!parse_jsonl_action("hold ").has_value());
+    }
+
+    // parse_jsonl_request は大文字と前後の空白を含む action を unknown action として拒否する
+    {
+        const JsonlParseResult title = parse_jsonl_request(R"({"player":0,"action":"Hold"})");
+        assert(!title.ok);
+        assert(title.error == "unknown action");
+
+        const JsonlParseResult padded = parse_jsonl_request(R"({"player":0,"action":" hold "})");
+        assert(!padded.ok);
+        assert(padded.error == "unknown action");
+    }
+
     // player 欠落を拒否する
     {
         const JsonlParseResult result = parse_jsonl_request(R"({"action":"hold"})");

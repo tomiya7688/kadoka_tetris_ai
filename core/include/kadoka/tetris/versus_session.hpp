@@ -12,6 +12,28 @@ namespace kadoka::tetris {
 
 /*
 {
+  "責務": { "decide_winner_by_defeat": "両プレイヤーの敗北状態から勝者を決める純関数。対戦の勝敗判定の唯一の定義" },
+  "処理": [
+    "両者が敗北、または両者が生存なら勝者なしとして std::nullopt を返す",
+    "片方だけが敗北した時は、もう片方のプレイヤー番号を返す"
+  ],
+  "引数": {
+    "lost0": "プレイヤー0が敗北（game over、または置ける候補が無い）したか",
+    "lost1": "プレイヤー1が敗北したか"
+  },
+  "戻り値": { "winner": "勝者のプレイヤー番号（0 または 1）。勝者が決まらない場合は std::nullopt" },
+  "副作用": { "なし": "状態を持たず、引数だけから求める" },
+  "エラー": { "なし": "例外を送出しない" },
+  "補足": [
+    "VersusSession::winner と outcome、runtime の decide_versus_winner はこの関数を呼ぶ",
+    "上限ピース数・tick 上限に達した時の判定は呼び出し側が行い、両者生存として渡す"
+  ]
+}
+*/
+[[nodiscard]] std::optional<int> decide_winner_by_defeat(bool lost0, bool lost1) noexcept;
+
+/*
+{
   "責務": { "VersusSession": "2プレイヤー分の GameState を受け取り、ロックから攻撃を算出して相殺し、保留おじゃまを防御側へ適用する" },
   "フィールド": {
     "games_": "プレイヤー0と1の GameState",
