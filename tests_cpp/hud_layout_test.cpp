@@ -78,6 +78,20 @@ bool contains(const PixelRect& outer, const PixelRect& inner) {
            inner.y + inner.height <= outer.y + outer.height;
 }
 
+// {
+//   責務: [expect_text_inside_width: 文字列の点灯矩形がすべて描画領域の内側に収まることを確認する]
+//   処理: [1: text_pixel_width の幅と 7 * pixel_size の高さで領域を作る 2: bitmap_text_rects の各矩形が領域の内側かを検査する 3: 外に出る矩形があれば失敗で終了する]
+//   引数: [text: 描く文字列 / pixel_size: 1画素の一辺（ピクセル、1以上） / origin_x・origin_y: 文字列の左上（ピクセル） / message: 失敗時の表示]
+//   戻り値: [なし]
+//   副作用: [検査が失敗したとき標準エラーへ出力して終了する]
+// }
+void expect_text_inside_width(const std::string& text, int pixel_size, int origin_x, int origin_y, const char* message) {
+    const PixelRect area{origin_x, origin_y, text_pixel_width(text, pixel_size), 7 * pixel_size};
+    for (const PixelRect& rect : bitmap_text_rects(text, pixel_size, origin_x, origin_y)) {
+        check(contains(area, rect), message);
+    }
+}
+
 }  // namespace
 
 // {
@@ -239,6 +253,32 @@ int main() {
     // pixel_size が1未満なら std::invalid_argument を投げる
     expect_score_invalid([] { (void)text_pixel_width("A", 0); }, "text_pixel_width の pixel_size=0 は例外であるべき");
     expect_score_invalid([] { (void)bitmap_text_rects("A", 0, 0, 0); }, "bitmap_text_rects の pixel_size=0 は例外であるべき");
+
+    // 文字列の矩形が描画領域の外に出ないことを確認する（100, 50 を左上にして検査する）
+    // A-Z は pixel_size 1 と 3 の両方で幅の内側に収まる
+    expect_text_inside_width("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 1, 100, 50, "A-Z（pixel_size=1）の矩形は幅の外に出ないべき");
+    expect_text_inside_width("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 3, 100, 50, "A-Z（pixel_size=3）の矩形は幅の外に出ないべき");
+    // 0-9 は幅の内側に収まる
+    expect_text_inside_width("0123456789", 2, 100, 50, "0-9 の矩形は幅の外に出ないべき");
+    // 空白と記号（! - . :）は幅の内側に収まる
+    expect_text_inside_width("   !-.:  ", 2, 100, 50, "空白と記号の矩形は幅の外に出ないべき");
+    // 未定義の文字（小文字と ?）を混ぜても、描く矩形は幅の内側に収まる
+    expect_text_inside_width("a?B9-", 3, 100, 50, "未定義の文字を含む矩形は幅の外に出ないべき");
+
+    // 空文字は幅0で、矩形を作らない
+    check(text_pixel_width("", 3) == 0, "空文字の幅は0であるべき（描画領域）");
+    check(bitmap_text_rects("", 3, 100, 50).empty(), "空文字は矩形を作らないべき");
+    expect_text_inside_width("", 3, 100, 50, "空文字の矩形は幅の外に出ないべき");
+
+    // 1文字（A と 8）は幅 5 * pixel_size で、矩形はその内側に収まる
+    check(text_pixel_width("A", 2) == 10, "1文字 A を pixel_size=2 で描く幅は10であるべき");
+    expect_text_inside_width("A", 2, 100, 50, "1文字 A の矩形は幅の外に出ないべき");
+    expect_text_inside_width("8", 4, 100, 50, "1文字 8 の矩形は幅の外に出ないべき");
+
+    // 長い文字列（幅が400を超える）でも、すべての矩形は幅の内側に収まる
+    const std::string long_text = "THE QUICK BROWN FOX 0123456789 -.!:ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ";
+    check(text_pixel_width(long_text, 2) > 400, "長い文字列の幅は400を超えるべき");
+    expect_text_inside_width(long_text, 2, 100, 50, "長い文字列の矩形は幅の外に出ないべき");
 
     return 0;
 }

@@ -123,7 +123,7 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 
 - 要約: `kadoka_tetris_benchmark_cli --versus` は、同じ強さの CPU 2 人を [run_versus_autoplay](../../runtime/include/kadoka/tetris/runtime/versus_autoplay.hpp) で1局対戦させ、結果を JSON の1行で出す。
 - 指定: `--strength`（easy・normal・hard、既定 easy）、`--seed`（既定 1）、`--max-pieces`（既定 100、両者の総ピース数の上限）、`--max-ticks`（任意。正の整数。経過 tick の上限。省略時は無制限）。`--games` とは同時に使えず、指定すると終了コード 2 になる。`--max-ticks` の 0 や不正な値も終了コード 2 になる。
-- 出力のキー（この順）: `versus_benchmark_schema_version`（値 1）、`mode`（値 `cpu-versus`）、`level`、`seed`、`max_pieces`、`winner`（勝者のプレイヤー番号 0 または 1。引き分けは `null`）、`total_pieces`（両者の配置数の合計）、`outgoing_attack`（添字がプレイヤー番号の攻撃量の配列）、`ticks_used`（実際に進んだ経過 tick 数。両プレイヤーの行動時刻のうち大きい方。行動間隔の分だけ `max_ticks` を超えることがある）、`max_ticks`（指定された上限の整数。省略時は `null`）。
+- 出力のキー（この順）: `versus_benchmark_schema_version`（値 1）、`mode`（値 `cpu-versus`）、`level`、`seed`、`max_pieces`、`winner`（勝者のプレイヤー番号 0 または 1。引き分けは `null`）、`total_pieces`（両者の配置数の合計）、`outgoing_attack`（添字がプレイヤー番号の攻撃量の配列）、`ticks_used`（実際に進んだ経過 tick 数。両プレイヤーの行動時刻のうち大きい方。行動の終わり時刻（行動時刻＋行動間隔）が `max_ticks` を超える行動は始めないため、`max_ticks` を超えない）、`max_ticks`（指定された上限の整数。省略時は `null`）。
 - 版: `versus_benchmark_schema_version` は 1 のまま据え置く。理由: `ticks_used` と `max_ticks` は項目の追加だけで、既存の項目の型と意味は変わらないため。
 - 終了コード: 成功は 0、不正な引数は 2、実行時の例外は 1。
 - 検査: [versus_autoplay_cli_test.cpp](../../tests_cpp/versus_autoplay_cli_test.cpp) が、キーの有無、値の範囲、同じ引数での出力の一致、不正な引数の終了コード 2、`--max-ticks` の上限と `null` の既定値を確かめる。
@@ -319,9 +319,9 @@ struct MonteCarloSettings {
 
 ### 未確認
 
-- 旧版の `spawn_y` の値（`VisiblePlacementPlanner` の初期化を読んでいません）。
-- 旧版の `_drop_placements` の重複排除（`seen_shapes` は回転ごとの形で判定）と、C++ の `enumerate_hard_drop_placements` の「同じ最終セル集合は1つ」の規則が、同点の扱いで一致するか。`_drop_placements` の本体は読んでいません。
-- 旧版の `_reachable_placements` の列挙順と、C++ の `enumerate_reachable_placements` の（x, y, rotation）順の違いによる同点の扱い。
+- 旧版の `spawn_y` の値: 確定。旧版 `VisiblePlacementPlanner.__init__` の既定 `spawn_y=-2` を、`MonteCarloPlanner` が未指定のまま使う。`visible_board_observer.py` は状態の y から `hidden_rows` を引いて可視座標にするため、可視の -2 は状態の y=0 に当たり、C++ の y=0（`board.hpp` の「隠し行を含む上端を0」）と一致する（前提: 隠し行数 2。旧版の docstring の記述による）。ただし旧版は最終セルの y が負（隠し行）の配置を捨て（`_reachable_placements`、`_drop_placements`）、C++ の列挙は捨てないため、候補の集合は不一致。
+- 旧版の `_drop_placements` の重複排除と同点の扱い: 不一致。旧版は `seen_shapes` で回転ごとの形のタプル（順序を含む）を比べるため、O の回転 1〜3 も残り、同じセル集合が重複する（`ActivePiece.cells` の確認による）。C++ の `enumerate_hard_drop_placements` は最終セル集合で1つにする。同点で先の回転を残す点、ロールアウトの `sorted(reverse=True)`（旧）と `stable_sort`（C++）の入力順（回転 0〜3、x 昇順）は一致する。評価関数の同値性（旧 `evaluator.score` と C++ の `score_board` + 消去加点）は未確認。
+- 旧版の `_reachable_placements` の列挙順と同点の扱い: 不一致。旧版は BFS の発見順（`placements` 辞書の挿入順）で、キーは（セル集合、rotation % 4、last_rotation）。C++ は（x, y, rotation）の昇順で、キーはセル集合のみ。根の候補は厳密に高い時だけ更新するため、同点では旧版が先に発見した配置、C++ は（x, y, rotation）が最小の配置を残す。
 - 観測から `board`、`current`、`next` を取り出す手順。C++ の観測型は見つかっていません。
 - ロールアウト数を 10000 まで上げた時の実行時間。
 
@@ -363,7 +363,7 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 | `tests/test_attack.py` | 2 | 攻撃表（`test_clear_table_and_combo`）、相殺（`test_cancel`） | `tests_cpp/attack_rules_test.cpp`（`main`。責務コメントに「Python の攻撃表・相殺テストと同じ期待値」）。`assert` 約26件 | 対応済み | 同じ期待値で確認している |
 | `tests/test_game_state.py` | 2 | Hold（`test_hold_once_per_piece`）。移動と回転（`test_move_rotate_drop_locks`）は CPU の範囲外 | `tests_cpp/game_state_test.cpp`（`main` の hold 関連の `assert`、L29〜38） | 対応済み | Hold の1件だけを対象にする |
 | `tests/test_ai.py` | 2 | 旧版の `HeuristicEvaluator`（空盤面は 0、消去行を加点） | 対応する名前は無い。`tests_cpp/board_evaluator_test.cpp` は C++ の `BoardEvaluator` を対象にする | 未対応 | 旧版の評価器に当たる部品が C++ に無い |
-| `tests/test_kadoka_ai.py` | 5 | 速度倍率、seed による変動、平らな面の優先、`choose` の契約 | 対応する C++ テストは無い。`tests_cpp/lookahead_search_test.cpp` は先読みと `best_placement` の照合だけで、平らな面と seed の検証は grep（`flat`、`seed`）で見つからなかった。旧版の `KadokaPreferenceEvaluator` に当たる C++ の部品も無い | 未対応 | 速度倍率は画面寄りの仕様である。`choose` の契約にも対応する C++ の名前は無い |
+| `tests/test_kadoka_ai.py` | 5 | 速度倍率、seed による変動、平らな面の優先、`choose` の契約 | 対応する C++ テストは無い。`tests_cpp/lookahead_search_test.cpp` は先読みと `best_placement` の照合だけで、平らな面と seed の検証は grep（`flat`、`seed`）で見つからなかった。旧版の `KadokaPreferenceEvaluator` に当たる C++ の部品も無い | 除外 | 旧版の Kadoka 独自評価（`KadokaPreferenceEvaluator`、seed による変動）の仕様。C++ に移さない。理由は下の「kadoka_ai の判断」 |
 | `tests/test_monte_carlo_planner.py` | 3 | 同じ seed と観測で同じ手、NEXT の範囲で先読み、ロールアウト数の検証 | 無し | 未対応 | モンテカルロ探索は未着手（`docs/機能説明/C++移行の残作業.md` の R42） |
 | `tests/test_reachable_placement_search.py` | 5 | ミノ形状、O の左右の壁への到達、spawn の不正値、計画操作の再生、降下後の移動 | `tests_cpp/reachable_placement_test.cpp`（`main`。包含、盤面不変、出発点不正、順序）、`tests_cpp/cpu_reachable_search_test.cpp`（`main`。`best_placement_reachable`）、`tests_cpp/cpu_action_runner_test.cpp`（`placement_to_actions`） | 部分（検証名の確認済み） | 確認済み: O の壁への到達（`reachable_placement_test.cpp` の `main` で、全種類のハードドロップ候補が到達集合に含まれることを確かめた。O の両端を含む）。未確認: ミノ形状（旧版の `_piece_cells` と `ActivePiece::cells` の比較に当たる検証は見つからなかった）。未対応: 計画操作の再生（`cpu_action_runner_test.cpp` は盤面に適用して確かめていない）。 |
 | `tests/test_standard_cpu.py` | 7 | 探索強度のプロファイル、穴の罰、計画の共通操作、Hold の選択、空の Hold で NEXT を使う、行動間隔、共通入力ルータ経由の1手 | `tests_cpp/cpu_controller_test.cpp`（`test_easy_profile`、`test_hard_profile`、`test_hold_chosen_when_held_is_better`、`test_hold_empty_uses_next_front`）、`tests_cpp/cpu_action_runner_test.cpp`（行動間隔の tick の `assert`）、`tests_cpp/board_evaluator_test.cpp`（`main` の「one hole」「two holes」。穴 1 つと 2 つの期待値で、穴の減点を確かめる） | 部分 | Hold の選択と空の Hold は対応済み。入力ルータ経由の1手は、対応する C++ テストが無い |
@@ -388,6 +388,23 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 | 対応済み | 3 | `test_attack.py`、`test_game_state.py`（Hold）、`test_standard_cpu_config.py` |
 | 部分 | 10 | `test_reachable_placement_search.py`、`test_standard_cpu.py`、`test_visible_attack_planner.py`、`test_versus_cpu.py`、`test_combat_events.py`、`test_garbage.py`、`test_versus.py`、`test_cpu_benchmark.py`、`test_cpu_benchmark_combat_metrics.py`、`test_cpu_versus_benchmark.py` |
 | 未対応 | 5 | `test_ai.py`、`test_kadoka_ai.py`、`test_monte_carlo_planner.py`、`test_visible_versus_observation.py`、`test_cpu_weight_sweep.py` |
+
+### kadoka_ai の判断
+
+- 結論: 除外する。`tests/test_kadoka_ai.py` の5件は C++ に移さず、C++ の対応テストも作らない。対応表の状態は「除外」とする。
+- 旧版の中身（読んだ箇所）: `KadokaAI`（[kadoka_ai.py](../../src/tetris/ai/kadoka_ai.py)）は `PlacementPlanner` に `KadokaEvaluator` を渡すだけの包装である。`speed_multiplier`（既定 0.4）は `__init__` で保持するだけで、`choose` は `planner.choose` を呼ぶ。`src` の他の場所では参照されない。`KadokaEvaluator.score`（[kadoka_evaluator.py](../../src/tetris/ai/kadoka_evaluator.py)）は、基本評価の 0.35 倍、`KadokaPreferenceEvaluator.score`（[kadoka_preference.py](../../src/tetris/ai/kadoka_preference.py)、独自の重み 7 項目）、`_variation_score` の和である。変動は `_board_seed` の `zlib.crc32` で作る。
+- 比較:
+
+| 案 | 内容 | 移す場合に必要な単位 | 判定 |
+|----|------|----------------------|------|
+| 移す | 独自の重みの評価器を C++ に作り、crc32 の変動を再現する | 評価器（`KadokaPreferenceEvaluator` の 7 項目）、変動（crc32 の C++ 実装。旧版と同じ値にはならない）、`best_placement` への接続、テスト5件 | 不採用 |
+| 除外 | C++ に移さない。Kadoka の評価軸は Issue #9（キャラクターAI「かどか」）の設計で決める | なし | 採用 |
+
+- 理由（3 行）:
+  1. 5件の期待値（平らな面の優先、同じ盤面の変動の安定）は独自の重みと crc32 の変動に依存する。C++ の `BoardEvaluator` は標準 CPU の重みで動くため、同じ期待値は出ない。移すには評価軸の設計が要り、CPU 移植の範囲を超える。
+  2. 速度倍率は保持されるだけで、`choose` にも他の `src` にも使われない。移す振る舞いが無い。
+  3. `choose` の契約（最後の行動が `hard_drop`）は Kadoka 固有ではなく、標準の `PlacementPlanner` の契約である。
+- 再検討の条件: Issue #9 で Kadoka の評価軸が設計され、C++ の評価器として採用されたとき。その時点で「移す」の単位を作り直す。
 
 ### 次に書く C++ テスト
 

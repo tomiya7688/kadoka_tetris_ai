@@ -18,6 +18,17 @@ namespace kadoka::tetris::view {
 
 /*
 {
+  "責務": { "kVersusMaxPieces": "SDL の --versus で、各プレイヤーの配置上限（ピース数）の既定値を表す" },
+  "値": "100。ベンチ CLI（app/benchmark/main_benchmark.cpp の --max-pieces）の既定と同じ値",
+  "使い方": "main_sdl.cpp が VersusSession::outcome へ渡す。両者がこの数に達して決着しなければ DRAW になる",
+  "副作用": "なし。定数である",
+  "補足": ["値を変えるとベンチの既定とずれるため、両者を同時に変える", "上限到達の DRAW の判定はテスト（cpu_autoplay_test.cpp）で固定する"]
+}
+*/
+constexpr int kVersusMaxPieces = 100;
+
+/*
+{
   "責務": { "cpu_autoplay_actions": "盤面と操作中のミノから、CPU が次に行う操作列（意味操作の列）を純関数として返す。SDL に依存しない" },
   "処理": [
     "盤面の最大列高を求め、単独対戦の攻守状況（相手と妨害は 0）を作る",

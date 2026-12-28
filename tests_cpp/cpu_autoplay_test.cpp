@@ -136,6 +136,36 @@ void flood_to_game_over(VersusSession& session, int player) {
     assert(session.game(player).game_over());
 }
 
+/*
+{
+  "責務": { "run_cpu_until_piece_limit": "CPU 対 CPU の対戦を、両者の配置数が上限に達するまで1フレームずつ進める（SDL の --versus と同じ強さ）" },
+  "処理": [
+    "両者の操作列とロック ID を空で用意する",
+    "両者の配置数が上限に達するか、どちらかが game_over になるまで advance_cpu_versus_frame を呼ぶ",
+    "フレーム数に上限を置き、超えたらテストが失敗するよう assert する"
+  ],
+  "引数": {
+    "session": "対戦セッション。両者の盤面が進む",
+    "limit": "各プレイヤーの配置上限（ピース数）"
+  },
+  "戻り値": { "なし": "状態の更新のみを行う" },
+  "副作用": { "session": "両者の盤面・配置数・game_over が進む" },
+  "補足": ["CPU の操作は決定的なので、同じ seed なら毎回同じ結果になる", "途中で game_over になった場合は、呼び出し側のテストが失敗する（上限に達する前に負けない seed を使う）"]
+}
+*/
+void run_cpu_until_piece_limit(VersusSession& session, int limit) {
+    std::array<std::deque<SemanticAction>, 2> queue{};
+    std::array<std::optional<std::uint64_t>, 2> plan_lock_id{};
+    const auto reached = [&session, limit]() {
+        return static_cast<int>(session.game(0).pieces_locked()) >= limit &&
+               static_cast<int>(session.game(1).pieces_locked()) >= limit;
+    };
+    for (int frame = 0; frame < 200000 && !reached() && !session.game(0).game_over() && !session.game(1).game_over();
+         ++frame) {
+        view::advance_cpu_versus_frame(session, queue, plan_lock_id, CpuStrength::Easy);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -276,6 +306,31 @@ int main() {
         advance_human_rig(rig, {SemanticAction::MoveLeft, SemanticAction::Hold});
         assert(rig.session.game(0).active().x == x_at_wall);
         assert(!rig.session.game(0).game_over());
+    }
+
+    // 両者が配置上限（kVersusMaxPieces）に達し、同時に決着しなければ DRAW（引き分け）になる。上限の1つ先では未決定のまま
+    {
+        VersusSession session(GameState(2), GameState(1002), 2);
+        run_cpu_until_piece_limit(session, view::kVersusMaxPieces);
+        assert(!session.game(0).game_over());
+        assert(!session.game(1).game_over());
+        assert(static_cast<int>(session.game(0).pieces_locked()) >= view::kVersusMaxPieces);
+        assert(static_cast<int>(session.game(1).pieces_locked()) >= view::kVersusMaxPieces);
+        const VersusSession::MatchResult match = session.outcome(view::kVersusMaxPieces);
+        assert(match.status == VersusSession::MatchStatus::draw);
+        assert(!match.winner.has_value());
+        assert(session.outcome(view::kVersusMaxPieces + 1).status == VersusSession::MatchStatus::undecided);
+    }
+
+    // 上限に達した後に片方が KO になったら、引き分けではなく KO した側の負け（もう一方が勝者）になる
+    {
+        VersusSession session(GameState(2), GameState(1002), 2);
+        run_cpu_until_piece_limit(session, view::kVersusMaxPieces);
+        assert(!session.game(1).game_over());
+        flood_to_game_over(session, 1);
+        const VersusSession::MatchResult match = session.outcome(view::kVersusMaxPieces);
+        assert(match.status == VersusSession::MatchStatus::winner);
+        assert(match.winner.has_value() && *match.winner == 0);
     }
 
     return 0;

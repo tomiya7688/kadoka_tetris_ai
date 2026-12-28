@@ -172,12 +172,13 @@ void test_invalid_limit(int& failures) {
 //   戻り値: [なし]
 //   副作用: [failures を増やすことがある]
 //   エラー: [例外を送出しない]
-//   補足: [上限1は1手目の後に止まるため総ピース数は1になる。上限100は tick 上限で止まり、上限なしの134より少ない]
+//   補足: [上限1は行動の終わり時刻6が上限を超えるため1手も進まず総ピース数は0になる。上限100は tick 上限で止まり、上限なしの134より少ない]
 // }
 void test_tick_limit_draw(int& failures) {
     const VersusAutoplayResult one = run_versus_autoplay(2, CpuStrength::Easy, 1500, 1);
     check(!one.winner.has_value(), "tick limit 1 is a draw", failures);
-    check(one.total_pieces == 1, "tick limit 1 places exactly one piece", failures);
+    check(one.total_pieces == 0 && one.ticks_used == 0,
+          "tick limit 1 places no piece because the first action would end at tick 6", failures);
 
     const VersusAutoplayResult hundred = run_versus_autoplay(2, CpuStrength::Easy, 1500, 100);
     check(!hundred.winner.has_value(), "tick limit 100 is a draw", failures);
@@ -234,6 +235,59 @@ void test_default_matches_previous(int& failures) {
 }
 
 // {
+//   責務: [test_ticks_used_within_limit: 経過 tick が上限を超えないことを確認する]
+//   処理: [複数のシードと上限の組で対戦を実行し、ticks_used が上限以下になることを確認する]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やすことがある]
+//   エラー: [例外を送出しない]
+//   補足: [上限7は行動間隔6の途中なので、上限を超える手を始めずに止まる。旧実装では12になっていた]
+// }
+void test_ticks_used_within_limit(int& failures) {
+    constexpr std::array<std::uint64_t, 4> kLimits{7, 6, 13, 100};
+    for (std::uint64_t seed = 1; seed <= 3; ++seed) {
+        for (const std::uint64_t limit : kLimits) {
+            const VersusAutoplayResult result = run_versus_autoplay(seed, CpuStrength::Easy, 1500, limit);
+            check(result.ticks_used <= limit, "ticks_used stays within the tick limit", failures);
+        }
+    }
+    const VersusAutoplayResult seven = run_versus_autoplay(1, CpuStrength::Easy, 1500, 7);
+    check(seven.ticks_used == 6, "tick limit 7 stops at tick 6, before the next action would exceed it", failures);
+}
+
+// {
+//   責務: [test_tick_limit_reached_is_draw: 上限の時点で両者が生存していれば、上限で止まって引き分けになることを確認する]
+//   処理: [決着しない seed 2 を上限7で実行し、引き分け・総ピース数・経過 tick を確認する]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やすことがある]
+//   エラー: [例外を送出しない]
+//   補足: [両者とも1手目（tick 0 から6へ）の後、次の行動の終わり時刻12が上限7を超えるので止まる]
+// }
+void test_tick_limit_reached_is_draw(int& failures) {
+    const VersusAutoplayResult result = run_versus_autoplay(2, CpuStrength::Easy, 1500, 7);
+    check(!result.winner.has_value(), "tick limit reached with both alive is a draw", failures);
+    check(result.total_pieces == 2, "tick limit 7 places one action for each player", failures);
+    check(result.ticks_used == 6, "tick limit 7 reports ticks_used 6", failures);
+}
+
+// {
+//   責務: [test_limit_only_cuts_tail: 上限が行動の終わり時刻と一致する場合は、その手まで進むことを確認する]
+//   処理: [上限12の結果を、上限12と同じ tick で止まった途中経過と比べ、上限を超える手が増えないことを確認する]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やすことがある]
+//   エラー: [例外を送出しない]
+//   補足: [上限12なら両者が2手ずつ進めるので、総ピース数は4になる。上限を超える手は始めない]
+// }
+void test_limit_only_cuts_tail(int& failures) {
+    const VersusAutoplayResult result = run_versus_autoplay(2, CpuStrength::Easy, 1500, 12);
+    check(!result.winner.has_value(), "tick limit 12 with both alive is a draw", failures);
+    check(result.total_pieces == 4, "tick limit 12 lets each player act twice", failures);
+    check(result.ticks_used == 12, "tick limit 12 reports ticks_used 12", failures);
+}
+
+// {
 //   責務: [test_decisive_game: 上限が大きい対戦で決着がつく局があり、その勝者が妥当な値になることを確認する]
 //   処理: [複数シードを順に実行し、勝者が付いた最初の局で勝者と総ピース数を確認する]
 //   引数: [failures: 失敗数の集計先]
@@ -270,6 +324,9 @@ int main() {
     test_tick_limit_draw(failures);
     test_loss_wins_under_tick_limit(failures);
     test_default_matches_previous(failures);
+    test_ticks_used_within_limit(failures);
+    test_tick_limit_reached_is_draw(failures);
+    test_limit_only_cuts_tail(failures);
     if (failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

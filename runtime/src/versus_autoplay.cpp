@@ -219,14 +219,23 @@ VersusAutoplayResult run_versus_autoplay(std::uint64_t seed, CpuStrength strengt
         return std::max(tick[0], tick[1]);
     };
 
+    // CPU の行動間隔は強さから決まる（decide_cpu も同じ値を使う）。行動の前に終わり時刻を求めるため先に読む
+    const auto interval = static_cast<std::uint64_t>(search_profile_for(strength).action_interval_ticks);
+    // 行動の終わり時刻（行動時刻 + 行動間隔）が tick 上限以内で、生存しているプレイヤーなら行動できる
+    const auto can_act = [&](int player) {
+        const auto index = static_cast<std::size_t>(player);
+        return !lost(player) && tick[index] + interval <= max_ticks;
+    };
+
     // どちらかが敗北するか、総ピース数または tick 上限に達するまで1手ずつ進める
-    while (!lost(0) && !lost(1) && total_pieces() < piece_limit && elapsed_ticks() < max_ticks) {
+    while (!lost(0) && !lost(1) && total_pieces() < piece_limit && (can_act(0) || can_act(1))) {
         for (int player = 0; player < 2; ++player) {
-            // 上限に達したら、以降のプレイヤーは手を進めない（総ピース数を上限以下、経過 tick を上限以下に保つ）
-            if (total_pieces() >= piece_limit || elapsed_ticks() >= max_ticks) {
+            // 総ピース数が上限に達したら、以降のプレイヤーは手を進めない
+            if (total_pieces() >= piece_limit) {
                 break;
             }
-            if (lost(player)) {
+            // 終わり時刻が tick 上限を超える行動は始めない（経過 tick を上限以下に保つ）
+            if (!can_act(player)) {
                 continue;
             }
             const auto index = static_cast<std::size_t>(player);

@@ -628,9 +628,8 @@ int main(int argc, char* argv[]) {
             }
             // 引き分け（上限到達）で決着したら DRAW を画面に出す。同時敗北と未決定は出さない
             if (winner_text.empty()) {
-                // 配置上限は未設定のため、上限は int の最大値とする（上限に達しないので上限による引き分けは起きない）
-                const int kNoPieceLimit = std::numeric_limits<int>::max();
-                const auto match = versus_session->outcome(kNoPieceLimit);
+                // 配置上限は view::kVersusMaxPieces（ベンチの既定と同じ 100）を使う。両者が上限に達して決着しなければ DRAW になる
+                const auto match = versus_session->outcome(kadoka::tetris::view::kVersusMaxPieces);
                 const bool simultaneous_loss = versus_session->game(0).game_over() && versus_session->game(1).game_over();
                 winner_text = kadoka::tetris::view::versus_draw_label(
                     match.status == kadoka::tetris::VersusSession::MatchStatus::draw, simultaneous_loss);
