@@ -65,6 +65,48 @@ class WorkStockTests(unittest.TestCase):
         self.assertEqual(work_stock.count_open_items(text), 1)
 
     # {
+    #   責務: [test_counts_done_items: 状態が「完了」で始まる行だけを数える]
+    #   処理: [完了と完了付きの行、未着手の行を含む表本文の完了件数を確認する]
+    #   引数: [self: テストインスタンス]
+    #   戻り値: [なし]
+    # }
+    def test_counts_done_items(self) -> None:
+        text = (
+            "| ID | 種別 | 状態 | 内容 | 依存 |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "| S01 | 実装 | 完了 | 項目A | なし |\n"
+            "| S02 | 実装 | 完了（tick 上限を追加） | 項目B | なし |\n"
+            "| S03 | 実装 | 未着手 | 項目C | なし |\n"
+            "| T04 | 実装 | 完了 | 別表の行 | なし |\n"
+        )
+        self.assertEqual(work_stock.count_done_items(text), 2)
+
+    # {
+    #   責務: [test_main_prints_done_count: main が完了した行の件数を出力に含め、終了コードを変えない]
+    #   処理: [一時の在庫表に完了 1 件と未着手 2 件を書き、標準出力と終了コードを確認する]
+    #   引数: [self: テストインスタンス]
+    #   戻り値: [なし]
+    # }
+    def test_main_prints_done_count(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            stock = Path(directory) / "WORK_STOCK.md"
+            stock.write_text(
+                "| S01 | 実装 | 完了 | 項目A | なし |\n"
+                "| S02 | 実装 | 未着手 | 項目B | なし |\n"
+                "| S03 | 実装 | 進行中 | 項目C | なし |\n",
+                encoding="utf-8",
+            )
+            out = StringIO()
+            with (
+                patch.object(work_stock, "STOCK_PATH", stock),
+                patch("sys.argv", ["work_stock.py", "--minimum", "2"]),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(StringIO()),
+            ):
+                self.assertEqual(work_stock.main(), 0)
+            self.assertIn("完了した行: 1 件", out.getvalue())
+
+    # {
     #   責務: [test_main_returns_2_without_stock: 在庫表が無い時に終了コード 2 を返す]
     #   処理: [存在しない一時パスを STOCK_PATH に設定して main を実行する]
     #   引数: [self: テストインスタンス]

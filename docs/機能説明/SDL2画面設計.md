@@ -142,7 +142,7 @@
 
 ### 要約
 
-- 目的: SDL2 版で、人間（player 0）が操作し、CPU（player 1）と対戦する表示の入力を決める。
+- 目的: SDL2 版で、人間（player 0）が操作し、CPU（player 1）と対戦する表示の入力を決める。実機で確かめる手順は [人間対CPU確認手順.md](人間対CPU確認手順.md) にまとめる。
 - 状態: 実装済み（`--versus-human`）。決定事項 1〜6 のとおり。CPU の強さは easy に固定し、`--versus-cpu-level` は未実装。
 - 結論: 人間は player 0 の割り当て（既定は矢印・`z`・`space`・`c`、`input.json` があればその値）で操作し、盤面の配置は `--versus` と同じにする。操作は `rt::SemanticAction` で表し、`VersusSession` に直接適用する（`HeadlessRuntime` は使わない）。CLI は `--versus-human` を新設する。
 - 根拠: 旧 Python 版の `--versus` と `--versus-cpu-level` は、player 0 を人間、player 1 を CPU にする組み合わせを既に持っています（`src/tetris/main.py` の `_run_versus`。`PygameVersusApp` は `cpu_strategy` を `VisibleVersusCpuController(1, ...)` に渡す）。この規則に合わせると、利用者が旧版と同じ手で遊べます。

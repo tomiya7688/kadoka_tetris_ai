@@ -101,7 +101,7 @@
 | R39 | CPU の Hold 判断 | 未確認（`src/tetris/ai/monte_carlo_planner.py` に Hold 候補があるが、CPU 本体の対応は未確認） | `cpu_controller.hpp`（`decide_cpu_with_hold`） | 部分 | 判断の仕様は [CPU_Hold判断.md](CPU_Hold判断.md)（提案）。ベンチマーク実行部は Hold を扱わない（`benchmark_runner.cpp` が例外を投げる） |
 | R40 | 標準 CPU の設定（重み、強さ、JSON 読込） | `src/tetris/cpu/standard_cpu_config.py`、`standard_cpu_profile.py` | `runtime/include/kadoka/tetris/runtime/cpu_config.hpp`、`cpu_weights.hpp`、`core/include/kadoka/tetris/search_profile.hpp` | 完了 | 探索の深さは easy 1 手、normal 2 手、hard 3 手 |
 | R41 | AI 実験の評価と計画（heuristic、kadoka 評価、preference、planner） | `src/tetris/ai/heuristic.py`、`kadoka_evaluator.py`、`kadoka_preference.py`、`planner.py` | 無し | 未確認 | 移植の要否は未確認。研究用として Python に残す可能性がある |
-| R42 | モンテカルロ探索 | `src/tetris/ai/monte_carlo_planner.py` | 無し | 未着手 | 仕様は [モンテカルロ探索.md](モンテカルロ探索.md)（提案） |
+| R42 | モンテカルロ探索 | `src/tetris/ai/monte_carlo_planner.py` | 無し | 部分 | 仕様は [モンテカルロ探索.md](モンテカルロ探索.md)（提案） |
 
 ### 入力・描画・設定
 
@@ -109,11 +109,11 @@
 |----|--------|----------------|--------------|------|------|
 | R43 | キー割当の設定（`input.json`、既定値、検証） | `src/tetris/input_config.py`、`src/tetris/adapters/keyboard_bindings.py` | `runtime/include/kadoka/tetris/runtime/input_config.hpp`、`input_file_loader.hpp`、`input_bindings.hpp` | 完了 | 既定値は 2 人分（14 件）。[配布入口の切替計画.md](配布入口の切替計画.md) で完了 |
 | R44 | キーボード入力（イベントの取得と操作への変換） | `src/tetris/adapters/keyboard.py`、`pygame_app.py`（`_submit_keyboard_events`） | `app/sdl/main_sdl.cpp`（`SDL_KEYDOWN`） | 部分 | player 0 だけを受け付ける。P キーで一時停止と再開 |
-| R45 | 対戦の入力（2 人分の割当と送信） | `src/tetris/adapters/pygame_versus_app.py`、`keyboard_bindings.py`（player 1） | 無し | 未着手 | C++ 版に対戦の入力経路が無い |
+| R45 | 対戦の入力（2 人分の割当と送信） | `src/tetris/adapters/pygame_versus_app.py`、`keyboard_bindings.py`（player 1） | 無し | 部分 | C++ 版に対戦の入力経路が無い |
 | R46 | 盤面と操作中のミノの描画 | `src/tetris/adapters/pygame_view.py` | `app/view/board_layout.hpp`、`board_layout.cpp`、`app/sdl/main_sdl.cpp` | 部分 | 最小ウィンドウ。隠し行は描かない |
 | R47 | HOLD と NEXT の表示 | `src/tetris/adapters/pygame_view.py`（`HOLD`、`NEXT`） | `app/view/hud_layout.cpp`（NEXT は先頭 1 個だけ、HOLD は無し） | 部分 | HOLD の表示が無い。NEXT は R10 と同じ制限 |
 | R48 | 得点、残ライン、レベルの HUD | 無し | `app/sdl/main_sdl.cpp`、`app/view/hud_layout.cpp` | 部分 | SDL 版は値を描く。一方で [配布入口の切替計画.md](配布入口の切替計画.md) はレベルの HUD を未完了と記録しており、食い違いは未確認 |
-| R49 | 対戦画面（2 人分の盤面、HOLD、攻撃表示） | `src/tetris/adapters/pygame_versus_view.py`、`pygame_versus_app.py` | 無し | 未着手 | R24 は完了済み。R45 に依存 |
+| R49 | 対戦画面（2 人分の盤面、HOLD、攻撃表示） | `src/tetris/adapters/pygame_versus_view.py`、`pygame_versus_app.py` | 無し | 部分 | R24 は完了済み。R45 に依存 |
 | R50 | CLI 引数（対戦、CPU、API、ベンチマークの指定） | `src/tetris/main.py`（`build_parser`） | `app/sdl/main_sdl.cpp`（`--frames` のみ）、`app/benchmark/main_benchmark.cpp`（`--strength` など） | 部分 | 旧版の指定の大半は C++ 版に無い |
 | R51 | 保存先とデータの解決（UserData） | `src/tetris/runtime_paths.py`（`ensure_user_data`） | `runtime/include/kadoka/tetris/runtime/data_paths.hpp`、`runtime/src/data_paths.cpp`、`config_file.hpp` | 完了 | [配布入口の切替計画.md](配布入口の切替計画.md) で完了 |
 
@@ -123,8 +123,8 @@
 |----|--------|----------------|--------------|------|------|
 | R52 | 1 ゲームの実行と指標（CPU 同士） | `src/tetris/benchmark/standard_cpu_benchmark.py`、`result.py`、`board_metrics.py` | `runtime/include/kadoka/tetris/runtime/benchmark_runner.hpp`、`runtime/src/benchmark_runner.cpp`、`core/include/kadoka/tetris/benchmark_metrics.hpp`、`app/benchmark/main_benchmark.cpp` | 部分 | Hold、妨害、相手の状況は未対応。未計測の項目は 0 として出力される |
 | R53 | CPU の強さ比較（全強さ）と重みの sweep | `src/tetris/benchmark/standard_cpu_comparison.py`、`standard_cpu_weight_sweep.py` | 無し（CLI は `--strength` の単独実行） | 未着手 | |
-| R54 | 対戦ベンチマーク（mirrored 対戦） | `src/tetris/benchmark/standard_cpu_versus_benchmark.py`、`versus_result.py` | `runtime/src/benchmark_runner.cpp`（対戦の扱いは未確認） | 未確認 | C++ 版の対戦ベンチの有無と指標は未確認 |
-| R55 | ランタイム橋のベンチマーク | `src/tetris/benchmark/runtime_bridge_benchmark.py` | CMake の `kadoka_tetris_runtime_benchmark` | 未確認 | 計測項目の対応は未確認 |
+| R54 | 対戦ベンチマーク（mirrored 対戦） | `src/tetris/benchmark/standard_cpu_versus_benchmark.py`、`versus_result.py` | `runtime/src/benchmark_runner.cpp`（対戦の扱いは未確認） | 部分 | C++ 版の対戦ベンチの有無と指標は未確認 |
+| R55 | ランタイム橋のベンチマーク | `src/tetris/benchmark/runtime_bridge_benchmark.py` | CMake の `kadoka_tetris_runtime_benchmark` | 部分 | 計測項目の対応は未確認 |
 | R56 | 配布の入口（PyInstaller から C++ のビルドへ） | `build.bat`（PyInstaller）、`src/tetris/main.py` | CMake。`kadoka_tetris_sdl_app` は SDL2 が見つかった時だけビルドされる（`CMakeLists.txt`） | 未着手 | 配布はまだ旧 Python 版のまま（[配布入口の切替計画.md](配布入口の切替計画.md)） |
 | R57 | 旧 Python core の撤去（runtime 責務から外す） | `src/tetris/core/`、`src/tetris/application/` など | 無し | 未着手 | 段階 7。最後に行う。学習とツールの用途は残す（[../cpp-core-migration.md](../cpp-core-migration.md)） |
 
@@ -133,9 +133,9 @@
 | 状態 | 件数 |
 |------|------|
 | 完了 | 23 |
-| 部分 | 21 |
-| 未着手 | 9 |
-| 未確認 | 4 |
+| 部分 | 26 |
+| 未着手 | 6 |
+| 未確認 | 2 |
 | 合計 | 57 |
 
 ## 残作業の優先順（依存元が先）

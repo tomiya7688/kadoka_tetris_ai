@@ -4,8 +4,13 @@
 #include "kadoka/tetris/placement_clear.hpp"
 #include "kadoka/tetris/placement_search.hpp"
 
+#include "kadoka/tetris/active_piece.hpp"
+#include "kadoka/tetris/board_scoring.hpp"
+#include "kadoka/tetris/reachable_placement.hpp"
+
 #include <cassert>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -32,8 +37,33 @@ void expect_invalid(const std::string& expected_word, Action action) {
 }
 
 // {
+//   責務: [root_scores_after_placement: 出発点から到達可能な根の候補ごとに、消去後の即時点（score_board と消去行数の加点）を求める]
+//   処理: [1: 出発点から enumerate_reachable_placements で候補を得る 2: 候補ごとに盤面のコピーへミノを固定し、行を消去する 3: score_board に消去行数 × cleared_lines を足した点を候補の順に並べる]
+//   引数: [board: 配置先の盤面（変更しない） current: 操作中ミノの種類 weights: 盤面評価の重み]
+//   戻り値: [候補の列挙順に並んだ即時点の一覧]
+//   副作用: [なし。boardは変更しない]
+//   エラー: [currentが未知の値なら、列挙関数からstd::invalid_argumentが伝播する]
+//   補足: [テストの検査用で、cpu_monte_carlo.cpp の内部の apply_placement と同じ計算を再現する]
+// }
+std::vector<double> root_scores_after_placement(const Board& board, PieceType current, const BoardWeights& weights) {
+    const int spawn_x = (board.width() - 4) / 2;
+    const std::vector<PlacementCandidate> candidates = enumerate_reachable_placements(board, current, spawn_x, 0);
+
+    std::vector<double> scores;
+    scores.reserve(candidates.size());
+    for (const PlacementCandidate& candidate : candidates) {
+        const ActivePiece piece{current, candidate.x, candidate.y, candidate.rotation};
+        Board after = board;
+        after.lock(Tetromino{current, piece.cells()}, Position{candidate.x, candidate.y});
+        const int cleared = after.clear_full_rows();
+        scores.push_back(score_board(after, weights) + static_cast<double>(cleared) * weights.cleared_lines);
+    }
+    return scores;
+}
+
+// {
 //   責務: [main: best_placement_monte_carloの決定性、設定の拒否、候補が空の扱い、既知の盤面での選択を検証する]
-//   処理: [1: 同じ seed と入力で同じ結果になることを確認する 2: rollouts が 0 の設定を invalid_argument で拒否することを確認する 3: rollout_width、max_visible_future、discount の範囲違反も拒否することを確認する 4: 置けない盤面では nullopt を返し、盤面を変えないことを確認する 5: 1列だけ空いた盤面で、行を消せる配置を選ぶことを確認する]
+//   処理: [1: 同じ seed と入力で同じ結果になることを確認する 2: rollouts が 0 の設定を invalid_argument で拒否することを確認する 3: rollout_width、max_visible_future、discount の範囲違反も拒否することを確認する 4: 置けない盤面では nullopt を返し、盤面を変えないことを確認する 5: 1列だけ空いた盤面で、行を消せる配置を選ぶことを確認する 6: 同点の候補がある盤面で、先読みなしの結果が決定的で列挙順の先頭を残すことを固定する 7: 同点の候補がある盤面で、先読みありの結果が決定的であることを固定する]
 //   引数: [なし]
 //   戻り値: [全assertが成立すれば0]
 // }
@@ -128,6 +158,65 @@ int main() {
         assert(chosen.has_value());
         const ActivePiece piece{PieceType::I, chosen->placement.x, chosen->placement.y, chosen->placement.rotation};
         assert(lines_cleared_if_placed(board, piece) >= 1);
+    }
+
+    // 6. 同点の候補（先読みなし）: 幅10・表示20・隠し行2の空盤面に O を置く。
+    //    左右対称の位置は消去後の評価点が一致するため、同点の候補が2つ以上ある。
+    //    先読みが無いので評価点は即時点だけで決まり、同点は列挙順の先頭を残す。
+    //    旧版と不一致の既知点: 重複排除（最終セル集合ごとに代表を1つ残す）と列挙順（(rotation, x, y) の昇順）は、旧版と一致するか未確認。
+    //    この期待値は現在の実装の結果をそのまま固定したもの。
+    {
+        const Board board(10, 20, 2);
+        const std::vector<double> root = root_scores_after_placement(board, PieceType::O, weights);
+        assert(root.size() == 9);
+        std::size_t tied = 0;
+        for (const double score : root) {
+            if (score == root.front()) {
+                ++tied;
+            }
+        }
+        assert(tied >= 2);
+
+        const MonteCarloSettings settings{};
+        const std::optional<ScoredPlacement> first =
+            best_placement_monte_carlo(board, PieceType::O, {}, weights, settings);
+        const std::optional<ScoredPlacement> second =
+            best_placement_monte_carlo(board, PieceType::O, {}, weights, settings);
+        assert(first.has_value());
+        assert(second.has_value());
+        assert(first->placement == second->placement);
+        assert(first->score == second->score);
+
+        // 旧版と不一致の既知点を含む現在の結果: 同点の先頭 (rotation 0, x -1, y 20) を残す。
+        assert(first->placement.rotation == 0);
+        assert(first->placement.x == -1);
+        assert(first->placement.y == 20);
+        assert(std::abs(first->score - (-2.8)) < 1e-9);
+    }
+
+    // 7. 同点の候補（先読みあり）: 6と同じ盤面で、次のミノを3個見せる。
+    //    同点の根の候補は、ロールアウトの乱数で順位が分かれても、同じ seed なら同じ結果になること。
+    //    旧版と不一致の既知点: 同点の順序の一致は未確認。この期待値は現在の実装の結果をそのまま固定したもの。
+    {
+        const Board board(10, 20, 2);
+        const std::vector<PieceType> next{PieceType::I, PieceType::T, PieceType::S};
+        MonteCarloSettings settings{};
+        settings.seed = 777;
+
+        const std::optional<ScoredPlacement> first =
+            best_placement_monte_carlo(board, PieceType::O, next, weights, settings);
+        const std::optional<ScoredPlacement> second =
+            best_placement_monte_carlo(board, PieceType::O, next, weights, settings);
+        assert(first.has_value());
+        assert(second.has_value());
+        assert(first->placement == second->placement);
+        assert(first->score == second->score);
+
+        // 旧版と不一致の既知点を含む現在の結果: 右端寄りの (rotation 0, x 7, y 20) が選ばれる。
+        assert(first->placement.rotation == 0);
+        assert(first->placement.x == 7);
+        assert(first->placement.y == 20);
+        assert(std::abs(first->score - (-7.3875)) < 1e-9);
     }
 
     return 0;

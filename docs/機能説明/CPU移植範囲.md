@@ -4,7 +4,7 @@
 
 - 目的: 旧 Python の CPU（`src/tetris/cpu/`）を C++ に移すとき、どこまでが既存 C++ で代替でき、どこから新規実装が必要かを定める。
 - 状態: 提案
-- 最終確認日: 2026-12-20
+- 最終確認日: 2026-12-28
 - 親ページ: [../README.md](../README.md)
 - 関連: [配布入口の切替計画.md](配布入口の切替計画.md)、[../cpp-core-migration.md](../cpp-core-migration.md)
 
@@ -56,6 +56,16 @@
 - 段階4（攻撃量）: 配置候補ごとの消去行数と攻撃量を返す `attack_placements` を追加しました。T-Spin・コンボ・B2B・パーフェクトクリアは未対応で、false・0 として扱います。
 - 段階5 以降（準備度、戦略）は未実装です。
 
+## 重力（落下間隔・ロック遅延のリセット上限）
+
+- 旧版・C++ の既定値: 落下間隔 30 tick、ロック遅延 30 tick、リセット上限 15 回です。出典は未検証の仮定です（`core/include/kadoka/tetris/gravity_policy.hpp` の既定引数。`app/sdl/main_sdl.cpp` は間隔 30・遅延 30 を指定）。
+- TETR.IO の値: 未確認（調べた資料と結果）です。落下間隔とリセット上限の値は見つかりませんでした。
+  - tetris.wiki「TETR.IO」（https://tetris.wiki/TETR.IO 、2026-12-28 取得）: 重力は G（秒/行）で書かれています。「Gravity starts at 20G. Lock delay starts at 24F」は QUICK PLAY の特定モードの開始値で、既定値ではありません。
+  - tetris.wiki「Lock delay」（https://tetris.wiki/Lock_delay ）と「Move reset」（https://tetris.wiki/Move_reset ）: 一般論です。「ガイドライン系の多くは 15 回の上限」とありますが、TETR.IO の記載ではありません。
+  - tetr.io/about/guide/ は 404 でした。GitHub のコード検索（`lockResets`）は TETR.IO の互換実装を示さず、採用していません。
+- 照合: 旧版・C++ の既定値（30・30・15）と TETR.IO の値は、TETR.IO 側が未確認のため判定できません。
+- 確信度: 値は未確認のため、確信度を付けられません。
+
 ## 未確認の点
 
 - C++ 側のキック表の内容と `Board::clear_full_rows` の本体。
@@ -74,3 +84,4 @@
 - 2026-12-23: ベンチマークの 1 ゲーム実行（`run_benchmark_game`）を追加した。攻守の状況は自分の列高だけを使い、妨害と相手は 0 とする。Hold は未対応。
 - 2026-12-23: ベンチマークの CLI（`kadoka_tetris_benchmark_cli`）を追加した。JSON の summary と games には、未計測の項目も 0 として出力される（runtime 側の出力を変えるまでの暫定）。
 - 2026-12-23: 到達可能配置の照合（`reachable_golden_test`）を追加した。旧版の最終セル集合（生の候補を重複除去したもの）と、C++ の列挙のセル集合が 7 種 × 40 盤面で完全に一致する（不一致 0）。旧版は最終セルが可視の範囲（y≥0）の候補だけを返すため、隠し行へはみ出す候補は比較対象外。
+- 2026-12-28: 重力（落下間隔・リセット上限）の節を新設。TETR.IO の値は未確認と記録。
