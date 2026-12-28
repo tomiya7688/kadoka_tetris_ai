@@ -7,6 +7,7 @@
 #   3. python3 tools/check_docs.py docs
 #   4. python3 tools/check_links.py（変更のあった docs/*.md のみ）
 #   5. python3 -m unittest で tests/test_learning_*.py を実行（無ければ省略）
+#   6. pip 26.2.2 の一時 venv で tests/test_pip_trust_settings.py を実行（skip を残さないため）
 #
 # 失敗したら、その時点で終了コード 1 を返し、失敗した工程を 1 行で表示する。
 # 全工程が通ったら終了コード 0 を返す。
@@ -126,8 +127,27 @@ run_learning_tests() {
     python3 -m unittest "${names[@]}" || fail "学習のテスト (unittest: ${names[*]})"
 }
 
+# 責務: pip 26.2.2 の一時 venv で pip 設定の信頼テストを全件実行する（pip 24.0 では 2 件が skip されるため）。
+# 処理: 一時 venv を TMP_DIR 配下に作り（無ければ）、pip==26.2.2 を入れて PYTHONPATH=src の unittest を実行する。
+#       venv は repo 外（TMP_DIR）にだけ作り、pip の設定値はログにも表示しない。
+# 引数: なし
+# 戻り値: なし（venv 作成・pip 取得・テスト失敗時は fail で終了）
+run_pip_trust_tests() {
+    echo "[pre_pr_check] 6/6 pip 26.2.2 の信頼テスト（tests/test_pip_trust_settings.py）"
+    local venv="$TMP_DIR/pre_pr_pip_venv"
+    local pip_log="$TMP_DIR/pre_pr_pip_install.log"
+    if [ ! -x "$venv/bin/python" ]; then
+        python3 -m venv "$venv" >"$pip_log" 2>&1 \
+            || fail "venv 作成 (ログ: $pip_log)"
+    fi
+    "$venv/bin/python" -m pip install --quiet --disable-pip-version-check pip==26.2.2 >>"$pip_log" 2>&1 \
+        || fail "pip 26.2.2 の取得 (ログ: $pip_log)"
+    PYTHONPATH=src "$venv/bin/python" -m unittest tests.test_pip_trust_settings \
+        || fail "pip 26.2.2 の信頼テスト (unittest: tests.test_pip_trust_settings)"
+}
+
 # 責務: 全工程を順に実行する。
-# 処理: prepare、build と test、docs 検査、学習のテストの順に呼ぶ。途中で失敗すれば fail で終了する。
+# 処理: prepare、build と test、docs 検査、学習のテスト、pip 信頼テストの順に呼ぶ。途中で失敗すれば fail で終了する。
 # 引数: なし
 # 戻り値: 全工程が通れば終了コード 0
 main() {
@@ -135,6 +155,7 @@ main() {
     run_build_and_test
     run_docs_checks
     run_learning_tests
+    run_pip_trust_tests
     echo "[pre_pr_check] 結果: 全工程が通りました"
     return 0
 }

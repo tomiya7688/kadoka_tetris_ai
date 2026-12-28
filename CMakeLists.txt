@@ -282,6 +282,20 @@ if(SDL2_FOUND)
         # ダミードライバで描画せずにウィンドウを開き、3 フレームで終了することを確かめる。
         add_test(NAME kadoka_tetris_sdl_app_smoke COMMAND kadoka_tetris_sdl_app --frames 3)
         set_tests_properties(kadoka_tetris_sdl_app_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+        # {
+        #   責務: [--versus の --max-pieces の煙テストを ctest に登録する（有効値は終了コード 0、不正値は終了コード 2）]
+        #   処理: [1: テスト実行ファイルを定義する 2: SDL アプリへの依存を明示する 3: アプリのパスと mode を渡して2件を登録する]
+        #   引数: [なし]
+        #   戻り値: [なし]
+        # }
+        add_executable(kadoka_tetris_sdl_max_pieces_smoke_tests tests_cpp/sdl_max_pieces_smoke_test.cpp)
+        add_dependencies(kadoka_tetris_sdl_max_pieces_smoke_tests kadoka_tetris_sdl_app)
+        add_test(NAME kadoka_tetris_sdl_max_pieces_valid_smoke
+                 COMMAND kadoka_tetris_sdl_max_pieces_smoke_tests $<TARGET_FILE:kadoka_tetris_sdl_app> valid)
+        add_test(NAME kadoka_tetris_sdl_max_pieces_invalid_smoke
+                 COMMAND kadoka_tetris_sdl_max_pieces_smoke_tests $<TARGET_FILE:kadoka_tetris_sdl_app> invalid)
+        set_tests_properties(kadoka_tetris_sdl_max_pieces_valid_smoke kadoka_tetris_sdl_max_pieces_invalid_smoke
+                             PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
     endif()
 else()
     message(STATUS "kadoka_tetris_sdl_app: SDL2 が見つからないためスキップします")

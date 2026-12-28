@@ -248,6 +248,59 @@ static bool parse_versus_seed(int argc, char* argv[], std::uint64_t* out_seed) {
 
 /*
 {
+  "責務": "コマンドライン引数 --max-pieces N を解析し、対戦の各プレイヤーの配置上限（ピース数）を決める",
+  "処理": [
+    "既定値 view::kVersusMaxPieces（100）を out_max_pieces に入れる",
+    "引数列を先頭から走査し、--max-pieces の次の要素を十進整数として読む",
+    "値が数字だけで構成され、1 以上 int の最大値以下なら out_max_pieces に入れる"
+  ],
+  "引数": {
+    "argc": "引数の個数",
+    "argv": "引数文字列の配列（argv[0] はプログラム名）",
+    "out_max_pieces": "解析結果の配置上限を書き込む先（指定が無ければ 100）"
+  },
+  "戻り値": "解析に成功したら true、不正な指定なら false",
+  "副作用": "out_max_pieces を書き換える",
+  "エラー": "--max-pieces の値が欠けている、整数でない、0 以下、または int の範囲外の場合は false を返し、標準エラーに理由を出す",
+  "補足": "--versus 以外では使わない。--frames と同じく、値の検査は --versus の有無にかかわらず行う"
+}
+*/
+static bool parse_max_pieces(int argc, char* argv[], int* out_max_pieces) {
+    // 指定が無ければ対戦の既定の配置上限（ベンチの既定と同じ 100）を使う
+    *out_max_pieces = kadoka::tetris::view::kVersusMaxPieces;
+
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--max-pieces") != 0) {
+            continue;
+        }
+
+        // --max-pieces の直後に値が無い場合はエラー
+        if (i + 1 >= argc) {
+            std::fprintf(stderr, "--max-pieces には値が必要です\n");
+            return false;
+        }
+
+        // 先頭が数字で、全体が数字として読め、int の範囲内で 1 以上の時だけ受け付ける（負号や + を拒否する）
+        const char* text = argv[i + 1];
+        char* end = nullptr;
+        errno = 0;
+        const long long parsed = std::strtoll(text, &end, 10);
+        const bool starts_with_digit = text[0] >= '0' && text[0] <= '9';
+        const bool is_number = starts_with_digit && (end != text) && (*end == '\0') && (errno == 0);
+        if (!is_number || parsed < 1 || parsed > std::numeric_limits<int>::max()) {
+            std::fprintf(stderr, "--max-pieces の値が不正です: %s\n", text);
+            return false;
+        }
+
+        *out_max_pieces = static_cast<int>(parsed);
+        return true;
+    }
+
+    return true;
+}
+
+/*
+{
   "責務": "1回のロックで得られた消去情報から、単独モードの加算得点を求める",
   "処理": [
     "消去ライン数が 0 のときは combo を 0 とし、1 以上のときは LockEvent の combo（消去後の連続数、1 連目で 1）から 1 を引いて solo_score_for_clear の combo（最初の消去は 0）に渡す",
@@ -464,6 +517,11 @@ int main(int argc, char* argv[]) {
     if (!parse_versus_seed(argc, argv, &versus_seed)) {
         return 2;
     }
+    // --max-pieces を解析する（--versus のときだけ使う）。不正なら 2 で終了する
+    int versus_max_pieces = kadoka::tetris::view::kVersusMaxPieces;
+    if (!parse_max_pieces(argc, argv, &versus_max_pieces)) {
+        return 2;
+    }
     // --versus-human は --versus と併用できない（対戦の種類が決まらないため）。--cpu とも併用できない（player 0 が二重に操作されるため）
     if (has_versus_human_flag(argc, argv) && (has_versus_flag(argc, argv) || has_cpu_flag(argc, argv))) {
         std::fprintf(stderr, "--versus-human は --versus および --cpu と同時に指定できません\n");
@@ -628,8 +686,8 @@ int main(int argc, char* argv[]) {
             }
             // 引き分け（上限到達）で決着したら DRAW を画面に出す。同時敗北と未決定は出さない
             if (winner_text.empty()) {
-                // 配置上限は view::kVersusMaxPieces（ベンチの既定と同じ 100）を使う。両者が上限に達して決着しなければ DRAW になる
-                const auto match = versus_session->outcome(kadoka::tetris::view::kVersusMaxPieces);
+                // 配置上限は --max-pieces の値（既定は view::kVersusMaxPieces の 100）を使う。両者が上限に達して決着しなければ DRAW になる
+                const auto match = versus_session->outcome(versus_max_pieces);
                 const bool simultaneous_loss = versus_session->game(0).game_over() && versus_session->game(1).game_over();
                 winner_text = kadoka::tetris::view::versus_draw_label(
                     match.status == kadoka::tetris::VersusSession::MatchStatus::draw, simultaneous_loss);

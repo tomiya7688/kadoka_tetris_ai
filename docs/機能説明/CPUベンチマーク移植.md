@@ -255,7 +255,7 @@ CPU の部品は [CPU移植範囲.md](CPU移植範囲.md) の段階1から4ま�
 
 旧版の `MonteCarloPlanner`（`src/tetris/ai/monte_carlo_planner.py`）を C++ へ移す API を1案に決めます。旧版の内容は、読んだ関数名を添えて記します。
 
-- 実装状況: 実装済み（`core/src/cpu_monte_carlo.cpp`、テスト `tests_cpp/monte_carlo_planner_test.cpp` の5件が合格）。同点の順序と旧版の `spawn_y` は未確認のまま。Hold は未対応。
+- 実装状況: 実装済み（`core/src/cpu_monte_carlo.cpp`、テスト `tests_cpp/monte_carlo_planner_test.cpp` の5件が合格）。旧版の `spawn_y` は確定（既定 -2 で、状態の y=0 に当たる）。旧版との不一致は、重複排除（旧版は O の回転 1〜3 が残る）、列挙順（旧版は BFS 順）、候補集合（隠し行の扱い）である。Hold は未対応。
 
 ### 旧版の入出力
 
@@ -305,7 +305,7 @@ struct MonteCarloSettings {
 - 副作用: なし。`board` は変更せず、評価用の盤面はコピーで作ります。
 - 処理:
   1. `settings` を検証します。
-  2. 根の候補を `enumerate_reachable_placements(board, current, (board.width - 4) / 2, 0)` で得ます。出発点の `y` は `best_placement_lookahead` と同じ 0 とします（旧版の `spawn_y` は未確認です）。
+  2. 根の候補を `enumerate_reachable_placements(board, current, (board.width - 4) / 2, 0)` で得ます。出発点の `y` は 0 とします。旧版の既定 `spawn_y=-2` は状態の y=0 に当たるため一致します（「未確認」の節の `spawn_y` の項を参照）。
   3. 候補ごとの即時点は、候補を固定して `clear_full_rows` した盤面の `score_board` に、消去行数 × `weights.cleared_lines` を足した値とします。`score_board` は消去行数を 0 として評価するため、この加点が必要です。
   4. ロールアウト `r`（0 から `rollouts - 1`）は、候補番号 `i` とあわせて `item_index = i × rollouts + r` とし、`item_seed = derive_item_seed(settings.seed, RandomPurpose::Planner, item_index)` で seed を得ます。段 `s` では `enumerate_hard_drop_placements` で候補を列挙し、即時点と同じ式で評価して降順に安定ソートします。先頭 `min(rollout_width, 件数)` 個から `derive_bounded_value(item_seed, s, k)` で1個選び、その盤面を次の段の盤面とします。
   5. 候補が無い段では、それまでの合計に `-1000000 × discount^s` を足して打ち切ります（旧版の `_rollout` と同じ）。
@@ -348,7 +348,7 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 
 - 目的: 旧版（Python）の CPU 関連テストと、C++ 版のテストの対応を示し、対応していない箇所を明記する。
 - 対象: 探索、評価、Hold、攻撃、対戦に関わる `tests/*.py`（18 ファイル、`def test_` の合計 89 件）。AI バックエンド通信、ネイティブ ABI、学習、画面のテストは対象外とする。
-- 結果: 対応済み 3 ファイル、部分 10 ファイル、未対応 5 ファイル。未対応の一覧は「次に書く C++ テスト」の節に優先度の順で置く。
+- 結果: 対応済み 3 ファイル、部分 10 ファイル、未対応 4 ファイル、除外 1 ファイル。未対応の一覧は「次に書く C++ テスト」の節に優先度の順で置く。
 
 ### 確認方法と状態の定義
 
@@ -387,7 +387,8 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 |------|-----------|------|
 | 対応済み | 3 | `test_attack.py`、`test_game_state.py`（Hold）、`test_standard_cpu_config.py` |
 | 部分 | 10 | `test_reachable_placement_search.py`、`test_standard_cpu.py`、`test_visible_attack_planner.py`、`test_versus_cpu.py`、`test_combat_events.py`、`test_garbage.py`、`test_versus.py`、`test_cpu_benchmark.py`、`test_cpu_benchmark_combat_metrics.py`、`test_cpu_versus_benchmark.py` |
-| 未対応 | 5 | `test_ai.py`、`test_kadoka_ai.py`、`test_monte_carlo_planner.py`、`test_visible_versus_observation.py`、`test_cpu_weight_sweep.py` |
+| 未対応 | 4 | `test_ai.py`、`test_monte_carlo_planner.py`、`test_visible_versus_observation.py`、`test_cpu_weight_sweep.py` |
+| 除外 | 1 | `test_kadoka_ai.py`（期待値が独自重みと crc32 に依存するため。「kadoka_ai の判断」の節） |
 
 ### kadoka_ai の判断
 
@@ -421,7 +422,7 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 9. `summary` の合計の一致（`total_attack_generated` など）。`tests/test_cpu_benchmark_combat_metrics.py`。
 10. 共通入力ルータ経由の1手。`tests/test_standard_cpu.py` の L130。C++ に入力ルータのテストが無い。
 11. モンテカルロ探索（3件）。R42 は未着手で、仕様の判断が要る。後回しにする。
-12. Kadoka AI の速度倍率と seed による変動（5件）。画面寄りのため優先度は低い。
+12. Kadoka AI の速度倍率と seed による変動（5件）は除外する。期待値が独自重みと crc32 の変動に依存するため、C++ のテストは作らない（「kadoka_ai の判断」の節）。
 
 ## 未確認の点
 
@@ -441,3 +442,8 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 - 2026-12-27: `run_versus_autoplay` に tick 上限（`max_ticks`、既定は無制限）を追加した。上限に達して決着しなければ引き分けとする。
 - 2026-12-27: 対応表の「未確認」8 件を C++ テストの検証内容と照合した。確認済み 3 件（`test_reachable_placement_search.py`、`test_versus_cpu.py`、`test_garbage.py`）、未対応 1 件（`test_kadoka_ai.py`）、未確認のまま 1 件（`test_visible_attack_planner.py` の既定 planner）。残る 3 件は部分のまま、未対応の項目を備考に記した。
 - 2026-12-27: 対戦の勝敗判定を `kadoka::tetris::decide_winner_by_defeat`（core）へ統一した。`VersusSession::winner` と `outcome`、runtime の `decide_versus_winner` はこれを呼ぶ。挙動は変えない。
+- 2026-12-28: S15: versus ベンチマーク JSON に `ticks_used` と `max_ticks` を追加し、テストを追加した。
+- 2026-12-28: S18: SDL の対戦で、tick 上限を画面側から渡し、時間切れを DRAW として到達させた。上限は 100 ピース（ベンチの既定と揃えた）。
+- 2026-12-28: S19: SDL の対戦で、上限到達時に DRAW を表示するようにし、DRAW が出る条件をテスト 2 件で固定した。
+- 2026-12-28: S22: versus の tick 上限を超える行動を始めないようループの判定を直し、`ticks_used <= max_ticks` をテスト 3 件で確かめた。
+- 2026-12-28: S25: `VersusSession::outcome` の境界（上限到達と同時敗北の `draw`、未決定の `undecided`）をテストで確かめた。

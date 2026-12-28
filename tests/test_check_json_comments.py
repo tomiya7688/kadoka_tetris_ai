@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -182,6 +184,55 @@ class JsonCommentCheckTests(unittest.TestCase):
         baseline_path.write_text("no-separator-here\n", encoding="utf-8")
         with self.assertRaises(ValueError):
             read_baseline(baseline_path)
+
+    def test_read_baseline_reads_hand_written_entries(self):
+        # 基準の書式（パス・タブ・内容行）を直接書いたファイルを読めること。空行は無視される。
+        baseline_path = self.root / "hand.txt"
+        baseline_path.write_text(
+            "core/a.cpp\t{ a: 1 }\n\ncore/a.cpp\t{ a: 1 }\ntools/b.py\t{bad: 1}\n",
+            encoding="utf-8",
+        )
+        allowed = read_baseline(baseline_path)
+        self.assertEqual(allowed[("core/a.cpp", "{ a: 1 }")], 2)
+        self.assertEqual(allowed[("tools/b.py", "{bad: 1}")], 1)
+        self.assertEqual(sum(allowed.values()), 3)
+
+    def test_baseline_file_entry_is_path_tab_key(self):
+        # 基準ファイルの1行は「パス・タブ・内容行」で、内容行にタブは含まれない。
+        self.write("core/t.cpp", "/* { a:\t1 } */\n")
+        baseline_path = self.root / "tab.txt"
+        write_baseline(scan_repo(self.root), baseline_path)
+        lines = baseline_path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), 1)
+        rel, separator, key = lines[0].partition("\t")
+        self.assertEqual(separator, "\t")
+        self.assertEqual(rel, "core/t.cpp")
+        self.assertNotIn("\t", key)
+
+    def test_main_baseline_passes_existing_and_fails_only_on_new(self):
+        # 基準の違反は 0、基準に無い新規の違反を足すと 1 になり、新規の行だけが表示されること。
+        self.write("core/old.cpp", "/* { a: 1 } */\n")
+        baseline_path = self.root / "baseline.txt"
+        self.assertEqual(
+            main(["--write-baseline", str(baseline_path)], root=self.root), 0
+        )
+        self.write("core/fresh.cpp", "/* { z: 9 } */\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--baseline", str(baseline_path)], root=self.root)
+        self.assertEqual(code, 1)
+        printed = out.getvalue()
+        self.assertIn("core/fresh.cpp:1: ", printed)
+        self.assertNotIn("core/old.cpp:1: ", printed)
+        self.assertIn("新規の違反 1 件 / 現在の違反 2 件", printed)
+
+    def test_main_without_baseline_fails_on_any_violation(self):
+        # 引数なしでは基準を見ず、違反が1件でもあれば 1 を返すこと。
+        self.write("core/any.cpp", "/* { a: 1 } */\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main([], root=self.root), 1)
+        self.assertEqual(out.getvalue().splitlines()[-1], "違反 1 件 / 対象ブロック 1 件")
 
 
 if __name__ == "__main__":
