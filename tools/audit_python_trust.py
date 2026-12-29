@@ -110,10 +110,10 @@ def audit_bundle(path: Path, bundle: bytes | None = None) -> dict:
 
 
 # {
-#   責務: [_read_hashed_ca_file: OpenSSLのhash名ファイルを読み込む]
-#   処理: [可能なら非ブロッキングで開き、実体の種類とサイズを検査する]
-#   引数: [path: CAファイル]
-#   戻り値: [上限以内のファイル内容。対象外や読込不能は例外]
+#   "責務": "_read_hashed_ca_file: OpenSSLのhash名ファイルを読み込む",
+#   "処理": "可能なら非ブロッキングで開き、実体の種類とサイズを検査する",
+#   "引数": {"path": "CAファイル"},
+#   "戻り値": "上限以内のファイル内容。対象外や読込不能は例外"
 # }
 def _read_hashed_ca_file(path: Path) -> bytes:
     limit = 4 * 1024 * 1024
@@ -133,10 +133,10 @@ def _read_hashed_ca_file(path: Path) -> bytes:
 
 
 # {
-#   責務: [read_hashed_ca_file: Windowsの停止を時間制限して読み込む]
-#   処理: [Windowsでは子プロセスで読み、タイムアウト時に終了させる]
-#   引数: [path: CAファイル]
-#   戻り値: [検査済み内容。失敗時は例外]
+#   "責務": "read_hashed_ca_file: Windowsの停止を時間制限して読み込む",
+#   "処理": "Windowsでは子プロセスで読み、タイムアウト時に終了させる",
+#   "引数": {"path": "CAファイル"},
+#   "戻り値": "検査済み内容。失敗時は例外"
 # }
 def read_hashed_ca_file(path: Path) -> bytes:
     # Keep both platform branches visible to static reachability checks.
@@ -174,10 +174,10 @@ def read_hashed_ca_file(path: Path) -> bytes:
 
 
 # {
-#   責務: [audit_configured_ca_directories: 明示されたOpenSSL CAディレクトリを監査する]
-#   処理: [hash名の各ファイルを既存bundle監査で検査し結果を返す]
-#   引数: [value: SSL_CERT_DIRのディレクトリ一覧]
-#   戻り値: [監査した各ファイルの結果。無効なディレクトリは例外]
+#   "責務": "audit_configured_ca_directories: 明示されたOpenSSL CAディレクトリを監査する",
+#   "処理": "hash名の各ファイルを既存bundle監査で検査し結果を返す",
+#   "引数": {"value": "SSL_CERT_DIRのディレクトリ一覧"},
+#   "戻り値": "監査した各ファイルの結果。無効なディレクトリは例外"
 # }
 def audit_configured_ca_directories(value: str) -> list[dict]:
     results = []
