@@ -4,7 +4,7 @@
 
 - 目的: SDL2 で作り直すゲーム画面について、旧 pygame 画面（`src/tetris/adapters/pygame_app.py`、`pygame_versus_app.py` と、描画を担当する `pygame_view.py`、`pygame_versus_view.py`）の画面構成、描画の要素、入力の経路を整理する。移植計画の材料にする。
 - 状態: 提案
-- 最終確認日: 2026-12-24
+- 最終確認日: 2026-12-29
 - 親ページ: [../README.md](../README.md)
 - 関連: [../decisions/0002-cpp-game-python-tooling-sdl2-gui.md](../decisions/0002-cpp-game-python-tooling-sdl2-gui.md)（GUI は SDL2 で C++ 実装する）、[../cpp-core-migration.md](../cpp-core-migration.md)、[対戦UIと可視Observation.md](../対戦UIと可視Observation.md)、[配布入口の切替計画.md](配布入口の切替計画.md)
 - 範囲: 画面の構成、描画の要素、キー入力から操作までの経路。対象外: 盤面ルール、CPU の評価、JSONL API の仕様、ベンチマーク（画面を持たない）。
