@@ -45,6 +45,25 @@ int main() {
     view::advance_human_versus_frame(session, actions, queue, plan);
     assert(session.game(0).active().x == x_before - 1);
     assert(session.game(1).pieces_locked() == 0);
+
+    auto keys = rt::default_input_config().players[0];
+    keys.key_names[static_cast<std::size_t>(rt::SemanticAction::MoveLeft)] = "a";
+    actions.clear();
+    injected.key.keysym.sym = SDLK_a;
+    const int configured_push = SDL_PushEvent(&injected);
+    assert(configured_push == 1);
+    while (SDL_PollEvent(&event)) {
+        if (event.type != SDL_KEYDOWN || event.key.repeat != 0)
+            continue;
+        kadoka::tetris::sdl::append_human_action(kadoka::tetris::sdl::key_name(event.key.keysym.sym), keys, actions);
+    }
+    assert(actions.size() == 1 && actions[0] == rt::SemanticAction::MoveLeft);
+    const int configured_x = session.game(0).active().x;
+    view::advance_human_versus_frame(session, actions, queue, plan);
+    assert(session.game(0).active().x == configured_x - 1);
+    actions.clear();
+    kadoka::tetris::sdl::append_human_action("left", keys, actions);
+    assert(actions.empty());
     SDL_DestroyWindow(window);
     SDL_Quit();
 }
