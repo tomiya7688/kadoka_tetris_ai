@@ -1,0 +1,33 @@
+name: JSON Comment Check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: json-comment-check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  json-comment-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      LC_ALL: C
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Test JSON comment checker
+        run: python3 -m unittest tests.test_check_json_comments
+
+      - name: Check new JSON comment violations against baseline
+        run: python3 tools/check_json_comments.py --baseline tools/json_comment_baseline.txt

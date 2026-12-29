@@ -1,5 +1,13 @@
 # C++ Headless Runtime Benchmark
 
+## 要約
+
+- 目的: C++ ネイティブ基準のヘッドレス runtime を計測し、Python 学習 API との比較結果を記録する。
+- 状態: 実装済み
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [C++ Runtime C ABI candidate](cpp-runtime-c-abi.md)
+
 `kadoka_tetris_runtime_benchmark` records the C++ native baseline for Issue #37. The Python comparison runs the same policy and workload through the learning API, requires the trace checksums to match, and reports throughput separately. The Python wrapper also measures independent thread workers; each worker owns its own C++ Runtime.
 
 ## Run

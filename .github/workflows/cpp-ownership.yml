@@ -1,0 +1,71 @@
+name: C++ ownership
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cpp-ownership-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LC_ALL: C
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-tidy 18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-tidy-18
+
+      - name: Configure C++ compile database
+        run: >-
+          cmake -S . -B build-tidy -DCMAKE_BUILD_TYPE=Debug
+          -DBUILD_TESTING=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Check core and runtime sources for ownership violations
+        shell: bash
+        run: |
+          mapfile -t sources < <(git ls-files -- 'core/src/*.cpp' 'runtime/src/*.cpp')
+          if ((${#sources[@]} == 0)); then
+            echo "No core or runtime sources found."
+            exit 1
+          fi
+          clang-tidy-18 -p build-tidy --quiet "${sources[@]}"
+          echo "Checked ${#sources[@]} core and runtime sources with .clang-tidy."
+
+  sanitizers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ASAN_OPTIONS: detect_leaks=1
+      UBSAN_OPTIONS: halt_on_error=1
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure sanitized C++ build
+        run: >-
+          cmake -S . -B build-cpp-ownership-san -DCMAKE_BUILD_TYPE=Debug
+          -DBUILD_TESTING=ON
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build sanitized C++ targets
+        run: cmake --build build-cpp-ownership-san --config Debug --parallel 2
+
+      - name: Run sanitized C++ tests
+        run: ctest --test-dir build-cpp-ownership-san -C Debug --output-on-failure

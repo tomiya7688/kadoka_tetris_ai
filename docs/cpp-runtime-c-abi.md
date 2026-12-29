@@ -1,5 +1,13 @@
 # C++ Runtime C ABI candidate
 
+## 要約
+
+- 目的: Python の `ctypes` から呼べる C ABI の共有ライブラリ候補を定義する。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [C++ Headless Runtime Benchmark](cpp-runtime-benchmark.md)
+
 Issue #37のin-process bridge候補です。Pythonの`ctypes.CDLL`から呼べるC ABIを共有ライブラリとして提供します。Python学習APIは`src/tetris/learning/`にあります。正式transportの選択と比較benchmarkは未完了です。Core/RuntimeにPythonの依存はありません。
 
 ## Build and contract

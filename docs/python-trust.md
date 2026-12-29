@@ -1,5 +1,13 @@
 # PythonのCA bundle監査
 
+## 要約
+
+- 目的: pip・certifiを固定版にし、Python環境のCA bundleを監査してTLS信頼の状態を確認する。
+- 状態: 実装済み
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [pip公式変更履歴](https://pip.pypa.io/en/stable/news/#v26-2-2)
+
 Issue #95の最初の対応として、ビルド環境とCIにpip 26.2.2、certifi 2026.10.19を固定します。pip 26.2.2はvendorのcertifiも更新する版です。[pip公式変更履歴](https://pip.pypa.io/en/stable/news/#v26-2-2)を参照してください。
 
 プロジェクトの仮想環境で、次を実行してください。wheelのSHA-256はPyPIの[pip](https://pypi.org/pypi/pip/26.2.2/json)と[certifi](https://pypi.org/pypi/certifi/2026.10.19/json)の公式メタデータで照合しています。TLS検証を無効化するオプションは指定しないでください。

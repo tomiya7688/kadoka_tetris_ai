@@ -1,5 +1,13 @@
 # C++ Core Migration
 
+## 要約
+
+- 目的: 権威的なゲーム状態とルールをC++ Coreへ移行する方針と順序を定める。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [C++ Headless Runtime（初期境界）](cpp-headless-runtime.md)
+
 ## Direction
 
 Kadoka Tetris AI follows the runtime architecture already established by the sibling Othello and Shougi projects.
@@ -115,11 +123,12 @@ Implemented in C++:
 - Linux/Windows CMake build and CTest integration.
 - Initial C++ `HeadlessRuntime` with semantic command validation, deterministic tick ordering, per-player GameState ownership, and headless CTest.
 - C++ player-visible observation snapshot with visible-coordinate cells and no bag/RNG references.
+- C++ attack table (`attack_for_clear`: T-Spin/normal table, B2B, combo, perfect clear) and `cancel_attack`, as pure functions in `core/include/kadoka/tetris/attack_rules.hpp` with tests matching the Python expectations.
 
 Still authoritative in the legacy Python runtime until migrated/integrated:
 
 - complete versus combat coordination/attack dispatch;
-- gravity/lock-delay progression and C++ AI backend boundary;
+- C++ AI backend boundary（重力とロック待ちは Python・C++ とも未実装だったため、C++ 側に `GravityPolicy` として新規実装した）;
 - application/runtime integration;
 - observation integration into the AI/backend and Python bridge;
 - GUI/runtime bridge;

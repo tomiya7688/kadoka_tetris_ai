@@ -3,14 +3,30 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from pip import __version__ as installed_pip_version
 from pip._internal.configuration import kinds
 
 from tools import audit_python_trust as audit
 from tools import pip_trust_settings as settings
+
+
+# {
+#   責務: [PIP_PER_FILE_API_READY: 実行中のpipがファイル別辞書の内部APIかを示す]
+#   処理: [導入済みpipの版番号を監査の最低版と比べる]
+#   引数: [なし]
+#   戻り値: [最低版以上ならTrue。版番号を読めない時はFalse]
+# }
+def _pip_per_file_api_ready() -> bool:
+    numbers = tuple(int(part) for part in re.findall(r"\d+", installed_pip_version)[:3])
+    return len(numbers) == 3 and numbers >= audit.MINIMUM_VERSIONS["pip"]
+
+
+PIP_PER_FILE_API_READY = _pip_per_file_api_ready()
 
 
 # {
@@ -20,12 +36,16 @@ from tools import pip_trust_settings as settings
 # }
 class PipTrustSettingsTests(unittest.TestCase):
     # {
-    #   責務: [test_real_config_loading: pip自身の設定読込と無効化を確認する]
-    #   処理: [隔離した実INIのコマンド別設定とPIP_CONFIG_FILEを検証する]
+    #   責務: [test_config_file_is_read: 設定ファイルがある時にtrust設定を読めることを確認する]
+    #   処理: [一時ディレクトリのPIP_CONFIG_FILEと環境変数PIP_CERTから読込結果を検証する]
     #   引数: [self: テストインスタンス]
     #   戻り値: [なし]
     # }
-    def test_real_config_loading(self) -> None:
+    @unittest.skipUnless(
+        PIP_PER_FILE_API_READY,
+        "pip 26.2.2未満は内部APIがファイル別辞書を返さないため、実読込の検証を省く",
+    )
+    def test_config_file_is_read(self) -> None:
         with (
             TemporaryDirectory() as directory,
             patch(
@@ -54,11 +74,44 @@ class PipTrustSettingsTests(unittest.TestCase):
                 settings.load_pip_trust_settings()[-1],
                 (":env:.cert", "environment.pem"),
             )
+
+    # {
+    #   責務: [test_missing_config_uses_defaults: 設定ファイルが無い時の既定の扱いを確認する]
+    #   処理: [PIP_CONFIG_FILEを空の出力先にし、環境変数も無い時の結果が空になることを検証する]
+    #   引数: [self: テストインスタンス]
+    #   戻り値: [なし]
+    # }
+    @unittest.skipUnless(
+        PIP_PER_FILE_API_READY,
+        "pip 26.2.2未満は内部APIがファイル別辞書を返さないため、実読込の検証を省く",
+    )
+    def test_missing_config_uses_defaults(self) -> None:
+        with (
+            patch(
+                "pip._internal.configuration.get_configuration_files",
+                return_value={kinds.GLOBAL: [], kinds.USER: [], kinds.SITE: []},
+            ),
+            patch.dict(os.environ, {}, clear=True),
+        ):
             os.environ["PIP_CONFIG_FILE"] = os.devnull
-            self.assertEqual(
-                settings.load_pip_trust_settings(), [(":env:.cert", "environment.pem")]
-            )
-            # 不正な実INIの内容をエラーメッセージへ漏らさない。
+            self.assertEqual(settings.load_pip_trust_settings(), [])
+
+    # {
+    #   責務: [test_unreadable_config_message_is_sanitized: 不正な設定ファイルの内容を報告に漏らさないことを確認する]
+    #   処理: [一時ディレクトリに不正な設定を置き、固定メッセージのValueErrorになることを検証する]
+    #   引数: [self: テストインスタンス]
+    #   戻り値: [なし]
+    # }
+    def test_unreadable_config_message_is_sanitized(self) -> None:
+        with (
+            TemporaryDirectory() as directory,
+            patch(
+                "pip._internal.configuration.get_configuration_files",
+                return_value={kinds.GLOBAL: [], kinds.USER: [], kinds.SITE: []},
+            ),
+            patch.dict(os.environ, {}, clear=True),
+        ):
+            config = Path(directory) / "pip.ini"
             config.write_text("sensitive-setting-value\n", encoding="utf-8")
             os.environ["PIP_CONFIG_FILE"] = str(config)
             with self.assertRaisesRegex(

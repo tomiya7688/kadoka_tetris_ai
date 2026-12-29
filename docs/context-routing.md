@@ -1,5 +1,13 @@
 # Context Routing
 
+## 要約
+
+- 目的: 変更内容から最初に読む source / tests / docs / validation を絞るサブシステム索引を示す。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [C++ core移行](cpp-core-migration.md)、[AI runtime backend](ai-runtime-backend.md)、[Python学習bridge](python-learning-bridge.md)、[C++ benchmark](cpp-runtime-benchmark.md)
+
 変更内容から、最初に読む source / tests / docs / validation を絞るための地図です。全資料を先に読まず、共有契約へ影響するときだけ範囲を広げます。この文書がサブシステム索引（project map）を兼ねます。索引の重複を避け、各routeには入口と責務だけを書き、仕様の正本は各設計文書・コード・テストに置きます。
 
 ## core

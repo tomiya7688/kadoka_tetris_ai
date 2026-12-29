@@ -1,5 +1,13 @@
 # Python Learning Bridge Design
 
+## 要約
+
+- 目的: C++ headless runtimeを、Python学習・評価コードが安全かつ計測可能に使うための境界と比較方法を定める。
+- 状態: 提案（転送方式は計測後に選ぶ）
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [cpp-visible-observation.md](cpp-visible-observation.md)、[ai-runtime-backend.md](ai-runtime-backend.md)、[cpp-runtime-benchmark.md](cpp-runtime-benchmark.md)、[cpp-runtime-c-abi.md](cpp-runtime-c-abi.md)
+
 ## Goal
 
 Define a safe, measurable boundary for Python learning and evaluation code to consume the authoritative C++ headless runtime. This document sets the contract and comparison method; it does not select a transport before measurements exist.
