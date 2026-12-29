@@ -57,37 +57,11 @@ int main() {
 
     {
         const auto occupied = [](int x, int y) {
-            return (x == 0 && y == 0) ||
-                   (x == 2 && y == 0) ||
-                   (x == 0 && y == 2);
+            return (x == 0 && y == 0) || (x == 2 && y == 0) || (x == 0 && y == 2);
         };
-        assert(is_t_spin_placement(
-            PieceType::T,
-            0,
-            0,
-            0,
-            4,
-            4,
-            occupied,
-            true));
-        assert(!is_t_spin_placement(
-            PieceType::T,
-            0,
-            0,
-            0,
-            4,
-            4,
-            occupied,
-            false));
-        assert(!is_t_spin_placement(
-            PieceType::I,
-            0,
-            0,
-            0,
-            4,
-            4,
-            occupied,
-            true));
+        assert(is_t_spin_placement(PieceType::T, 0, 0, 0, 4, 4, occupied, true));
+        assert(!is_t_spin_placement(PieceType::T, 0, 0, 0, 4, 4, occupied, false));
+        assert(!is_t_spin_placement(PieceType::I, 0, 0, 0, 4, 4, occupied, true));
     }
 
     {

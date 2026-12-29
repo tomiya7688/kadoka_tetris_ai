@@ -12,8 +12,8 @@
 #include <vector>
 
 using kadoka::tetris::runtime::HeadlessRuntime;
-using kadoka::tetris::runtime::SemanticAction;
 using kadoka::tetris::runtime::PlayerProposal;
+using kadoka::tetris::runtime::SemanticAction;
 
 // Opaque handle owns one independent canonical runtime.
 struct kt_runtime {
@@ -31,16 +31,15 @@ static_assert(static_cast<int>(SemanticAction::SoftDrop) == KT_SOFT_DROP);
 static_assert(static_cast<int>(SemanticAction::HardDrop) == KT_HARD_DROP);
 static_assert(static_cast<int>(SemanticAction::Hold) == KT_HOLD);
 using kadoka::tetris::PieceType;
-static_assert(static_cast<int>(PieceType::I) == 0 && static_cast<int>(PieceType::O) == 1
-    && static_cast<int>(PieceType::T) == 2 && static_cast<int>(PieceType::S) == 3
-    && static_cast<int>(PieceType::Z) == 4 && static_cast<int>(PieceType::J) == 5
-    && static_cast<int>(PieceType::L) == 6);
+static_assert(static_cast<int>(PieceType::I) == 0 && static_cast<int>(PieceType::O) == 1 &&
+              static_cast<int>(PieceType::T) == 2 && static_cast<int>(PieceType::S) == 3 &&
+              static_cast<int>(PieceType::Z) == 4 && static_cast<int>(PieceType::J) == 5 &&
+              static_cast<int>(PieceType::L) == 6);
 
 // 成功応答 {"ok":true,"queued":true} の25バイトと終端 NUL を収める最小バッファ長。
 constexpr uint32_t kMinJsonlResponseCapacity = 26;
 
-template <typename Operation>
-int32_t guarded(Operation operation) noexcept {
+template <typename Operation> int32_t guarded(Operation operation) noexcept {
     try {
         operation();
         return KT_OK;
@@ -85,18 +84,26 @@ kt_observation snapshot(const HeadlessRuntime& runtime, uint32_t player) {
     return result;
 }
 
-}  // namespace
+} // namespace
 
-uint32_t KT_CALL kt_abi_version(void) { return 1; }
-uint32_t KT_CALL kt_observation_size(void) { return sizeof(kt_observation); }
+uint32_t KT_CALL kt_abi_version(void) {
+    return 1;
+}
+uint32_t KT_CALL kt_observation_size(void) {
+    return sizeof(kt_observation);
+}
 
 int32_t KT_CALL kt_create(const uint64_t* seeds, uint32_t count, kt_runtime** output) {
-    if (!output) { return KT_INVALID_ARGUMENT; }
+    if (!output) {
+        return KT_INVALID_ARGUMENT;
+    }
     *output = nullptr;
-    if (!seeds || count == 0 || count > 64) { return KT_INVALID_ARGUMENT; }
+    if (!seeds || count == 0 || count > 64) {
+        return KT_INVALID_ARGUMENT;
+    }
     return guarded([&] {
-        auto owner = std::make_unique<kt_runtime>(
-            kt_runtime{HeadlessRuntime(std::vector<uint64_t>(seeds, seeds + count))});
+        auto owner =
+            std::make_unique<kt_runtime>(kt_runtime{HeadlessRuntime(std::vector<uint64_t>(seeds, seeds + count))});
         *output = owner.release();
     });
 }
@@ -112,16 +119,17 @@ void KT_CALL kt_destroy(kt_runtime* runtime) {
     std::unique_ptr<kt_runtime> owner(runtime);
 }
 
-int32_t KT_CALL kt_observe(const kt_runtime* runtime, uint32_t player,
-                         kt_observation* output, uint32_t size) {
-    if (!runtime || !output || size != sizeof(kt_observation)) { return KT_INVALID_ARGUMENT; }
+int32_t KT_CALL kt_observe(const kt_runtime* runtime, uint32_t player, kt_observation* output, uint32_t size) {
+    if (!runtime || !output || size != sizeof(kt_observation)) {
+        return KT_INVALID_ARGUMENT;
+    }
     return guarded([&] { *output = snapshot(runtime->value, player); });
 }
 
-int32_t KT_CALL kt_observe_many(const kt_runtime* runtime,
-                               kt_observation* outputs, uint32_t count) {
-    if (!runtime || !outputs || count == 0 || count > 64
-        || count != runtime->value.player_count()) { return KT_INVALID_ARGUMENT; }
+int32_t KT_CALL kt_observe_many(const kt_runtime* runtime, kt_observation* outputs, uint32_t count) {
+    if (!runtime || !outputs || count == 0 || count > 64 || count != runtime->value.player_count()) {
+        return KT_INVALID_ARGUMENT;
+    }
     return guarded([&] {
         std::vector<kt_observation> snapshots;
         snapshots.reserve(count);
@@ -132,26 +140,28 @@ int32_t KT_CALL kt_observe_many(const kt_runtime* runtime,
     });
 }
 
-int32_t KT_CALL kt_submit(kt_runtime* runtime, uint32_t player,
-                        uint64_t tick, uint64_t first_sequence,
-                        const uint8_t* actions, uint32_t count) {
-    if (!runtime || count > 4096 || (count != 0 && !actions)) { return KT_INVALID_ARGUMENT; }
+int32_t KT_CALL kt_submit(kt_runtime* runtime, uint32_t player, uint64_t tick, uint64_t first_sequence,
+                          const uint8_t* actions, uint32_t count) {
+    if (!runtime || count > 4096 || (count != 0 && !actions)) {
+        return KT_INVALID_ARGUMENT;
+    }
     return guarded([&] {
         std::vector<SemanticAction> proposal;
         proposal.reserve(count);
         for (uint32_t index = 0; index < count; ++index) {
-            if (actions[index] > KT_HOLD) { throw std::invalid_argument("invalid action"); }
+            if (actions[index] > KT_HOLD) {
+                throw std::invalid_argument("invalid action");
+            }
             proposal.push_back(static_cast<SemanticAction>(actions[index]));
         }
         runtime->value.submit_proposal(player, tick, first_sequence, proposal);
     });
 }
 
-int32_t KT_CALL kt_submit_many(kt_runtime* runtime, uint64_t tick,
-                              const kt_proposal* proposals, uint32_t proposal_count,
-                              const uint8_t* actions, uint32_t action_count) {
-    if (!runtime || !proposals || proposal_count == 0 || proposal_count > 64
-        || action_count > 4096 || (action_count != 0 && !actions)) {
+int32_t KT_CALL kt_submit_many(kt_runtime* runtime, uint64_t tick, const kt_proposal* proposals,
+                               uint32_t proposal_count, const uint8_t* actions, uint32_t action_count) {
+    if (!runtime || !proposals || proposal_count == 0 || proposal_count > 64 || action_count > 4096 ||
+        (action_count != 0 && !actions)) {
         return KT_INVALID_ARGUMENT;
     }
     return guarded([&] {
@@ -159,8 +169,7 @@ int32_t KT_CALL kt_submit_many(kt_runtime* runtime, uint64_t tick,
         batch.reserve(proposal_count);
         for (uint32_t index = 0; index < proposal_count; ++index) {
             const auto& source = proposals[index];
-            if (source.action_offset > action_count
-                || source.action_count > action_count - source.action_offset) {
+            if (source.action_offset > action_count || source.action_count > action_count - source.action_offset) {
                 throw std::invalid_argument("proposal action range is invalid");
             }
             PlayerProposal proposal;
@@ -169,7 +178,9 @@ int32_t KT_CALL kt_submit_many(kt_runtime* runtime, uint64_t tick,
             proposal.actions.reserve(source.action_count);
             for (uint32_t offset = 0; offset < source.action_count; ++offset) {
                 const auto action = actions[source.action_offset + offset];
-                if (action > KT_HOLD) { throw std::invalid_argument("invalid action"); }
+                if (action > KT_HOLD) {
+                    throw std::invalid_argument("invalid action");
+                }
                 proposal.actions.push_back(static_cast<SemanticAction>(action));
             }
             batch.push_back(std::move(proposal));
@@ -179,7 +190,9 @@ int32_t KT_CALL kt_submit_many(kt_runtime* runtime, uint64_t tick,
 }
 
 int32_t KT_CALL kt_advance(kt_runtime* runtime, uint64_t* tick, uint64_t* commands) {
-    if (!runtime || !tick || !commands || tick == commands) { return KT_INVALID_ARGUMENT; }
+    if (!runtime || !tick || !commands || tick == commands) {
+        return KT_INVALID_ARGUMENT;
+    }
     return guarded([&] {
         const auto result = runtime->value.advance();
         *tick = result.tick;
@@ -193,9 +206,8 @@ int32_t KT_CALL kt_advance(kt_runtime* runtime, uint64_t* tick, uint64_t* comman
 //   引数: [runtime: kt_createのハンドル, line/line_length: 改行を除いた1行のUTF-8, next_sequence: 呼び出し側所有のsequence, response/response_capacity: 応答バッファ, response_length: 応答長の出力先]
 //   戻り値: [KT_OK, KT_INVALID_ARGUMENT, KT_OUT_OF_RANGE, KT_OUT_OF_MEMORY, KT_INTERNAL_ERROR]
 // }
-int32_t KT_CALL kt_submit_jsonl_line(kt_runtime* runtime, const char* line,
-                                     uint32_t line_length, uint64_t* next_sequence,
-                                     char* response, uint32_t response_capacity,
+int32_t KT_CALL kt_submit_jsonl_line(kt_runtime* runtime, const char* line, uint32_t line_length,
+                                     uint64_t* next_sequence, char* response, uint32_t response_capacity,
                                      uint32_t* response_length) {
     if (!runtime || !line || !next_sequence || !response || !response_length) {
         return KT_INVALID_ARGUMENT;
@@ -209,13 +221,17 @@ int32_t KT_CALL kt_submit_jsonl_line(kt_runtime* runtime, const char* line,
     // 応答を文字列として受け取り、例外は guarded で状態コードへ変換する
     std::string reply;
     const int32_t status = guarded([&] {
-        reply = kadoka::tetris::runtime::handle_jsonl_line(
-            runtime->value, *next_sequence, std::string_view(line, line_length));
+        reply = kadoka::tetris::runtime::handle_jsonl_line(runtime->value, *next_sequence,
+                                                           std::string_view(line, line_length));
     });
-    if (status != KT_OK) { return status; }
+    if (status != KT_OK) {
+        return status;
+    }
 
     // 応答長が uint32_t に収まることを確かめてから変換する
-    if (reply.size() >= std::numeric_limits<uint32_t>::max()) { return KT_INTERNAL_ERROR; }
+    if (reply.size() >= std::numeric_limits<uint32_t>::max()) {
+        return KT_INTERNAL_ERROR;
+    }
     const auto length = static_cast<uint32_t>(reply.size());
 
     // 成功応答は25バイトで必ず収まるため、ここで収まらないのはエラー応答だけで、エラー応答は副作用がない

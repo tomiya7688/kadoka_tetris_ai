@@ -157,9 +157,7 @@ def main() -> None:
         max_target_rows=MAX_TARGET_ROWS,
     )
     rng = random.Random(SEED)
-    print(
-        "# 生成: python3 tools/gen_pc_golden.py > tests_cpp/data/pc_golden.txt"
-    )
+    print("# 生成: python3 tools/gen_pc_golden.py > tests_cpp/data/pc_golden.txt")
     print(
         f"# seed={SEED} width={WIDTH} height={HEIGHT} count={COUNT} "
         f"max_completion_pieces={MAX_COMPLETION_PIECES} "

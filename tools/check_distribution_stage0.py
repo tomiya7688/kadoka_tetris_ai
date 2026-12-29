@@ -34,7 +34,10 @@ MANUAL_ITEMS = [
     ("H1", "10 件の決定内容が、利用者の判断として妥当であること。"),
     ("H2", "「未確認のまま切替する」とした項目について、利用者の承認を得ていること。"),
     ("H3", "決定内容が、本書と関連設計書に記録されていること。"),
-    ("H4", "段階 0 の変更がドキュメントだけで、コードに影響しないこと（git の差分を目視する）。"),
+    (
+        "H4",
+        "段階 0 の変更がドキュメントだけで、コードに影響しないこと（git の差分を目視する）。",
+    ),
 ]
 
 
@@ -101,24 +104,44 @@ def evaluate(text):
     has_done = stage0 is not None and any(
         l.lstrip("- ").startswith("完了条件") for l in stage0
     )
-    results.append(("C1", "段階 0 の節に完了条件がある", has_done,
-                    "" if has_done else "段階 0 の節、または完了条件の行が見つかりません"))
+    results.append(
+        (
+            "C1",
+            "段階 0 の節に完了条件がある",
+            has_done,
+            "" if has_done else "段階 0 の節、または完了条件の行が見つかりません",
+        )
+    )
 
     # C2: 決める項目が番号 1〜10 で過不足なく並ぶ
     decide = section_body(lines, DECIDE_PREFIX)
     items = parse_items(decide) if decide is not None else []
     numbers = [n for n, _ in items]
     count_ok = numbers == list(range(1, ITEM_COUNT + 1))
-    results.append(("C2", f"切替前に決める項目が番号 1〜{ITEM_COUNT} の {ITEM_COUNT} 件ある", count_ok,
-                    f"検出 {len(items)} 件、番号 {numbers}" if not count_ok else f"{len(items)} 件"))
+    results.append(
+        (
+            "C2",
+            f"切替前に決める項目が番号 1〜{ITEM_COUNT} の {ITEM_COUNT} 件ある",
+            count_ok,
+            f"検出 {len(items)} 件、番号 {numbers}"
+            if not count_ok
+            else f"{len(items)} 件",
+        )
+    )
 
     # C3: 各項目が決定済みか、未確認のまま切替すると明記されている（未確認件数の上限は 0）
     for n, text_item in items:
         statuses[n] = classify(text_item)
     unconfirmed = [n for n, s in statuses.items() if s == "unconfirmed"]
     c3_ok = count_ok and len(unconfirmed) <= UNCONFIRMED_LIMIT
-    results.append(("C3", f"各項目が決定済みか未確認のまま切替すると明記され、未確認件数が {UNCONFIRMED_LIMIT} 以下",
-                    c3_ok, f"未確認 {len(unconfirmed)} 件: 番号 {unconfirmed}"))
+    results.append(
+        (
+            "C3",
+            f"各項目が決定済みか未確認のまま切替すると明記され、未確認件数が {UNCONFIRMED_LIMIT} 以下",
+            c3_ok,
+            f"未確認 {len(unconfirmed)} 件: 番号 {unconfirmed}",
+        )
+    )
     return results, statuses
 
 

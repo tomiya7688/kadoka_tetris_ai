@@ -215,9 +215,7 @@ VersusAutoplayResult run_versus_autoplay(std::uint64_t seed, CpuStrength strengt
     };
 
     // 経過 tick は両プレイヤーの行動時刻のうち大きい方とする（実行側で数える）
-    const auto elapsed_ticks = [&]() {
-        return std::max(tick[0], tick[1]);
-    };
+    const auto elapsed_ticks = [&]() { return std::max(tick[0], tick[1]); };
 
     // CPU の行動間隔は強さから決まる（decide_cpu も同じ値を使う）。行動の前に終わり時刻を求めるため先に読む
     const auto interval = static_cast<std::uint64_t>(search_profile_for(strength).action_interval_ticks);

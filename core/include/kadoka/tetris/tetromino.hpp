@@ -93,4 +93,4 @@ struct Tetromino {
 */
 [[nodiscard]] Tetromino make_tetromino(PieceType kind);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

@@ -24,8 +24,8 @@ constexpr int kSupportedVersion = 1;
 constexpr std::array<std::string_view, 2> kTopKeys{"version", "weights"};
 
 // weights の6キー（旧版と同じ並び順）
-constexpr std::array<std::string_view, 6> kWeightKeys{
-    "cleared_lines", "aggregate_height", "max_height", "holes", "covered_hole_cells", "bumpiness"};
+constexpr std::array<std::string_view, 6> kWeightKeys{"cleared_lines", "aggregate_height",   "max_height",
+                                                      "holes",         "covered_hole_cells", "bumpiness"};
 
 // 数値の表記に使う一時バッファの大きさ（倍精度の最短表記に十分な長さ）
 constexpr std::size_t kNumberBufferSize = 64;
@@ -130,7 +130,7 @@ std::string format_real(double value) {
     return text;
 }
 
-}  // namespace
+} // namespace
 
 /*
 {
@@ -271,4 +271,4 @@ CpuConfig default_cpu_config() {
     return config;
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

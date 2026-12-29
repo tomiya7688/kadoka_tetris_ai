@@ -30,7 +30,7 @@ constexpr std::size_t kMaxDepth = 64;
 }
 */
 class Parser {
-public:
+  public:
     /*
     {
       "責務": { "Parser": "解析対象を受け取って読み位置を先頭に置く" },
@@ -60,7 +60,7 @@ public:
         return value;
     }
 
-private:
+  private:
     /*
     {
       "責務": { "parse_value": "現在位置の1つの値を種類に応じて読む" },
@@ -113,7 +113,7 @@ private:
     */
     JsonValue parse_object(std::size_t depth) {
         check_depth(depth);
-        ++pos_;  // '{' を読み飛ばす
+        ++pos_; // '{' を読み飛ばす
         JsonObject object;
         skip_whitespace();
         if (peek() == '}') {
@@ -167,7 +167,7 @@ private:
     */
     JsonValue parse_array(std::size_t depth) {
         check_depth(depth);
-        ++pos_;  // '[' を読み飛ばす
+        ++pos_; // '[' を読み飛ばす
         JsonArray items;
         skip_whitespace();
         if (peek() == ']') {
@@ -236,17 +236,35 @@ private:
             const char escape = text_[pos_];
             ++pos_;
             switch (escape) {
-                case '"': result.push_back('"'); break;
-                case '\\': result.push_back('\\'); break;
-                case '/': result.push_back('/'); break;
-                case 'b': result.push_back('\b'); break;
-                case 'f': result.push_back('\f'); break;
-                case 'n': result.push_back('\n'); break;
-                case 'r': result.push_back('\r'); break;
-                case 't': result.push_back('\t'); break;
-                case 'u': append_unicode_escape(result); break;
-                default:
-                    throw std::invalid_argument("JSON: 未知のエスケープ列があります");
+            case '"':
+                result.push_back('"');
+                break;
+            case '\\':
+                result.push_back('\\');
+                break;
+            case '/':
+                result.push_back('/');
+                break;
+            case 'b':
+                result.push_back('\b');
+                break;
+            case 'f':
+                result.push_back('\f');
+                break;
+            case 'n':
+                result.push_back('\n');
+                break;
+            case 'r':
+                result.push_back('\r');
+                break;
+            case 't':
+                result.push_back('\t');
+                break;
+            case 'u':
+                append_unicode_escape(result);
+                break;
+            default:
+                throw std::invalid_argument("JSON: 未知のエスケープ列があります");
             }
         }
         return result;
@@ -472,7 +490,7 @@ private:
     std::size_t pos_ = 0;
 };
 
-}  // namespace
+} // namespace
 
 JsonValue::JsonValue() : storage_(std::monostate{}) {}
 
@@ -515,13 +533,20 @@ JsonValue JsonValue::from_object(JsonObject value) {
 JsonType JsonValue::type() const {
     // 保持形式の並びは variant の宣言順（monostate, bool, int64, double, string, array, object）
     switch (storage_.index()) {
-        case 0: return JsonType::Null;
-        case 1: return JsonType::Bool;
-        case 2: return JsonType::Integer;
-        case 3: return JsonType::Real;
-        case 4: return JsonType::String;
-        case 5: return JsonType::Array;
-        default: return JsonType::Object;
+    case 0:
+        return JsonType::Null;
+    case 1:
+        return JsonType::Bool;
+    case 2:
+        return JsonType::Integer;
+    case 3:
+        return JsonType::Real;
+    case 4:
+        return JsonType::String;
+    case 5:
+        return JsonType::Array;
+    default:
+        return JsonType::Object;
     }
 }
 
@@ -579,13 +604,20 @@ const JsonObject& JsonValue::as_object() const {
 
 std::string_view json_type_name(JsonType type) {
     switch (type) {
-        case JsonType::Null: return "null";
-        case JsonType::Bool: return "bool";
-        case JsonType::Integer: return "integer";
-        case JsonType::Real: return "real";
-        case JsonType::String: return "string";
-        case JsonType::Array: return "array";
-        case JsonType::Object: return "object";
+    case JsonType::Null:
+        return "null";
+    case JsonType::Bool:
+        return "bool";
+    case JsonType::Integer:
+        return "integer";
+    case JsonType::Real:
+        return "real";
+    case JsonType::String:
+        return "string";
+    case JsonType::Array:
+        return "array";
+    case JsonType::Object:
+        return "object";
     }
     return "unknown";
 }
@@ -606,4 +638,4 @@ JsonValue parse_json(std::string_view text) {
     return parser.parse_document();
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

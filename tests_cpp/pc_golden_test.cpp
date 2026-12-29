@@ -152,7 +152,7 @@ bool cells_in_board(const std::vector<Position>& cells) {
     });
 }
 
-}  // namespace
+} // namespace
 
 // {
 //   責務: [main: 準備度の点数をデータファイルの期待値と照合する]
@@ -204,8 +204,8 @@ int main(int argc, char* argv[]) {
             continue;
         }
 
-        const int actual = perfect_clear_readiness_score(parsed.cells, kBoardWidth, kBoardHeight,
-                                                         kMaxCompletionPieces, kMaxTargetRows);
+        const int actual = perfect_clear_readiness_score(parsed.cells, kBoardWidth, kBoardHeight, kMaxCompletionPieces,
+                                                         kMaxTargetRows);
         if (actual == 0) {
             ++zero_count;
         } else {

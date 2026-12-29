@@ -26,4 +26,4 @@ int lines_cleared_if_placed(const Board& board, const ActivePiece& piece) {
     return copy.clear_full_rows();
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

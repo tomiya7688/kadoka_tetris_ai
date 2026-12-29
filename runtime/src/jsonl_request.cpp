@@ -70,55 +70,55 @@ std::string escape_json_string(std::string_view text) {
     for (const char c : text) {
         const auto code = static_cast<unsigned char>(c);
         switch (c) {
-            case '"':
-                escaped += "\\\"";
-                break;
-            case '\\':
-                escaped += "\\\\";
-                break;
-            case '\n':
-                escaped += "\\n";
-                break;
-            case '\r':
-                escaped += "\\r";
-                break;
-            case '\t':
-                escaped += "\\t";
-                break;
-            default:
-                if (code < 0x20U) {
-                    // 上記以外の制御文字は \u00XX 形式で書く
-                    escaped += "\\u00";
-                    escaped += kHexDigits[(code >> 4U) & 0x0FU];
-                    escaped += kHexDigits[code & 0x0FU];
-                } else {
-                    // 通常の文字（UTF-8 のバイト列を含む）はそのまま写す
-                    escaped += c;
-                }
-                break;
+        case '"':
+            escaped += "\\\"";
+            break;
+        case '\\':
+            escaped += "\\\\";
+            break;
+        case '\n':
+            escaped += "\\n";
+            break;
+        case '\r':
+            escaped += "\\r";
+            break;
+        case '\t':
+            escaped += "\\t";
+            break;
+        default:
+            if (code < 0x20U) {
+                // 上記以外の制御文字は \u00XX 形式で書く
+                escaped += "\\u00";
+                escaped += kHexDigits[(code >> 4U) & 0x0FU];
+                escaped += kHexDigits[code & 0x0FU];
+            } else {
+                // 通常の文字（UTF-8 のバイト列を含む）はそのまま写す
+                escaped += c;
+            }
+            break;
         }
     }
     return escaped;
 }
 
-}  // namespace
+} // namespace
 
 std::string_view jsonl_action_name(JsonlAction action) {
     switch (action) {
-        case JsonlAction::MoveLeft:
-            return "move_left";
-        case JsonlAction::MoveRight:
-            return "move_right";
-        case JsonlAction::RotateCw:
-            return "rotate_cw";
-        case JsonlAction::RotateCcw:
-            return "rotate_ccw";
-        case JsonlAction::SoftDrop:
-            return "soft_drop";
-        case JsonlAction::HardDrop:
-            return "hard_drop";
-        case JsonlAction::Hold:
-            return "hold";
+    case JsonlAction::MoveLeft:
+        return "move_left";
+    case JsonlAction::MoveRight:
+        return "move_right";
+    case JsonlAction::RotateCw:
+        return "rotate_cw";
+    case JsonlAction::RotateCcw:
+        return "rotate_ccw";
+    case JsonlAction::SoftDrop:
+        return "soft_drop";
+    case JsonlAction::HardDrop:
+        return "hard_drop";
+    case JsonlAction::Hold:
+        return "hold";
     }
     // 列挙子が追加された場合の防御。通常の入力では到達しない
     return "";
@@ -127,13 +127,8 @@ std::string_view jsonl_action_name(JsonlAction action) {
 std::optional<JsonlAction> parse_jsonl_action(std::string_view name) {
     // 7種類を順に照合する。完全一致で比べる。大文字小文字と前後の空白は区別する
     constexpr JsonlAction kAll[] = {
-        JsonlAction::MoveLeft,
-        JsonlAction::MoveRight,
-        JsonlAction::RotateCw,
-        JsonlAction::RotateCcw,
-        JsonlAction::SoftDrop,
-        JsonlAction::HardDrop,
-        JsonlAction::Hold,
+        JsonlAction::MoveLeft, JsonlAction::MoveRight, JsonlAction::RotateCw, JsonlAction::RotateCcw,
+        JsonlAction::SoftDrop, JsonlAction::HardDrop,  JsonlAction::Hold,
     };
     for (const JsonlAction candidate : kAll) {
         if (jsonl_action_name(candidate) == name) {
@@ -230,4 +225,4 @@ std::string jsonl_error_response(std::string_view error) {
     return R"({"ok":false,"error":")" + escape_json_string(error) + R"("})";
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

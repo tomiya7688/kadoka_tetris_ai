@@ -232,7 +232,9 @@ class JsonCommentCheckTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(main([], root=self.root), 1)
-        self.assertEqual(out.getvalue().splitlines()[-1], "違反 1 件 / 対象ブロック 1 件")
+        self.assertEqual(
+            out.getvalue().splitlines()[-1], "違反 1 件 / 対象ブロック 1 件"
+        )
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ namespace {
 // 既存のSplitMix64系の加算定数。項目番号と位置へ掛けて、近い入力を離す。
 constexpr std::uint64_t kGolden = 0x9E3779B97F4A7C15ULL;
 
-}  // namespace
+} // namespace
 
 std::uint64_t mix64(std::uint64_t value) noexcept {
     // SevenBagのnext_randomと同じ混合式を、状態を持たない形で使う。
@@ -22,14 +22,14 @@ std::uint64_t mix64(std::uint64_t value) noexcept {
 std::uint64_t purpose_tag(RandomPurpose purpose) noexcept {
     // 用途IDごとに固定の定数を返す。値を変えると既存の導出結果も変わる。
     switch (purpose) {
-        case RandomPurpose::Bag:
-            return 0x5A6B7C8D9E0F1A2BULL;
-        case RandomPurpose::Garbage:
-            return 0x1B2C3D4E5F607182ULL;
-        case RandomPurpose::Planner:
-            return 0x93A4B5C6D7E8F901ULL;
-        case RandomPurpose::Dataset:
-            return 0x2C3D4E5F60718293ULL;
+    case RandomPurpose::Bag:
+        return 0x5A6B7C8D9E0F1A2BULL;
+    case RandomPurpose::Garbage:
+        return 0x1B2C3D4E5F607182ULL;
+    case RandomPurpose::Planner:
+        return 0x93A4B5C6D7E8F901ULL;
+    case RandomPurpose::Dataset:
+        return 0x2C3D4E5F60718293ULL;
     }
     // 未知の用途IDは、既知の用途と衝突しない固定値として扱わず、0を返す。
     return 0;
@@ -52,7 +52,8 @@ std::uint64_t derive_raw_value(std::uint64_t item_seed, std::uint64_t draw_index
 }
 
 std::uint64_t derive_bounded_value(std::uint64_t item_seed, std::uint64_t draw_index, std::uint64_t bound) noexcept {
-    if (bound <= 1) return 0;
+    if (bound <= 1)
+        return 0;
     // 2^64個の値をboundで等分できない端数を、下端側から棄却する。
     const std::uint64_t threshold = (std::numeric_limits<std::uint64_t>::max() - bound + 1) % bound;
     std::uint64_t value = derive_raw_value(item_seed, draw_index);
@@ -63,4 +64,4 @@ std::uint64_t derive_bounded_value(std::uint64_t item_seed, std::uint64_t draw_i
     return value % bound;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

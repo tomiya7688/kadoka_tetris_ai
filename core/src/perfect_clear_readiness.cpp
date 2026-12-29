@@ -34,13 +34,7 @@ using Shape = std::vector<Cell>;
 const std::vector<Shape>& tetromino_shapes() {
     static const std::vector<Shape> shapes = [] {
         const std::array<PieceType, 7> kinds{
-            PieceType::I,
-            PieceType::O,
-            PieceType::T,
-            PieceType::S,
-            PieceType::Z,
-            PieceType::J,
-            PieceType::L,
+            PieceType::I, PieceType::O, PieceType::T, PieceType::S, PieceType::Z, PieceType::J, PieceType::L,
         };
         std::vector<Shape> result;
         std::set<Shape> seen;
@@ -115,12 +109,8 @@ bool has_full_row(const CellSet& cells, int width, int top, int height) {
   "補足": ["旧版 _has_safe_placement_order と同じ判定。最後の配置で完成行が出ることは許す"]
 }
 */
-bool has_safe_placement_order(
-    const CellSet& initial_cells,
-    std::vector<CellSet> placements,
-    int width,
-    int top,
-    int height) {
+bool has_safe_placement_order(const CellSet& initial_cells, std::vector<CellSet> placements, int width, int top,
+                              int height) {
     std::sort(placements.begin(), placements.end());
     do {
         CellSet filled = initial_cells;
@@ -154,17 +144,14 @@ bool has_safe_placement_order(
   "補足": ["旧版 _candidate_placements と同じ基準セルの選び方を使う"]
 }
 */
-std::vector<CellSet> candidate_placements(
-    const CellSet& remaining,
-    const std::vector<Shape>& shapes) {
+std::vector<CellSet> candidate_placements(const CellSet& remaining, const std::vector<Shape>& shapes) {
     if (remaining.empty()) {
         return {};
     }
 
     Cell anchor = *remaining.begin();
     for (const Cell& cell : remaining) {
-        if (cell.second < anchor.second ||
-            (cell.second == anchor.second && cell.first < anchor.first)) {
+        if (cell.second < anchor.second || (cell.second == anchor.second && cell.first < anchor.first)) {
             anchor = cell;
         }
     }
@@ -178,9 +165,7 @@ std::vector<CellSet> candidate_placements(
             for (const Cell& cell : shape) {
                 placement.insert({origin_x + cell.first, origin_y + cell.second});
             }
-            const bool fits = std::includes(
-                remaining.begin(), remaining.end(),
-                placement.begin(), placement.end());
+            const bool fits = std::includes(remaining.begin(), remaining.end(), placement.begin(), placement.end());
             if (fits) {
                 placements.insert(placement);
             }
@@ -207,18 +192,11 @@ std::vector<CellSet> candidate_placements(
   "補足": ["旧版 _can_complete と同じ探索。shapes は tetromino_shapes() の結果を使う"]
 }
 */
-bool can_complete(
-    const CellSet& initial_cells,
-    const CellSet& missing,
-    int pieces,
-    int width,
-    int top,
-    int height) {
+bool can_complete(const CellSet& initial_cells, const CellSet& missing, int pieces, int width, int top, int height) {
     const std::vector<Shape>& shapes = tetromino_shapes();
 
     // 残りセルと選んだ配置から、組合せを深さ優先で探す。
-    const auto search = [&](auto&& self, const CellSet& remaining,
-                            std::vector<CellSet>& chosen) -> bool {
+    const auto search = [&](auto&& self, const CellSet& remaining, std::vector<CellSet>& chosen) -> bool {
         if (remaining.empty()) {
             return static_cast<int>(chosen.size()) == pieces &&
                    has_safe_placement_order(initial_cells, chosen, width, top, height);
@@ -245,14 +223,10 @@ bool can_complete(
     return search(search, missing, chosen);
 }
 
-}  // namespace
+} // namespace
 
-int perfect_clear_readiness_score(
-    const std::vector<Position>& cells,
-    int width,
-    int height,
-    int max_completion_pieces,
-    int max_target_rows) {
+int perfect_clear_readiness_score(const std::vector<Position>& cells, int width, int height, int max_completion_pieces,
+                                  int max_target_rows) {
     if (max_completion_pieces < 1) {
         throw std::invalid_argument("max_completion_pieces must be a positive integer");
     }
@@ -287,11 +261,9 @@ int perfect_clear_readiness_score(
 
         // 固定セルが下段の対象領域の外にある場合は、この行数では判定しない。
         const int top = height - target_rows;
-        const bool outside = std::any_of(
-            occupied.begin(), occupied.end(), [&](const Cell& cell) {
-                return cell.first < 0 || cell.first >= width ||
-                       cell.second < top || cell.second >= height;
-            });
+        const bool outside = std::any_of(occupied.begin(), occupied.end(), [&](const Cell& cell) {
+            return cell.first < 0 || cell.first >= width || cell.second < top || cell.second >= height;
+        });
         if (outside) {
             continue;
         }
@@ -317,4 +289,4 @@ int perfect_clear_readiness_score(
     return 0;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

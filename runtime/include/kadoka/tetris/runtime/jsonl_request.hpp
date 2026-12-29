@@ -118,4 +118,4 @@ std::string jsonl_success_response();
 */
 std::string jsonl_error_response(std::string_view error);
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

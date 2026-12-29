@@ -119,7 +119,7 @@ def check_dir(root):
         )
     # 目次は docs 直下の README.md だけを見る（下位フォルダの README は目次にしない）
     index = next((f for f in files if f.lower() == "readme.md" and "/" not in f), None)
-    seen, queue = (({index}, [index]) if index else (set(), []))
+    seen, queue = ({index}, [index]) if index else (set(), [])
     if files and index is None:
         warnings.append("目次(README.md)がありません: %s" % root)
     while queue:

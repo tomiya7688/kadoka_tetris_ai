@@ -27,6 +27,7 @@ from tools.learning.bridge import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LIBRARY = REPO_ROOT / "build-cpp" / "libkadoka_tetris_bridge.so"
 
+
 # {
 #   "責務": "実ライブラリを使うテストに使える共有ライブラリのパスを探す",
 #   "処理": [

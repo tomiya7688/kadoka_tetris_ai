@@ -79,4 +79,4 @@ std::string ensure_config_file(const std::string& path, const std::string& defau
     return default_text;
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

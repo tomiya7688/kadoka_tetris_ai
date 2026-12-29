@@ -1,4 +1,8 @@
+#ifdef _WIN32
+#include "windows_test_process.hpp"
+#else
 #include <sys/wait.h>
+#endif
 
 #include <algorithm>
 
@@ -104,6 +108,10 @@ std::string shell_quote(const std::string& text) {
 }
 */
 CliResult run_cli(const std::string& binary, const std::vector<std::string>& args) {
+#ifdef _WIN32
+    const auto result = run_windows_test_process(binary, args, true);
+    return {result.exit_code, result.output};
+#else
     std::string command = shell_quote(binary);
     for (const auto& arg : args) {
         command += " " + shell_quote(arg);
@@ -123,6 +131,7 @@ CliResult run_cli(const std::string& binary, const std::vector<std::string>& arg
     const int status = pclose(pipe);
     result.exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
     return result;
+#endif
 }
 
 /*
@@ -401,8 +410,8 @@ void test_help_mentions_versus(const std::string& binary, Tally& tally) {
 }
 */
 void test_max_ticks_limits_ticks_used(const std::string& binary, Tally& tally) {
-    const CliResult run = run_cli(binary, {"--versus", "--strength", "easy", "--seed", "1", "--max-pieces", "100",
-                                           "--max-ticks", "60"});
+    const CliResult run =
+        run_cli(binary, {"--versus", "--strength", "easy", "--seed", "1", "--max-pieces", "100", "--max-ticks", "60"});
     tally.expect(run.exit_code == 0, "--max-ticks 60 で終了コードが0である");
     tally.expect(find_int_value(run.output, "max_ticks") == std::optional<long long>(60),
                  "max_ticks は指定値の60である");
@@ -482,8 +491,13 @@ void test_max_ticks_invalid_exit_two(const std::string& binary, Tally& tally) {
   "補足": ["CMake の ctest から、引数1で kadoka_tetris_benchmark_cli の実行ファイルのパスを受け取る", "引数が無い時は build-cpp/kadoka_tetris_benchmark_cli を使う"]
 }
 */
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+    const std::string binary = argc > 1 ? test_utf8(argv[1]) : std::string("build-cpp/kadoka_tetris_benchmark_cli");
+#else
 int main(int argc, char** argv) {
     const std::string binary = argc > 1 ? argv[1] : std::string("build-cpp/kadoka_tetris_benchmark_cli");
+#endif
     Tally tally;
     test_json_keys(binary, tally);
     test_value_ranges(binary, tally);

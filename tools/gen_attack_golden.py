@@ -83,7 +83,9 @@ def _scale_attack(base: int, lines: int, combo: int, perfect_clear: bool) -> int
 #   "エラー": {},
 #   "補足": ["画像の確定値（combo 0）と一致する基本表を使う"]
 # }
-def mini_attack_mirror(lines: int, combo: int, back_to_back: bool, perfect_clear: bool) -> int:
+def mini_attack_mirror(
+    lines: int, combo: int, back_to_back: bool, perfect_clear: bool
+) -> int:
     base = {1: 0, 2: 1}.get(lines, 0)
     if back_to_back and lines > 0:
         base += 1
@@ -266,7 +268,13 @@ def write_golden(
     for lines, back_to_back, combo, perfect_clear, expected in mini_rows:
         lines_out.append(
             "\t".join(
-                [str(lines), str(int(back_to_back)), str(combo), str(int(perfect_clear)), str(expected)]
+                [
+                    str(lines),
+                    str(int(back_to_back)),
+                    str(combo),
+                    str(int(perfect_clear)),
+                    str(expected),
+                ]
             )
         )
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -289,7 +297,9 @@ def main(argv: list[str]) -> int:
     mini_rows = make_mini_rows()
     counts = write_golden(output, rows, mini_rows)
     matched = counts["総数"] - counts["差分"]
-    print(f"総数: {counts['総数']}, 一致: {matched}, 差分: {counts['差分']}, Mini: {counts['Mini']}")
+    print(
+        f"総数: {counts['総数']}, 一致: {matched}, 差分: {counts['差分']}, Mini: {counts['Mini']}"
+    )
     print(f"出力: {output}")
     return 0
 

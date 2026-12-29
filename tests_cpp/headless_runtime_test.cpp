@@ -10,8 +10,11 @@ using namespace kadoka::tetris::runtime;
 int main() {
     {
         bool rejected = false;
-        try { HeadlessRuntime runtime({}); }
-        catch (const std::invalid_argument&) { rejected = true; }
+        try {
+            HeadlessRuntime runtime({});
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
         assert(rejected);
     }
 
@@ -41,8 +44,11 @@ int main() {
     {
         HeadlessRuntime runtime({11});
         bool out_of_range_rejected = false;
-        try { (void)runtime.observe(1); }
-        catch (const std::out_of_range&) { out_of_range_rejected = true; }
+        try {
+            (void)runtime.observe(1);
+        } catch (const std::out_of_range&) {
+            out_of_range_rejected = true;
+        }
         assert(out_of_range_rejected);
     }
 
@@ -50,17 +56,26 @@ int main() {
         HeadlessRuntime runtime({7});
         runtime.submit({0, 0, 0, SemanticAction::MoveLeft});
         bool duplicate_rejected = false;
-        try { runtime.submit({0, 0, 0, SemanticAction::MoveRight}); }
-        catch (const std::invalid_argument&) { duplicate_rejected = true; }
+        try {
+            runtime.submit({0, 0, 0, SemanticAction::MoveRight});
+        } catch (const std::invalid_argument&) {
+            duplicate_rejected = true;
+        }
         assert(duplicate_rejected);
         bool invalid_action_rejected = false;
-        try { runtime.submit({0, 0, 1, static_cast<SemanticAction>(255)}); }
-        catch (const std::invalid_argument&) { invalid_action_rejected = true; }
+        try {
+            runtime.submit({0, 0, 1, static_cast<SemanticAction>(255)});
+        } catch (const std::invalid_argument&) {
+            invalid_action_rejected = true;
+        }
         assert(invalid_action_rejected);
         (void)runtime.advance();
         bool past_rejected = false;
-        try { runtime.submit({0, 0, 2, SemanticAction::Hold}); }
-        catch (const std::invalid_argument&) { past_rejected = true; }
+        try {
+            runtime.submit({0, 0, 2, SemanticAction::Hold});
+        } catch (const std::invalid_argument&) {
+            past_rejected = true;
+        }
         assert(past_rejected);
     }
 
@@ -69,10 +84,11 @@ int main() {
         const int initial_x = runtime.game(0).active().x;
         bool proposal_rejected = false;
         try {
-            runtime.submit_proposal(0, 0, 10, {
-                SemanticAction::MoveRight,
-                static_cast<SemanticAction>(255),
-            });
+            runtime.submit_proposal(0, 0, 10,
+                                    {
+                                        SemanticAction::MoveRight,
+                                        static_cast<SemanticAction>(255),
+                                    });
         } catch (const std::invalid_argument&) {
             proposal_rejected = true;
         }
@@ -91,9 +107,9 @@ int main() {
         bool rejected = false;
         try {
             runtime.submit_proposals(0, {
-                {0, 10, {SemanticAction::MoveRight}},
-                {1, 20, {static_cast<SemanticAction>(255)}},
-            });
+                                            {0, 10, {SemanticAction::MoveRight}},
+                                            {1, 20, {static_cast<SemanticAction>(255)}},
+                                        });
         } catch (const std::invalid_argument&) {
             rejected = true;
         }
@@ -103,9 +119,9 @@ int main() {
         rejected = false;
         try {
             runtime.submit_proposals(0, {
-                {1, 30, {SemanticAction::MoveRight}},
-                {1, 30, {SemanticAction::HardDrop}},
-            });
+                                            {1, 30, {SemanticAction::MoveRight}},
+                                            {1, 30, {SemanticAction::HardDrop}},
+                                        });
         } catch (const std::invalid_argument&) {
             rejected = true;
         }

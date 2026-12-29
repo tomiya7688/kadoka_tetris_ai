@@ -4,9 +4,7 @@
 
 namespace kadoka::tetris {
 
-std::vector<runtime::SemanticAction> placement_to_actions(
-    const ActivePiece& from,
-    const PlacementCandidate& target) {
+std::vector<runtime::SemanticAction> placement_to_actions(const ActivePiece& from, const PlacementCandidate& target) {
     using runtime::SemanticAction;
 
     // 時計回りの回数は、目標回転から現在回転を引いて4を法とした値（0から3）
@@ -14,7 +12,8 @@ std::vector<runtime::SemanticAction> placement_to_actions(
     constexpr int kRotationCount = 4;
     const int current_rotation = ((from.rotation % kRotationCount) + kRotationCount) % kRotationCount;
     const int target_rotation = ((target.rotation % kRotationCount) + kRotationCount) % kRotationCount;
-    const int clockwise_count = ((target_rotation - current_rotation) % kRotationCount + kRotationCount) % kRotationCount;
+    const int clockwise_count =
+        ((target_rotation - current_rotation) % kRotationCount + kRotationCount) % kRotationCount;
 
     std::vector<SemanticAction> actions;
 
@@ -36,4 +35,4 @@ std::vector<runtime::SemanticAction> placement_to_actions(
     return actions;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

@@ -17,10 +17,9 @@ namespace kadoka::tetris {
 //   エラー: [kindが未知の値ならstd::invalid_argumentが伝播する]
 //   補足: [同点では列挙順で先に得た候補を残すため、厳密に高い場合だけ更新する]
 // }
-std::optional<ScoredPlacement> best_placement_reachable(const Board& board, PieceType kind, int spawn_x,
-                                                        int spawn_y, const BoardWeights& weights) {
-    const std::vector<PlacementCandidate> candidates =
-        enumerate_reachable_placements(board, kind, spawn_x, spawn_y);
+std::optional<ScoredPlacement> best_placement_reachable(const Board& board, PieceType kind, int spawn_x, int spawn_y,
+                                                        const BoardWeights& weights) {
+    const std::vector<PlacementCandidate> candidates = enumerate_reachable_placements(board, kind, spawn_x, spawn_y);
 
     std::optional<ScoredPlacement> best;
     for (const PlacementCandidate& candidate : candidates) {
@@ -43,4 +42,4 @@ std::optional<ScoredPlacement> best_placement_reachable(const Board& board, Piec
     return best;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

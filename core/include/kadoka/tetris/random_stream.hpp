@@ -57,7 +57,8 @@ inline constexpr std::uint32_t kRandomStreamVersion = 1;
 //   戻り値: [項目別の64bit seed]
 //   補足: [並列ワーカー数や完了順に依存しない。GOLDENは既存のSplitMix64系の加算定数]
 // }
-[[nodiscard]] std::uint64_t derive_item_seed(std::uint64_t root_seed, RandomPurpose purpose, std::uint64_t item_index) noexcept;
+[[nodiscard]] std::uint64_t derive_item_seed(std::uint64_t root_seed, RandomPurpose purpose,
+                                             std::uint64_t item_index) noexcept;
 
 // {
 //   責務: [derive_raw_value: 項目seedのdraw_index番目の64bit乱数値を導出する]
@@ -75,6 +76,7 @@ inline constexpr std::uint32_t kRandomStreamVersion = 1;
 //   戻り値: [boundが2以上なら0以上bound未満の値。boundが0または1なら0]
 //   補足: [再試行は決定的な連鎖で行うため、同じ入力には常に同じ値を返す]
 // }
-[[nodiscard]] std::uint64_t derive_bounded_value(std::uint64_t item_seed, std::uint64_t draw_index, std::uint64_t bound) noexcept;
+[[nodiscard]] std::uint64_t derive_bounded_value(std::uint64_t item_seed, std::uint64_t draw_index,
+                                                 std::uint64_t bound) noexcept;
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

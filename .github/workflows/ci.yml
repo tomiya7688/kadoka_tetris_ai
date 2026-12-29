@@ -81,6 +81,9 @@ jobs:
           echo "Checked ${#headers[@]} tracked headers in both C API configurations."
 
       - name: Configure C++ reachability build
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+
+      - name: Configure C++ reachability build with SDL
         run: >-
           cmake -S . -B build-cpp-reachability -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=ON -DCMAKE_CXX_COMPILER=clang++-18

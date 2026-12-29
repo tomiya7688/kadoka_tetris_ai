@@ -30,7 +30,9 @@ DATA_FILES = ["episodes/ep1.jsonl", "episodes/ep2.jsonl"]
 #   dataset_id: 登録する Dataset ID。
 #   payload: 各ファイルに書く内容（バイト列）。
 # 戻り値: manifest のパス。
-def _make_dataset(root: Path, dataset_id: str = "ds-001", payload: bytes = b"line1\n") -> Path:
+def _make_dataset(
+    root: Path, dataset_id: str = "ds-001", payload: bytes = b"line1\n"
+) -> Path:
     for relative in DATA_FILES:
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)

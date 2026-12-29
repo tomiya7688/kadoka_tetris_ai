@@ -15,4 +15,4 @@ BoardWeights weights_from_cpu_config(const CpuConfig& config) {
     return weights;
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

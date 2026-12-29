@@ -31,7 +31,7 @@ std::array<Position, 4> absolute_cells(const std::array<Offset, 4>& offsets, int
     return cells;
 }
 
-}  // namespace
+} // namespace
 
 /*
 {
@@ -81,10 +81,9 @@ std::vector<PlacementCandidate> enumerate_hard_drop_placements(const Board& boar
 
             // 同じ最終位置は1つだけ残す。先に見つかった候補を優先する。
             const std::array<Position, 4> cells = absolute_cells(offsets, x, y);
-            const bool duplicated = std::any_of(seen_cells.begin(), seen_cells.end(),
-                                                [&cells](const std::array<Position, 4>& other) {
-                                                    return other == cells;
-                                                });
+            const bool duplicated =
+                std::any_of(seen_cells.begin(), seen_cells.end(),
+                            [&cells](const std::array<Position, 4>& other) { return other == cells; });
             if (duplicated) {
                 continue;
             }
@@ -97,4 +96,4 @@ std::vector<PlacementCandidate> enumerate_hard_drop_placements(const Board& boar
     return candidates;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

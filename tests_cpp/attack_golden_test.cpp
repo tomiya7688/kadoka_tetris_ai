@@ -144,7 +144,8 @@ bool parse_key(const std::vector<std::string>& fields, Key& key) {
 //   "エラー": {},
 //   "補足": ["同じキーが本体に2回あれば読み込みを失敗にする"]
 // }
-bool load_golden(const std::string& path, std::vector<BodyRow>& body, std::map<Key, DiffRow>& diffs, std::vector<MiniRow>& mini) {
+bool load_golden(const std::string& path, std::vector<BodyRow>& body, std::map<Key, DiffRow>& diffs,
+                 std::vector<MiniRow>& mini) {
     std::ifstream in(path);
     if (!in) {
         std::fprintf(stderr, "データファイルを開けない: %s\n", path.c_str());

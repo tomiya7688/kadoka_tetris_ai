@@ -126,7 +126,7 @@ struct RuntimeGravityOptions {
 }
 */
 class HeadlessRuntime {
-public:
+  public:
     /*
     {
       "責務": { "HeadlessRuntime::HeadlessRuntime": "プレイヤーごとの盤面と、任意の重力設定を用意する" },
@@ -150,13 +150,8 @@ public:
       "補足": ["重力が無効な場合はGravityPolicyを作らず、従来の挙動と同一になる"]
     }
     */
-    explicit HeadlessRuntime(
-        const std::vector<std::uint64_t>& seeds,
-        int width = 10,
-        int visible_height = 20,
-        int hidden_rows = 2,
-        std::size_t next_count = 5,
-        RuntimeGravityOptions gravity = {});
+    explicit HeadlessRuntime(const std::vector<std::uint64_t>& seeds, int width = 10, int visible_height = 20,
+                             int hidden_rows = 2, std::size_t next_count = 5, RuntimeGravityOptions gravity = {});
 
     /*
     {
@@ -186,11 +181,8 @@ public:
       "副作用": { "pending_": "検証が通った場合のみ、そのtickの待機コマンドに追加される" }
     }
     */
-    void submit_proposal(
-        std::size_t player,
-        std::uint64_t tick,
-        std::uint64_t first_sequence,
-        const std::vector<SemanticAction>& actions);
+    void submit_proposal(std::size_t player, std::uint64_t tick, std::uint64_t first_sequence,
+                         const std::vector<SemanticAction>& actions);
     // Validate every proposal and sequence as one transaction before queueing.
     /*
     {
@@ -240,7 +232,9 @@ public:
       "補足": ["読み取りのみで、状態を変えない"]
     }
     */
-    [[nodiscard]] std::uint64_t current_tick() const noexcept { return current_tick_; }
+    [[nodiscard]] std::uint64_t current_tick() const noexcept {
+        return current_tick_;
+    }
     /*
     {
       "責務": { "HeadlessRuntime::player_count": "プレイヤー数を返す" },
@@ -249,7 +243,9 @@ public:
       "補足": ["読み取りのみで、状態を変えない"]
     }
     */
-    [[nodiscard]] std::size_t player_count() const noexcept { return games_.size(); }
+    [[nodiscard]] std::size_t player_count() const noexcept {
+        return games_.size();
+    }
     /*
     {
       "責務": { "HeadlessRuntime::game": "指定プレイヤーの正本のGameStateを読み取り専用で返す" },
@@ -273,7 +269,7 @@ public:
     */
     [[nodiscard]] PlayerObservation observe(std::size_t player) const;
 
-private:
+  private:
     /*
     {
       "責務": { "HeadlessRuntime::apply": "1件のコマンドを対象プレイヤーのGameStateへ適用する" },
@@ -293,4 +289,4 @@ private:
     std::uint64_t current_tick_{};
 };
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

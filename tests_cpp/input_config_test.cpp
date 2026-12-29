@@ -104,8 +104,7 @@ void check_default_matches_bindings() {
     }
     expect(config.players[0].key_names[static_cast<std::size_t>(SemanticAction::MoveLeft)] == "left",
            "player 0 move_left is left");
-    expect(config.players[1].key_names[static_cast<std::size_t>(SemanticAction::Hold)] == "e",
-           "player 1 hold is e");
+    expect(config.players[1].key_names[static_cast<std::size_t>(SemanticAction::Hold)] == "e", "player 1 hold is e");
 }
 
 /*
@@ -136,14 +135,11 @@ void check_custom_keys_read() {
     const InputConfig config = parse_input_config(text);
     const auto& p0 = config.players[0].key_names;
     const auto& p1 = config.players[1].key_names;
-    expect(p0[static_cast<std::size_t>(SemanticAction::MoveLeft)] == "Left",
-           "custom player 0 move_left is read");
-    expect(p0[static_cast<std::size_t>(SemanticAction::MoveRight)] == "right",
-           "player 0 move_right is kept");
+    expect(p0[static_cast<std::size_t>(SemanticAction::MoveLeft)] == "Left", "custom player 0 move_left is read");
+    expect(p0[static_cast<std::size_t>(SemanticAction::MoveRight)] == "right", "player 0 move_right is kept");
     expect(p1[static_cast<std::size_t>(SemanticAction::HardDrop)] == "Enter",
            "custom player 1 hard_drop is read regardless of key order");
-    expect(p1[static_cast<std::size_t>(SemanticAction::Hold)] == "h",
-           "custom player 1 hold is read");
+    expect(p1[static_cast<std::size_t>(SemanticAction::Hold)] == "h", "custom player 1 hold is read");
 
     // 書き出して読み直しても同じ設定になることを確認する
     expect(parse_input_config(serialize_input_config(config)) == config,
@@ -182,18 +178,12 @@ void check_rejections() {
     // 旧 Python と同じ既定の JSON を基準に、違反を1つずつ入れる
     const std::string valid = make_default_json();
 
-    expect(throws_invalid_argument([] { parse_input_config("[]"); }),
-           "rejects non-object root");
-    expect(throws_invalid_argument([] { parse_input_config("{"); }),
-           "rejects invalid JSON");
-    expect(throws_invalid_argument([&] {
-               parse_input_config(R"({"version":1,"players":{},"extra":1})");
-           }),
+    expect(throws_invalid_argument([] { parse_input_config("[]"); }), "rejects non-object root");
+    expect(throws_invalid_argument([] { parse_input_config("{"); }), "rejects invalid JSON");
+    expect(throws_invalid_argument([&] { parse_input_config(R"({"version":1,"players":{},"extra":1})"); }),
            "rejects unknown top-level field");
-    expect(throws_invalid_argument([] { parse_input_config(R"({"version":1})"); }),
-           "rejects missing players");
-    expect(throws_invalid_argument([] { parse_input_config(R"({"players":{}})"); }),
-           "rejects missing version");
+    expect(throws_invalid_argument([] { parse_input_config(R"({"version":1})"); }), "rejects missing players");
+    expect(throws_invalid_argument([] { parse_input_config(R"({"players":{}})"); }), "rejects missing version");
     expect(throws_invalid_argument([] { parse_input_config(R"({"version":2,"players":{}})"); }),
            "rejects unsupported version");
     expect(throws_invalid_argument([] { parse_input_config(R"({"version":true,"players":{}})"); }),
@@ -207,47 +197,37 @@ void check_rejections() {
     expect(parse_input_config(valid) == default_input_config(), "default JSON is accepted");
 
     // players の検証違反
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":[]})");
-           }),
+    expect(throws_invalid_argument([] { parse_input_config(R"({"version":1,"players":[]})"); }),
            "rejects non-object players");
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":{"0":{"move_left":"left"}}})");
-           }),
+    expect(throws_invalid_argument([] { parse_input_config(R"({"version":1,"players":{"0":{"move_left":"left"}}})"); }),
            "rejects a single player");
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":{"0":{},"2":{}}})");
-           }),
+    expect(throws_invalid_argument([] { parse_input_config(R"({"version":1,"players":{"0":{},"2":{}}})"); }),
            "rejects player id other than 0 and 1");
-    expect(throws_invalid_argument([] {
-               // player 1 を含まない既定の player 0 だけの設定
-               parse_input_config(R"({"version":1,"players":{"0":{"move_left":"left","move_right":"right","rotate_cw":"up","rotate_ccw":"z","soft_drop":"down","hard_drop":"space","hold":"c"}}})");
-           }),
-           "rejects missing player 1");
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":{"0":[]}})");
-           }),
+    expect(
+        throws_invalid_argument([] {
+            // player 1 を含まない既定の player 0 だけの設定
+            parse_input_config(
+                R"({"version":1,"players":{"0":{"move_left":"left","move_right":"right","rotate_cw":"up","rotate_ccw":"z","soft_drop":"down","hard_drop":"space","hold":"c"}}})");
+        }),
+        "rejects missing player 1");
+    expect(throws_invalid_argument([] { parse_input_config(R"({"version":1,"players":{"0":[]}})"); }),
            "rejects player value that is not an object");
 
     // 操作名の検証違反
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":{"0":{"move_left":"left","jump":"x"},"1":{}}})");
-           }),
+    expect(throws_invalid_argument(
+               [] { parse_input_config(R"({"version":1,"players":{"0":{"move_left":"left","jump":"x"},"1":{}}})"); }),
            "rejects unknown action name");
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":{"0":{"move_left":"left"},"1":{}}})");
-           }),
+    expect(throws_invalid_argument(
+               [] { parse_input_config(R"({"version":1,"players":{"0":{"move_left":"left"},"1":{}}})"); }),
            "rejects missing action names");
 
     // キー名の検証違反
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":{"0":{"move_left":1},"1":{}}})");
-           }),
-           "rejects non-string key name");
-    expect(throws_invalid_argument([] {
-               parse_input_config(R"({"version":1,"players":{"0":{"move_left":""},"1":{}}})");
-           }),
-           "rejects empty key name");
+    expect(
+        throws_invalid_argument([] { parse_input_config(R"({"version":1,"players":{"0":{"move_left":1},"1":{}}})"); }),
+        "rejects non-string key name");
+    expect(
+        throws_invalid_argument([] { parse_input_config(R"({"version":1,"players":{"0":{"move_left":""},"1":{}}})"); }),
+        "rejects empty key name");
 }
 
 /*
@@ -269,8 +249,7 @@ void check_serialize_rejections() {
 
     InputConfig empty_key = default_input_config();
     empty_key.players[1].key_names[0].clear();
-    expect(throws_invalid_argument([&] { serialize_input_config(empty_key); }),
-           "serialize rejects empty key name");
+    expect(throws_invalid_argument([&] { serialize_input_config(empty_key); }), "serialize rejects empty key name");
 }
 
 // {

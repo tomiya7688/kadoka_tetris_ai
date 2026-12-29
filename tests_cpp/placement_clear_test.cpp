@@ -21,7 +21,7 @@ std::size_t count_occupied(const Board& board) {
     return board.occupied_cells().size();
 }
 
-}  // namespace
+} // namespace
 
 int main() {
     // 空盤面の底にOミノを置いても消える行はない。

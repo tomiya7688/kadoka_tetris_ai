@@ -55,7 +55,10 @@ class GenAttackGoldenTests(unittest.TestCase):
     #   "補足": ["値は attack_golden.txt の [Mini] 節と同じ組を比べる"]
     # }
     def test_mini_values_follow_confirmed_table(self):
-        rows = {(lines, b2b, combo, pc): expected for lines, b2b, combo, pc, expected in gen.make_mini_rows()}
+        rows = {
+            (lines, b2b, combo, pc): expected
+            for lines, b2b, combo, pc, expected in gen.make_mini_rows()
+        }
         self.assertEqual(rows[(1, False, 0, False)], 0)
         self.assertEqual(rows[(2, False, 0, False)], 1)
         self.assertEqual(rows[(1, True, 0, False)], 1)

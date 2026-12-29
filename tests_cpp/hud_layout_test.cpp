@@ -10,19 +10,19 @@
 #include <string_view>
 #include <vector>
 
-using kadoka::tetris::view::CellRect;
-using kadoka::tetris::view::PixelRect;
-using kadoka::tetris::view::lines_bar_rects;
-using kadoka::tetris::view::score_digit_rects;
-using kadoka::tetris::view::level_field_rect;
-using kadoka::tetris::view::score_field_rect;
-using kadoka::tetris::view::versus_winner_label;
-using kadoka::tetris::view::versus_draw_label;
-using kadoka::tetris::view::bitmap_text_rects;
-using kadoka::tetris::view::text_pixel_width;
-using kadoka::tetris::view::BitmapGlyph;
 using kadoka::tetris::view::bitmap_font_glyph;
+using kadoka::tetris::view::bitmap_text_rects;
+using kadoka::tetris::view::BitmapGlyph;
+using kadoka::tetris::view::CellRect;
 using kadoka::tetris::view::kBitmapFontGlyphs;
+using kadoka::tetris::view::level_field_rect;
+using kadoka::tetris::view::lines_bar_rects;
+using kadoka::tetris::view::PixelRect;
+using kadoka::tetris::view::score_digit_rects;
+using kadoka::tetris::view::score_field_rect;
+using kadoka::tetris::view::text_pixel_width;
+using kadoka::tetris::view::versus_draw_label;
+using kadoka::tetris::view::versus_winner_label;
 
 namespace {
 
@@ -57,8 +57,7 @@ void expect_invalid(int lines, int cell_size, int origin_x, int origin_y, int co
 //   戻り値: [なし]
 //   副作用: [検査が失敗したとき標準エラーへ出力して終了する]
 // }
-template <typename Call>
-void expect_score_invalid(Call call, const char* message) {
+template <typename Call> void expect_score_invalid(Call call, const char* message) {
     try {
         call();
     } catch (const std::invalid_argument&) {
@@ -85,14 +84,15 @@ bool contains(const PixelRect& outer, const PixelRect& inner) {
 //   戻り値: [なし]
 //   副作用: [検査が失敗したとき標準エラーへ出力して終了する]
 // }
-void expect_text_inside_width(const std::string& text, int pixel_size, int origin_x, int origin_y, const char* message) {
+void expect_text_inside_width(const std::string& text, int pixel_size, int origin_x, int origin_y,
+                              const char* message) {
     const PixelRect area{origin_x, origin_y, text_pixel_width(text, pixel_size), 7 * pixel_size};
     for (const PixelRect& rect : bitmap_text_rects(text, pixel_size, origin_x, origin_y)) {
         check(contains(area, rect), message);
     }
 }
 
-}  // namespace
+} // namespace
 
 // {
 //   責務: [main: lines_bar_rects の空入力、個数、折り返し、不正引数の例外を検査する]
@@ -252,7 +252,8 @@ int main() {
 
     // pixel_size が1未満なら std::invalid_argument を投げる
     expect_score_invalid([] { (void)text_pixel_width("A", 0); }, "text_pixel_width の pixel_size=0 は例外であるべき");
-    expect_score_invalid([] { (void)bitmap_text_rects("A", 0, 0, 0); }, "bitmap_text_rects の pixel_size=0 は例外であるべき");
+    expect_score_invalid([] { (void)bitmap_text_rects("A", 0, 0, 0); },
+                         "bitmap_text_rects の pixel_size=0 は例外であるべき");
 
     // 文字列の矩形が描画領域の外に出ないことを確認する（100, 50 を左上にして検査する）
     // A-Z は pixel_size 1 と 3 の両方で幅の内側に収まる

@@ -31,4 +31,4 @@ struct ScoredPlacement {
 [[nodiscard]] std::optional<ScoredPlacement> best_placement(const Board& board, PieceType kind,
                                                             const BoardWeights& weights);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

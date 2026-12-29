@@ -11,12 +11,18 @@
 
 記録ファイル: .claude/cloud-rules/agent_ledger.csv（追記のみ。消さない）
 """
+
 import csv
 import datetime
 import pathlib
 import sys
 
-LEDGER = pathlib.Path(__file__).resolve().parent.parent / ".claude" / "cloud-rules" / "agent_ledger.csv"
+LEDGER = (
+    pathlib.Path(__file__).resolve().parent.parent
+    / ".claude"
+    / "cloud-rules"
+    / "agent_ledger.csv"
+)
 LIMITS = {"sonnet": 0.05, "opus": 0.0}  # opus は利用者が指示した場合だけ（上限0）
 MIN_BATCH = 8  # 1回の並列起動の下限（目安8件。これ未満は拒否する）
 MODELS = {"haiku", "sonnet", "opus"}
@@ -41,14 +47,18 @@ def totals(rows):
 def record(model, count, label):
     """起動件数を追記する。比率の上限を超える場合は記録しない。"""
     if count < MIN_BATCH:
-        print(f"拒否: 並列起動が {count} 件です。下限は {MIN_BATCH} 件です。依存しない単位を {MIN_BATCH} 件に切り出してから起動してください。")
+        print(
+            f"拒否: 並列起動が {count} 件です。下限は {MIN_BATCH} 件です。依存しない単位を {MIN_BATCH} 件に切り出してから起動してください。"
+        )
         return 1
     rows = read_rows()
     counts, total = totals(rows)
     new_total = total + count
     new_count = counts[model] + count
     if model in LIMITS and new_total > 0 and new_count / new_total > LIMITS[model]:
-        print(f"拒否: {model} を追加すると比率が {new_count / new_total:.1%} になり、上限 {LIMITS[model]:.0%} を超えます。haiku で起動してください。")
+        print(
+            f"拒否: {model} を追加すると比率が {new_count / new_total:.1%} になり、上限 {LIMITS[model]:.0%} を超えます。haiku で起動してください。"
+        )
         return 1
     new_file = not LEDGER.exists()
     with LEDGER.open("a", encoding="utf-8", newline="") as f:
@@ -56,7 +66,9 @@ def record(model, count, label):
         if new_file:
             writer.writerow(["date", "model", "count", "label"])
         writer.writerow([datetime.date.today().isoformat(), model, count, label])
-    print(f"記録しました: {model} {count}件（累計 {new_total}件、{model} {new_count}件、比率 {new_count / new_total:.1%}）")
+    print(
+        f"記録しました: {model} {count}件（累計 {new_total}件、{model} {new_count}件、比率 {new_count / new_total:.1%}）"
+    )
     return 0
 
 
@@ -66,7 +78,13 @@ def status():
     if total == 0:
         print("記録はまだありません。")
         return 0
-    print(f"累計 {total}件: " + ", ".join(f"{m} {counts[m]}件 ({counts[m] / total:.1%})" for m in ("haiku", "sonnet", "opus")))
+    print(
+        f"累計 {total}件: "
+        + ", ".join(
+            f"{m} {counts[m]}件 ({counts[m] / total:.1%})"
+            for m in ("haiku", "sonnet", "opus")
+        )
+    )
     for model, limit in LIMITS.items():
         if counts[model] / total > limit:
             print(f"違反: {model} が上限 {limit:.0%} を超えています。")
@@ -78,7 +96,12 @@ def main(argv):
     """コマンドを解釈して実行する。"""
     if len(argv) >= 2 and argv[1] == "status":
         return status()
-    if len(argv) == 5 and argv[1] == "record" and argv[2] in MODELS and argv[3].isdigit():
+    if (
+        len(argv) == 5
+        and argv[1] == "record"
+        and argv[2] in MODELS
+        and argv[3].isdigit()
+    ):
         return record(argv[2], int(argv[3]), argv[4])
     print(__doc__)
     return 2

@@ -39,4 +39,4 @@ namespace kadoka::tetris::runtime {
 */
 [[nodiscard]] std::string ensure_config_file(const std::string& path, const std::string& default_text);
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

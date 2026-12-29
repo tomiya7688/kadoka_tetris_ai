@@ -9,13 +9,20 @@ namespace kadoka::tetris::runtime {
 
 std::string_view semantic_action_name(SemanticAction action) noexcept {
     switch (action) {
-        case SemanticAction::MoveLeft: return "move_left";
-        case SemanticAction::MoveRight: return "move_right";
-        case SemanticAction::RotateClockwise: return "rotate_cw";
-        case SemanticAction::RotateCounterClockwise: return "rotate_ccw";
-        case SemanticAction::SoftDrop: return "soft_drop";
-        case SemanticAction::HardDrop: return "hard_drop";
-        case SemanticAction::Hold: return "hold";
+    case SemanticAction::MoveLeft:
+        return "move_left";
+    case SemanticAction::MoveRight:
+        return "move_right";
+    case SemanticAction::RotateClockwise:
+        return "rotate_cw";
+    case SemanticAction::RotateCounterClockwise:
+        return "rotate_ccw";
+    case SemanticAction::SoftDrop:
+        return "soft_drop";
+    case SemanticAction::HardDrop:
+        return "hard_drop";
+    case SemanticAction::Hold:
+        return "hold";
     }
     return {};
 }
@@ -43,14 +50,9 @@ std::string_view semantic_action_name(SemanticAction action) noexcept {
   "補足": ["重力が無効な場合はGravityPolicyを作らず、従来の挙動と同一になる"]
 }
 */
-HeadlessRuntime::HeadlessRuntime(
-    const std::vector<std::uint64_t>& seeds,
-    int width,
-    int visible_height,
-    int hidden_rows,
-    std::size_t next_count,
-    RuntimeGravityOptions gravity
-) : gravity_options_(gravity) {
+HeadlessRuntime::HeadlessRuntime(const std::vector<std::uint64_t>& seeds, int width, int visible_height,
+                                 int hidden_rows, std::size_t next_count, RuntimeGravityOptions gravity)
+    : gravity_options_(gravity) {
     if (seeds.empty()) {
         throw std::invalid_argument("runtime requires at least one player seed");
     }
@@ -62,10 +64,8 @@ HeadlessRuntime::HeadlessRuntime(
     if (gravity_options_.enabled) {
         gravity_policies_.reserve(games_.size());
         for (std::size_t player = 0; player < games_.size(); ++player) {
-            gravity_policies_.emplace_back(
-                gravity_options_.gravity_interval_ticks,
-                gravity_options_.lock_delay_ticks,
-                gravity_options_.max_lock_resets);
+            gravity_policies_.emplace_back(gravity_options_.gravity_interval_ticks, gravity_options_.lock_delay_ticks,
+                                           gravity_options_.max_lock_resets);
         }
     }
 }
@@ -74,19 +74,12 @@ void HeadlessRuntime::submit(const SemanticCommand& command) {
     submit_proposal(command.player, command.tick, command.sequence, {command.action});
 }
 
-void HeadlessRuntime::submit_proposal(
-    std::size_t player,
-    std::uint64_t tick,
-    std::uint64_t first_sequence,
-    const std::vector<SemanticAction>& actions
-) {
+void HeadlessRuntime::submit_proposal(std::size_t player, std::uint64_t tick, std::uint64_t first_sequence,
+                                      const std::vector<SemanticAction>& actions) {
     submit_proposals(tick, {{player, first_sequence, actions}});
 }
 
-void HeadlessRuntime::submit_proposals(
-    std::uint64_t tick,
-    const std::vector<PlayerProposal>& proposals
-) {
+void HeadlessRuntime::submit_proposals(std::uint64_t tick, const std::vector<PlayerProposal>& proposals) {
     std::vector<SemanticCommand> additions;
     for (const auto& proposal : proposals) {
         if (proposal.player >= games_.size()) {
@@ -108,10 +101,9 @@ void HeadlessRuntime::submit_proposals(
                 throw std::invalid_argument("command action is invalid");
             }
             const auto sequence = proposal.first_sequence + static_cast<std::uint64_t>(offset);
-            const auto duplicate = std::find_if(additions.begin(), additions.end(),
-                [&](const auto& command) {
-                    return command.player == proposal.player && command.sequence == sequence;
-                });
+            const auto duplicate = std::find_if(additions.begin(), additions.end(), [&](const auto& command) {
+                return command.player == proposal.player && command.sequence == sequence;
+            });
             if (duplicate != additions.end()) {
                 throw std::invalid_argument("command sequence is duplicated for this player and tick");
             }
@@ -125,10 +117,9 @@ void HeadlessRuntime::submit_proposals(
     const auto queued = pending_.find(tick);
     if (queued != pending_.end()) {
         for (const auto& addition : additions) {
-            const auto duplicate = std::find_if(queued->second.begin(), queued->second.end(),
-                [&](const auto& command) {
-                    return command.player == addition.player && command.sequence == addition.sequence;
-                });
+            const auto duplicate = std::find_if(queued->second.begin(), queued->second.end(), [&](const auto& command) {
+                return command.player == addition.player && command.sequence == addition.sequence;
+            });
             if (duplicate != queued->second.end()) {
                 throw std::invalid_argument("command sequence is duplicated for this player and tick");
             }
@@ -217,15 +208,29 @@ void HeadlessRuntime::apply(const SemanticCommand& command) {
         return;
     }
     switch (command.action) {
-        case SemanticAction::MoveLeft: (void)game.move(-1); return;
-        case SemanticAction::MoveRight: (void)game.move(1); return;
-        case SemanticAction::RotateClockwise: (void)game.rotate(1); return;
-        case SemanticAction::RotateCounterClockwise: (void)game.rotate(-1); return;
-        case SemanticAction::SoftDrop: (void)game.move(0, 1); return;
-        case SemanticAction::HardDrop: (void)game.hard_drop(); return;
-        case SemanticAction::Hold: (void)game.hold_piece(); return;
+    case SemanticAction::MoveLeft:
+        (void)game.move(-1);
+        return;
+    case SemanticAction::MoveRight:
+        (void)game.move(1);
+        return;
+    case SemanticAction::RotateClockwise:
+        (void)game.rotate(1);
+        return;
+    case SemanticAction::RotateCounterClockwise:
+        (void)game.rotate(-1);
+        return;
+    case SemanticAction::SoftDrop:
+        (void)game.move(0, 1);
+        return;
+    case SemanticAction::HardDrop:
+        (void)game.hard_drop();
+        return;
+    case SemanticAction::Hold:
+        (void)game.hold_piece();
+        return;
     }
     throw std::invalid_argument("command action is invalid");
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

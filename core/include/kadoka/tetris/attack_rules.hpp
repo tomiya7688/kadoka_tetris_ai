@@ -21,13 +21,8 @@ namespace kadoka::tetris {
   "補足": ["Python の combat_rules.attack_for_clear と同じ式・同じ値を返す", "mini は旧版（Python）にない区別で、Mini の基本値（Single 0、Double 1）は TETR.IO 攻撃表の画像 2 件で確定した値", "mini を省略（false）したときの値は従来と同じ", "乱数や外部状態は使わない"]
 }
 */
-[[nodiscard]] int attack_for_clear(
-    int lines,
-    int combo = 0,
-    bool back_to_back = false,
-    bool t_spin = false,
-    bool perfect_clear = false,
-    bool mini = false);
+[[nodiscard]] int attack_for_clear(int lines, int combo = 0, bool back_to_back = false, bool t_spin = false,
+                                   bool perfect_clear = false, bool mini = false);
 
 /*
 {
@@ -44,4 +39,4 @@ namespace kadoka::tetris {
 */
 [[nodiscard]] std::pair<int, int> cancel_attack(int incoming, int outgoing);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

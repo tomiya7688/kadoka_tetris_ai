@@ -18,8 +18,7 @@ namespace kadoka::tetris {
 //   エラー: [kindが未知の値なら、enumerate_reachable_placementsからstd::invalid_argumentが伝播する]
 //   補足: [候補の列挙順は enumerate_reachable_placements の (x, y, rotation) の昇順に従う。戻り値のplacementは列挙された PlacementCandidate をそのまま入れる。ハードドロップ版の best_placement と異なり、横移動と回転キックで到達できる配置だけを対象にする]
 // }
-[[nodiscard]] std::optional<ScoredPlacement> best_placement_reachable(const Board& board, PieceType kind,
-                                                                      int spawn_x, int spawn_y,
-                                                                      const BoardWeights& weights);
+[[nodiscard]] std::optional<ScoredPlacement> best_placement_reachable(const Board& board, PieceType kind, int spawn_x,
+                                                                      int spawn_y, const BoardWeights& weights);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

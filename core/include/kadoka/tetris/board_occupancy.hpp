@@ -30,4 +30,4 @@ struct BoardEvaluatorInput {
 // }
 [[nodiscard]] BoardEvaluatorInput occupied_cells_for_evaluator(const Board& board);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

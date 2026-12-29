@@ -40,7 +40,9 @@ class DevicePlan:
 #   "エラー": "引数の型はチェックしない。bool として解釈する",
 #   "補足": "CPU 1 コアは並列作業中の検証・学習での規定。GPU 優先の方針は呼び出し側が prefer_gpu で指定する"
 # }
-def select_device(cuda_available: bool, prefer_gpu: bool, parallel_work_running: bool) -> DevicePlan:
+def select_device(
+    cuda_available: bool, prefer_gpu: bool, parallel_work_running: bool
+) -> DevicePlan:
     # GPU 利用の指定があり、かつ CUDA が使えるなら GPU を選ぶ
     if prefer_gpu and cuda_available:
         return DevicePlan(device="cuda", threads=0, reason="GPU を使用")

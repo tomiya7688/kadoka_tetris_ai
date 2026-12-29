@@ -27,4 +27,4 @@ int solo_level_for_lines(int lines) {
     return 1 + lines / 10;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

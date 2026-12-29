@@ -85,7 +85,8 @@ struct VersusAutoplayResult {
   ]
 }
 */
-[[nodiscard]] VersusAutoplayResult run_versus_autoplay(std::uint64_t seed, CpuStrength strength, int max_pieces,
-                                                       std::uint64_t max_ticks = std::numeric_limits<std::uint64_t>::max());
+[[nodiscard]] VersusAutoplayResult
+run_versus_autoplay(std::uint64_t seed, CpuStrength strength, int max_pieces,
+                    std::uint64_t max_ticks = std::numeric_limits<std::uint64_t>::max());
 
 } // namespace kadoka::tetris::runtime

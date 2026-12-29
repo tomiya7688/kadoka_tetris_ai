@@ -36,7 +36,7 @@ namespace kadoka::tetris {
 }
 */
 class GameState {
-public:
+  public:
     /*
     {
       "責務": { "GameState": "指定した盤面寸法と seed で対局状態を初期化する" },
@@ -53,12 +53,8 @@ public:
       "補足": ["既定値は列数10・表示20行・隠し2行・ネクスト5個の標準盤面"]
     }
     */
-    explicit GameState(
-        std::uint64_t seed = 0,
-        int width = 10,
-        int visible_height = 20,
-        int hidden_rows = 2,
-        std::size_t next_count = 5);
+    explicit GameState(std::uint64_t seed = 0, int width = 10, int visible_height = 20, int hidden_rows = 2,
+                       std::size_t next_count = 5);
 
     /*
     {
@@ -68,7 +64,9 @@ public:
       "戻り値": { "board": "現在の盤面の const 参照" }
     }
     */
-    [[nodiscard]] const Board& board() const noexcept { return board_; }
+    [[nodiscard]] const Board& board() const noexcept {
+        return board_;
+    }
     /*
     {
       "責務": { "active": "操作中のミノを読み取り専用で返す" },
@@ -77,7 +75,9 @@ public:
       "戻り値": { "active": "操作中ミノの const 参照" }
     }
     */
-    [[nodiscard]] const ActivePiece& active() const noexcept { return active_; }
+    [[nodiscard]] const ActivePiece& active() const noexcept {
+        return active_;
+    }
     /*
     {
       "責務": { "hold": "ホールド中のミノ種を返す" },
@@ -86,7 +86,9 @@ public:
       "戻り値": { "hold": "ホールド中のミノ種（未使用なら空）" }
     }
     */
-    [[nodiscard]] std::optional<PieceType> hold() const noexcept { return hold_; }
+    [[nodiscard]] std::optional<PieceType> hold() const noexcept {
+        return hold_;
+    }
     /*
     {
       "責務": { "hold_used": "現在のミノでホールドを使用済みか返す" },
@@ -95,7 +97,9 @@ public:
       "戻り値": { "hold_used": "使用済みなら true" }
     }
     */
-    [[nodiscard]] bool hold_used() const noexcept { return hold_used_; }
+    [[nodiscard]] bool hold_used() const noexcept {
+        return hold_used_;
+    }
     /*
     {
       "責務": { "game_over": "ゲームオーバー状態か返す" },
@@ -104,7 +108,9 @@ public:
       "戻り値": { "game_over": "ゲームオーバーなら true" }
     }
     */
-    [[nodiscard]] bool game_over() const noexcept { return game_over_; }
+    [[nodiscard]] bool game_over() const noexcept {
+        return game_over_;
+    }
     /*
     {
       "責務": { "lines": "累計の消去ライン数を返す" },
@@ -113,7 +119,9 @@ public:
       "戻り値": { "lines": "これまでに消去した行数" }
     }
     */
-    [[nodiscard]] int lines() const noexcept { return lines_; }
+    [[nodiscard]] int lines() const noexcept {
+        return lines_;
+    }
     /*
     {
       "責務": { "combo": "現在の連続消去数を返す" },
@@ -122,7 +130,9 @@ public:
       "戻り値": { "combo": "連続して消去している回数（消去が無ければ0）" }
     }
     */
-    [[nodiscard]] int combo() const noexcept { return combo_; }
+    [[nodiscard]] int combo() const noexcept {
+        return combo_;
+    }
     /*
     {
       "責務": { "back_to_back_active": "B2B 状態が続いているか返す" },
@@ -131,7 +141,9 @@ public:
       "戻り値": { "back_to_back_active": "直前の難しい消去が続いていれば true" }
     }
     */
-    [[nodiscard]] bool back_to_back_active() const noexcept { return back_to_back_active_; }
+    [[nodiscard]] bool back_to_back_active() const noexcept {
+        return back_to_back_active_;
+    }
     /*
     {
       "責務": { "pieces_locked": "固定したミノの累計数を返す" },
@@ -140,7 +152,9 @@ public:
       "戻り値": { "pieces_locked": "これまでに固定したミノ数" }
     }
     */
-    [[nodiscard]] std::uint64_t pieces_locked() const noexcept { return pieces_locked_; }
+    [[nodiscard]] std::uint64_t pieces_locked() const noexcept {
+        return pieces_locked_;
+    }
     /*
     {
       "責務": { "last_lock_event": "直近の固定イベントを読み取り専用で返す" },
@@ -272,7 +286,7 @@ public:
     */
     bool hold_piece();
 
-private:
+  private:
     /*
     {
       "責務": { "spawn": "次のミノを盤面上端中央に出現させる" },
@@ -342,4 +356,4 @@ private:
     bool last_rotation_successful_{};
 };
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

@@ -526,8 +526,8 @@ int main() {
             double_clear_lines = cleared;
             const LockEvent event = *session.game(0).last_lock_event();
             assert(event.lines == cleared);
-            const int expected = attack_for_clear(
-                event.lines, event.combo, event.back_to_back, event.t_spin, event.perfect_clear);
+            const int expected =
+                attack_for_clear(event.lines, event.combo, event.back_to_back, event.t_spin, event.perfect_clear);
             const int actual = session.result(0).outgoing_attack - outgoing_before;
             // 攻撃量が0のままでは検証にならないため、期待値と実測値の両方が0より大きいことを確認する。
             assert(expected > 0);
@@ -542,8 +542,8 @@ int main() {
                          "実ロック経路の失敗: %d ピースで累計 %d 行消去、2ライン同時消去に到達せず（上限 %d）\n",
                          pieces, total_cleared, kMaxPieces);
         } else {
-            std::fprintf(stderr, "実ロック経路: %d ピースで %d 行同時消去（上限 %d）\n",
-                         pieces, double_clear_lines, kMaxPieces);
+            std::fprintf(stderr, "実ロック経路: %d ピースで %d 行同時消去（上限 %d）\n", pieces, double_clear_lines,
+                         kMaxPieces);
         }
         assert(double_clear);
     }

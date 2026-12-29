@@ -36,7 +36,9 @@ GOLDEN_PATH = Path(__file__).resolve().parent / "fixtures" / "random_stream_gold
 def _load_golden_entries():
     with GOLDEN_PATH.open(encoding="utf-8") as fh:
         data = json.load(fh)
-    assert data["version"] == RANDOM_STREAM_VERSION, "golden fixture の版が導出規則の版と一致しない"
+    assert data["version"] == RANDOM_STREAM_VERSION, (
+        "golden fixture の版が導出規則の版と一致しない"
+    )
     return data["entries"]
 
 
@@ -96,8 +98,12 @@ class PurposeDerivationTest(unittest.TestCase):
 
     def test_purpose_seed_known_values(self):
         # root_seed=42 の用途別seedが C++ の出力と一致すること。
-        self.assertEqual(derive_purpose_seed(42, RandomPurpose.Bag), 9330845402276983828)
-        self.assertEqual(derive_purpose_seed(42, RandomPurpose.Garbage), 7149607129239105532)
+        self.assertEqual(
+            derive_purpose_seed(42, RandomPurpose.Bag), 9330845402276983828
+        )
+        self.assertEqual(
+            derive_purpose_seed(42, RandomPurpose.Garbage), 7149607129239105532
+        )
 
     def test_purposes_differ(self):
         # 同じ root_seed でも用途ごとに purpose_seed が異なること。
@@ -113,7 +119,9 @@ class ItemAndRawValueTest(unittest.TestCase):
 
     def test_item_seed_known_value(self):
         # root_seed=42、Bag、項目5 の項目seedが C++ の出力と一致すること。
-        self.assertEqual(derive_item_seed(42, RandomPurpose.Bag, 5), 8835591595284405480)
+        self.assertEqual(
+            derive_item_seed(42, RandomPurpose.Bag, 5), 8835591595284405480
+        )
 
     def test_raw_value_known_value(self):
         # 項目seedの draw 0 番目の生の値が C++ の出力と一致すること。
@@ -174,7 +182,9 @@ class GoldenFixtureTest(unittest.TestCase):
             purpose = RandomPurpose[entry["purpose"]]
             root_seed = entry["root_seed"]
             item_index = entry["item_index"]
-            with self.subTest(index=index, purpose=entry["purpose"], item_index=item_index):
+            with self.subTest(
+                index=index, purpose=entry["purpose"], item_index=item_index
+            ):
                 item_seed = derive_item_seed(root_seed, purpose, item_index)
                 self.assertEqual(item_seed, int(entry["item_seed"], 16))
                 for draw_index, draw_hex in enumerate(entry["draws"]):

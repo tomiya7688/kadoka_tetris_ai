@@ -46,10 +46,14 @@ _VALID_PRECISIONS = ("fp32", "bf16", "fp16")
 #     "実機未検証"
 #   ]
 # }
-def run_micro_batch(model, batch, loss_fn, config, device: str, scaler, is_update_step: bool, optimizer) -> float:
+def run_micro_batch(
+    model, batch, loss_fn, config, device: str, scaler, is_update_step: bool, optimizer
+) -> float:
     # CPU は別経路のため、torch を読む前に拒否する
     if device == "cpu":
-        raise ValueError("run_micro_batch は CUDA 専用です。CPU 学習は別経路を使ってください。")
+        raise ValueError(
+            "run_micro_batch は CUDA 専用です。CPU 学習は別経路を使ってください。"
+        )
     # cuda 以外の未知のデバイスも拒否する
     if device != "cuda":
         raise ValueError(f"未対応の device です: {device}")

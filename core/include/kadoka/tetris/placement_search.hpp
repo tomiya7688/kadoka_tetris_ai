@@ -31,4 +31,4 @@ struct PlacementCandidate {
 // }
 [[nodiscard]] std::vector<PlacementCandidate> enumerate_hard_drop_placements(const Board& board, PieceType kind);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

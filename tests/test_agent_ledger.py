@@ -277,7 +277,9 @@ class MainTests(LedgerTestBase):
     #   戻り値: [なし]
     # }
     def test_main_rejects_non_numeric_count(self) -> None:
-        rc, _ = run_quiet(agent_ledger.main, ["prog", "record", "haiku", "many", "内容"])
+        rc, _ = run_quiet(
+            agent_ledger.main, ["prog", "record", "haiku", "many", "内容"]
+        )
         self.assertEqual(rc, 2)
         self.assertFalse(self.ledger.exists())
 

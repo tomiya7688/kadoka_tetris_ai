@@ -22,4 +22,4 @@ namespace kadoka::tetris {
 */
 [[nodiscard]] int solo_level_for_lines(int lines);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

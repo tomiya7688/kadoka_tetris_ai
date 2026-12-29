@@ -137,7 +137,8 @@ void test_items_differ() {
     bool all_unique = true;
     for (std::size_t i = 0; i < seeds.size(); ++i) {
         for (std::size_t j = i + 1; j < seeds.size(); ++j) {
-            if (seeds[i] == seeds[j]) all_unique = false;
+            if (seeds[i] == seeds[j])
+                all_unique = false;
         }
     }
     check(all_unique, "different item indices give different item seeds");
@@ -255,9 +256,11 @@ bool parse_purpose(const std::string& name, RandomPurpose& out) {
 std::size_t find_value_start(const std::string& line, const std::string& key) {
     const std::string pattern = "\"" + key + "\":";
     const std::size_t pos = line.find(pattern);
-    if (pos == std::string::npos) return std::string::npos;
+    if (pos == std::string::npos)
+        return std::string::npos;
     std::size_t start = pos + pattern.size();
-    while (start < line.size() && line[start] == ' ') ++start;
+    while (start < line.size() && line[start] == ' ')
+        ++start;
     return start;
 }
 
@@ -269,10 +272,13 @@ std::size_t find_value_start(const std::string& line, const std::string& key) {
 // }
 bool read_uint_field(const std::string& line, const std::string& key, std::uint64_t& out) {
     const std::size_t start = find_value_start(line, key);
-    if (start == std::string::npos) return false;
+    if (start == std::string::npos)
+        return false;
     std::size_t end = start;
-    while (end < line.size() && line[end] >= '0' && line[end] <= '9') ++end;
-    if (end == start) return false;
+    while (end < line.size() && line[end] >= '0' && line[end] <= '9')
+        ++end;
+    if (end == start)
+        return false;
     out = std::strtoull(line.substr(start, end - start).c_str(), nullptr, 10);
     return true;
 }
@@ -285,9 +291,11 @@ bool read_uint_field(const std::string& line, const std::string& key, std::uint6
 // }
 bool read_string_field(const std::string& line, const std::string& key, std::string& out) {
     const std::size_t start = find_value_start(line, key);
-    if (start == std::string::npos || start >= line.size() || line[start] != '"') return false;
+    if (start == std::string::npos || start >= line.size() || line[start] != '"')
+        return false;
     const std::size_t end = line.find('"', start + 1);
-    if (end == std::string::npos) return false;
+    if (end == std::string::npos)
+        return false;
     out = line.substr(start + 1, end - start - 1);
     return true;
 }
@@ -299,11 +307,13 @@ bool read_string_field(const std::string& line, const std::string& key, std::str
 //   戻り値: [変換できたらtrue、形式が違えばfalse]
 // }
 bool parse_hex_text(const std::string& text, std::uint64_t& out) {
-    if (text.size() <= 2 || text.compare(0, 2, "0x") != 0) return false;
+    if (text.size() <= 2 || text.compare(0, 2, "0x") != 0)
+        return false;
     for (std::size_t i = 2; i < text.size(); ++i) {
         const char c = text[i];
         const bool hex_digit = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-        if (!hex_digit) return false;
+        if (!hex_digit)
+            return false;
     }
     out = std::strtoull(text.c_str(), nullptr, 16);
     return true;
@@ -317,17 +327,22 @@ bool parse_hex_text(const std::string& text, std::uint64_t& out) {
 // }
 bool read_hex_string_field(const std::string& line, const std::string& key, std::vector<std::uint64_t>& out) {
     const std::size_t start = find_value_start(line, key);
-    if (start == std::string::npos || start >= line.size() || line[start] != '[') return false;
+    if (start == std::string::npos || start >= line.size() || line[start] != '[')
+        return false;
     const std::size_t close = line.find(']', start);
-    if (close == std::string::npos) return false;
+    if (close == std::string::npos)
+        return false;
     std::size_t pos = start + 1;
     while (true) {
         const std::size_t open_quote = line.find('"', pos);
-        if (open_quote == std::string::npos || open_quote >= close) break;
+        if (open_quote == std::string::npos || open_quote >= close)
+            break;
         const std::size_t close_quote = line.find('"', open_quote + 1);
-        if (close_quote == std::string::npos || close_quote > close) return false;
+        if (close_quote == std::string::npos || close_quote > close)
+            return false;
         std::uint64_t value = 0;
-        if (!parse_hex_text(line.substr(open_quote + 1, close_quote - open_quote - 1), value)) return false;
+        if (!parse_hex_text(line.substr(open_quote + 1, close_quote - open_quote - 1), value))
+            return false;
         out.push_back(value);
         pos = close_quote + 1;
     }
@@ -358,12 +373,18 @@ std::vector<std::filesystem::path> golden_fixture_candidates() {
 bool parse_golden_line(const std::string& line, GoldenEntry& entry) {
     std::string purpose_name;
     std::string item_seed_text;
-    if (!read_uint_field(line, "root_seed", entry.root_seed)) return false;
-    if (!read_string_field(line, "purpose", purpose_name)) return false;
-    if (!parse_purpose(purpose_name, entry.purpose)) return false;
-    if (!read_uint_field(line, "item_index", entry.item_index)) return false;
-    if (!read_string_field(line, "item_seed", item_seed_text)) return false;
-    if (!parse_hex_text(item_seed_text, entry.item_seed)) return false;
+    if (!read_uint_field(line, "root_seed", entry.root_seed))
+        return false;
+    if (!read_string_field(line, "purpose", purpose_name))
+        return false;
+    if (!parse_purpose(purpose_name, entry.purpose))
+        return false;
+    if (!read_uint_field(line, "item_index", entry.item_index))
+        return false;
+    if (!read_string_field(line, "item_seed", item_seed_text))
+        return false;
+    if (!parse_hex_text(item_seed_text, entry.item_seed))
+        return false;
     return read_hex_string_field(line, "draws", entry.draws);
 }
 
@@ -378,11 +399,13 @@ void test_golden_fixture() {
     std::ifstream input;
     for (const std::filesystem::path& candidate : golden_fixture_candidates()) {
         input.open(candidate);
-        if (input) break;
+        if (input)
+            break;
         input.clear();
     }
     check(static_cast<bool>(input), "golden fixture can be opened");
-    if (!input) return;
+    if (!input)
+        return;
 
     bool version_seen = false;
     std::size_t entry_count = 0;
@@ -394,7 +417,8 @@ void test_golden_fixture() {
             check(version == kRandomStreamVersion, "golden version matches kRandomStreamVersion");
             continue;
         }
-        if (line.find("\"root_seed\"") == std::string::npos) continue;
+        if (line.find("\"root_seed\"") == std::string::npos)
+            continue;
 
         ++entry_count;
         GoldenEntry entry;
@@ -414,7 +438,7 @@ void test_golden_fixture() {
     check(entry_count == kGoldenEntryCount, "golden fixture has all entries");
 }
 
-}  // namespace
+} // namespace
 
 // {
 //   責務: [main: 乱数streamの導出規則が設計どおりであることを確認する]

@@ -31,11 +31,8 @@ inline constexpr int kDefaultMaxTargetRows = 4;
 //   補足: [旧版 Python の score と同じ判定条件・同じ点数を用いる。盤面の隠し行や未知の将来ミノは扱わず、可視セルの幾何だけを見る]
 //   補足: [空の cells は旧版と同じく0を返す。準備度の最大値は仮想ミノ1個で完成する場合の max_completion_pieces とする]
 // }
-[[nodiscard]] int perfect_clear_readiness_score(
-    const std::vector<Position>& cells,
-    int width,
-    int height,
-    int max_completion_pieces = kDefaultMaxCompletionPieces,
-    int max_target_rows = kDefaultMaxTargetRows);
+[[nodiscard]] int perfect_clear_readiness_score(const std::vector<Position>& cells, int width, int height,
+                                                int max_completion_pieces = kDefaultMaxCompletionPieces,
+                                                int max_target_rows = kDefaultMaxTargetRows);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

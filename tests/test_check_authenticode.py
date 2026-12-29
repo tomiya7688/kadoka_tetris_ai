@@ -24,7 +24,7 @@ def build_pe(magic=0x20B, signed=True):
     buffer = bytearray(0x200)
     buffer[0:2] = b"MZ"
     struct.pack_into("<I", buffer, 0x3C, e_lfanew)
-    buffer[e_lfanew:e_lfanew + 4] = b"PE\x00\x00"
+    buffer[e_lfanew : e_lfanew + 4] = b"PE\x00\x00"
     optional = e_lfanew + 4 + 20
     struct.pack_into("<H", buffer, e_lfanew + 4 + 16, 0xF0)
     struct.pack_into("<H", buffer, optional, magic)
@@ -70,7 +70,9 @@ class TestSigningEnabled(unittest.TestCase):
     def test_disabled_when_a_secret_is_missing_or_blank(self):
         self.assertFalse(signing_enabled({"WINDOWS_SIGN_PFX_BASE64": "AAAA"}))
         self.assertFalse(
-            signing_enabled({"WINDOWS_SIGN_PFX_BASE64": "AAAA", "WINDOWS_SIGN_PFX_PASSWORD": "  "})
+            signing_enabled(
+                {"WINDOWS_SIGN_PFX_BASE64": "AAAA", "WINDOWS_SIGN_PFX_PASSWORD": "  "}
+            )
         )
         self.assertFalse(signing_enabled({}))
 
@@ -88,9 +90,14 @@ class TestMainAndFiles(unittest.TestCase):
             (root / "sub" / "lib.dll").write_bytes(build_pe(signed=False))
             (root / "readme.txt").write_text("not a PE", encoding="utf-8")
             self.assertEqual(len(find_pe_files(tmp)), 2)
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with (
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
                 self.assertEqual(main(["--dir", tmp, "--require-signed"]), 1)
-            results = dict((Path(p).name, s) for p, s in check_files(find_pe_files(tmp)))
+            results = dict(
+                (Path(p).name, s) for p, s in check_files(find_pe_files(tmp))
+            )
             self.assertEqual(results, {"app.exe": True, "lib.dll": False})
 
     def test_require_signed_passes_when_all_pe_files_are_signed(self):
@@ -100,7 +107,10 @@ class TestMainAndFiles(unittest.TestCase):
                 self.assertEqual(main(["--dir", tmp, "--require-signed"]), 0)
 
     def test_decide_prints_enabled_flag_without_secret_values(self):
-        env = {"WINDOWS_SIGN_PFX_BASE64": "SECRET-VALUE", "WINDOWS_SIGN_PFX_PASSWORD": "PASS-VALUE"}
+        env = {
+            "WINDOWS_SIGN_PFX_BASE64": "SECRET-VALUE",
+            "WINDOWS_SIGN_PFX_PASSWORD": "PASS-VALUE",
+        }
         out = io.StringIO()
         with patch.dict("os.environ", env, clear=True), contextlib.redirect_stdout(out):
             self.assertEqual(main(["--decide"]), 0)
