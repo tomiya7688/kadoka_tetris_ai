@@ -81,6 +81,9 @@ jobs:
           echo "Checked ${#headers[@]} tracked headers in both C API configurations."
 
       - name: Configure C++ reachability build
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+
+      - name: Configure C++ reachability build with SDL
         run: >-
           cmake -S . -B build-cpp-reachability -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=ON -DCMAKE_CXX_COMPILER=clang++-18
@@ -231,3 +234,12 @@ jobs:
 
       - name: Run Python unit tests
         run: python -m unittest discover -s tests -v
+
+      - name: Run pip 26.2.2 trust tests in a temporary venv
+        shell: bash
+        run: |
+          # 一時 venv は RUNNER_TEMP 配下（repo 外）に作り、pip の設定値は表示しない。
+          venv="$RUNNER_TEMP/pip_26_2_2_venv"
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --quiet --disable-pip-version-check pip==26.2.2
+          PYTHONPATH=src "$venv/bin/python" -m unittest tests.test_pip_trust_settings -v

@@ -1,5 +1,13 @@
 # 対戦用標準CPU
 
+## 要約
+
+- 目的: 2人対戦で動く標準CPUの情報境界、到達可能配置、火力評価、モード別の重みを定める。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [標準CPU評価重み](標準CPU評価重み.md)、[対戦UIと可視Observation](対戦UIと可視Observation.md)
+
 2プレイヤー対戦では、1人用の `PlayerObservation` ではなく `VersusPlayerObservation` を境界として使う。
 
 ```text

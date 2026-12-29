@@ -1,5 +1,13 @@
 # C++ Memory Safety Checks
 
+## 要約
+
+- 目的: C++のメモリ安全性を、AddressSanitizer・LeakSanitizer・UBSanによる動的検査で確認する手順を示す。
+- 状態: 実装済み
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: [C++の到達不能コード検査](cpp-reachability.md)
+
 The `cpp-memory-safety` CI job builds and runs the C++ Core, Runtime, benchmark, and CTest targets with AddressSanitizer, LeakSanitizer, and UndefinedBehaviorSanitizer on Ubuntu.
 
 ```powershell

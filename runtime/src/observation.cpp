@@ -46,4 +46,18 @@ PlayerObservation observe_player(const GameState& game) {
     return observation;
 }
 
-}  // namespace kadoka::tetris::runtime
+VersusPlayerObservation observe_versus(const VersusSession& session, int player) {
+    // session.game が player の範囲を検証するため、不正な値はここで例外になる
+    const PlayerObservation own = observe_player(session.game(player));
+    // 相手は 0 と 1 を入れ替えた番号（範囲検証は上で済んでいる）
+    const int opponent_player = 1 - player;
+    const PlayerObservation opponent = observe_player(session.game(opponent_player));
+    return VersusPlayerObservation{
+        own,
+        opponent,
+        session.result(player).incoming_garbage,
+        session.result(opponent_player).incoming_garbage,
+    };
+}
+
+} // namespace kadoka::tetris::runtime

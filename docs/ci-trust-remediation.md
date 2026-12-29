@@ -1,5 +1,13 @@
 # CIランナーの対象CA除外
 
+## 要約
+
+- 目的: GitHub-hostedランナーの既定CAから対象G3ルートを除外し、監査を再実行する。
+- 状態: 提案
+- 最終確認日: 2026-12-19
+- 親ページ: [設計書の目次](README.md)
+- 関連: なし
+
 Issue #95の監査で、GitHub-hostedのLinuxとWindowsランナーの既定CAに対象G3ルートが残ることが分かりました。安全でない既定ルートを残したままPython依存を導入しないため、CIジョブのbootstrap前に対象ルートを除外し、監査を再実行します。
 
 `tools/ci_remediate_trust.py`は、`GITHUB_ACTIONS=true`かつ`RUNNER_ENVIRONMENT=github-hosted`の実行環境だけを受け付けます。利用者のPCやself-hosted runnerでは実行しないでください。この環境変数は誤操作を避けるための確認であり、悪意のある実行者に対するアクセス制御ではありません。独自の`SSL_CERT_FILE`または`SSL_CERT_DIR`が設定されている場合は、sudoの環境引継ぎに依存せず処理前に停止します。

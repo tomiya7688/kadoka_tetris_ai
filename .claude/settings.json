@@ -6,7 +6,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_cloud.py\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_cloud.py\"; rc=$?; if [ $rc -eq 49 ] || [ $rc -eq 127 ]; then python \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_cloud.py\"; rc=$?; fi; exit $rc",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit|Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegate_impl.py\"; rc=$?; if [ $rc -eq 49 ] || [ $rc -eq 127 ]; then python \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegate_impl.py\"; rc=$?; fi; exit $rc",
             "timeout": 30
           }
         ]
@@ -17,7 +27,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/prompt_cloud.py\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/prompt_cloud.py\"; rc=$?; if [ $rc -eq 49 ] || [ $rc -eq 127 ]; then python \"$CLAUDE_PROJECT_DIR/.claude/hooks/prompt_cloud.py\"; rc=$?; fi; exit $rc",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 tools/work_stock.py >&2 || { echo \"作業在庫が 8 件未満です。WORK_STOCK.md に単位を補充してから終えてください。\" >&2; exit 2; }",
             "timeout": 30
           }
         ]

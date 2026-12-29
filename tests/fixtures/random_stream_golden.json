@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "entries": [
+    {"root_seed": 0, "purpose": "Bag", "item_index": 0, "item_seed": "0xe1102fc075d16ae7", "draws": ["0xe00a643ebe053a1f", "0xef6d1f90d261490e", "0x2c6180f5a1499e2d", "0x226d61c1cac0dbab"]},
+    {"root_seed": 0, "purpose": "Bag", "item_index": 1, "item_seed": "0xa62607a8dd181e27", "draws": ["0x1f9d4bb2fa10ba18", "0xecaccac26a0287ff", "0x7a92b9d963203a48", "0x65dd01c03a8baec1"]},
+    {"root_seed": 0, "purpose": "Bag", "item_index": 7, "item_seed": "0x6efc2b9b91faaf97", "draws": ["0x962944edf82bd1d0", "0x25de32bacbd5a9c4", "0x1bd54b11aa5e54be", "0xfa814df823e4e5ea"]},
+    {"root_seed": 0, "purpose": "Garbage", "item_index": 0, "item_seed": "0x55b2e0dc959e330e", "draws": ["0xe7a2f09193cbe74f", "0xcbf0a27c69080b0b", "0x5cc2ee72e9aab5ce", "0x914ab856240cc876"]},
+    {"root_seed": 0, "purpose": "Garbage", "item_index": 1, "item_seed": "0xf706556582dea558", "draws": ["0xfcaff735a08b11af", "0x6d5f4dbbabed9b13", "0x4baf3ee73584cda4", "0xeaa4d7a1df69060e"]},
+    {"root_seed": 0, "purpose": "Garbage", "item_index": 7, "item_seed": "0x0eb27813264f8bb3", "draws": ["0xe12d4fd902ab1fef", "0x3e78208907f7a3ac", "0x58f5d3a0ef0e70fc", "0x7f9d9a37816fe233"]},
+    {"root_seed": 0, "purpose": "Planner", "item_index": 0, "item_seed": "0xff87c6edebec8d93", "draws": ["0x8f6d070778634a0f", "0x52c7ab40c109b624", "0xae66168a33c752aa", "0xe5e507df3f0e6663"]},
+    {"root_seed": 0, "purpose": "Planner", "item_index": 1, "item_seed": "0x32e3b7187bc6d325", "draws": ["0xa6ee3898706fa3da", "0xe9361f0019c522bd", "0x51c3dde31690b864", "0x1ad71b9144f6e320"]},
+    {"root_seed": 0, "purpose": "Planner", "item_index": 7, "item_seed": "0x90ad852ae17692f3", "draws": ["0x65b6c96007f5f8d7", "0xd35f12b246b112cf", "0x41a9e1e270ce416b", "0xae91e4ab7a5c5d66"]},
+    {"root_seed": 1, "purpose": "Bag", "item_index": 0, "item_seed": "0x4f95368f109f1805", "draws": ["0xf176e2e3808a81ac", "0x00a9d310af136dda", "0x69ebbc188f8992cd", "0x17d73a2f5896dac4"]},
+    {"root_seed": 1, "purpose": "Bag", "item_index": 1, "item_seed": "0x82145e3af4eba2b0", "draws": ["0xdc3cd4faab26f341", "0x257b4739b1db0916", "0x88e317a10cf58d4c", "0xf08b5b73a0df5d5c"]},
+    {"root_seed": 1, "purpose": "Bag", "item_index": 7, "item_seed": "0x8a90772f469582a0", "draws": ["0xdd9d0f750bc02bab", "0x1cb959546112342a", "0x444e3945d614f707", "0xfd1c002481869ee9"]},
+    {"root_seed": 1, "purpose": "Garbage", "item_index": 0, "item_seed": "0xe7318748d4e48f7c", "draws": ["0x3004f3da9793c23f", "0x5aea0e9e92ff7b2c", "0xae2d68d8326816b7", "0xda1a453713dfa075"]},
+    {"root_seed": 1, "purpose": "Garbage", "item_index": 1, "item_seed": "0xb7b7d779a7345351", "draws": ["0xff58f264653b221b", "0xaee364bdf3115eea", "0x6985bd26bd034970", "0xcd5be41203346b6f"]},
+    {"root_seed": 1, "purpose": "Garbage", "item_index": 7, "item_seed": "0xdfc74d39bba4a657", "draws": ["0x13984f84d07d324d", "0xd0ae3a60cb481ca3", "0x875bc66b8c07fa81", "0x133a7678e8ef7504"]},
+    {"root_seed": 1, "purpose": "Planner", "item_index": 0, "item_seed": "0x1b46c99cced104b3", "draws": ["0xeece71492f9a26bd", "0x4261bddce8370309", "0x8e42805f44424dea", "0x92a87862cbc5d863"]},
+    {"root_seed": 1, "purpose": "Planner", "item_index": 1, "item_seed": "0x5126988dd172dbce", "draws": ["0x81fb3c42361cee99", "0xea28747651357b5a", "0x12c44d3d6508e7ad", "0x117cca711b40fbb3"]},
+    {"root_seed": 1, "purpose": "Planner", "item_index": 7, "item_seed": "0xbd728d20ea000a42", "draws": ["0x5a2642735b412c10", "0xd2bb946a019cf1f4", "0xa9b74c63563b4dff", "0x0b6d22f2d4d65db7"]},
+    {"root_seed": 12345, "purpose": "Bag", "item_index": 0, "item_seed": "0xe02a596e6bbce2f4", "draws": ["0x0eafbbcae644d238", "0x2f8cda371e5d721b", "0x683284d8872da12f", "0xa451fe08a0d607d5"]},
+    {"root_seed": 12345, "purpose": "Bag", "item_index": 1, "item_seed": "0xbdf508346e523607", "draws": ["0x5d7c3acf10337b59", "0xc3824d059f9b4970", "0x82b565fc198fb2ae", "0x04569535c7080a0a"]},
+    {"root_seed": 12345, "purpose": "Bag", "item_index": 7, "item_seed": "0xd24c22bd453533dd", "draws": ["0x2044cd6519f3bba4", "0xbcfb84b2e18e2819", "0x7255c51d9deecc6d", "0x7f0b486bd8cee2ef"]},
+    {"root_seed": 12345, "purpose": "Garbage", "item_index": 0, "item_seed": "0xff7d7d8f98607468", "draws": ["0xb1275d9839275f74", "0x05a901c176c92b67", "0xf986ea59a7b67ae6", "0x23f36d574ad05f19"]},
+    {"root_seed": 12345, "purpose": "Garbage", "item_index": 1, "item_seed": "0xb7af21c65f934c68", "draws": ["0x1b0d2be9f076d5a7", "0x170d441260e75121", "0x2390b6f96b2d377b", "0x96849724a7447e76"]},
+    {"root_seed": 12345, "purpose": "Garbage", "item_index": 7, "item_seed": "0xe83578be9feaabe4", "draws": ["0xa1cd420fd87c45f5", "0xf7a842866b99f172", "0x7274685f6b675895", "0xbb419f6137f9e400"]},
+    {"root_seed": 12345, "purpose": "Planner", "item_index": 0, "item_seed": "0x72b73e6c56fd5fed", "draws": ["0x88679d26b40cd29c", "0xf77171410bc77eb9", "0xce7b4c92c324d6c1", "0x4c49a9070bb1d23e"]},
+    {"root_seed": 12345, "purpose": "Planner", "item_index": 1, "item_seed": "0x9fa08fff9f9dd41c", "draws": ["0xc105fe5ab03a1047", "0xb8989dc02f3ccfd3", "0x277ac1faffbc678d", "0x3d9000533c7e5412"]},
+    {"root_seed": 12345, "purpose": "Planner", "item_index": 7, "item_seed": "0x244392c78e4aee22", "draws": ["0xe58c447f2a40ac04", "0x86fe30e70f2c228e", "0xd1617d900faef7a6", "0xc59f9c0dbd4c062f"]}
+  ]
+}
