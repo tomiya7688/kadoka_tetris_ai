@@ -1,0 +1,50 @@
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
+#include "key_input.hpp"
+#include "cpu_autoplay.hpp"
+#include "kadoka/tetris/game_state.hpp"
+#include "kadoka/tetris/runtime/input_bindings.hpp"
+#include "kadoka/tetris/versus_session.hpp"
+
+#include <array>
+#include <cassert>
+#include <deque>
+#include <optional>
+
+namespace rt = kadoka::tetris::runtime;
+namespace view = kadoka::tetris::view;
+
+int main() {
+    SDL_SetMainReady();
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0)
+        return 1;
+    SDL_Window* window = SDL_CreateWindow("input test", 0, 0, 640, 480, SDL_WINDOW_HIDDEN);
+    if (!window) {
+        SDL_Quit();
+        return 1;
+    }
+    kadoka::tetris::VersusSession session(kadoka::tetris::GameState(7), kadoka::tetris::GameState(7), 7);
+    std::array<std::deque<rt::SemanticAction>, 2> queue{};
+    std::array<std::optional<std::uint64_t>, 2> plan{};
+    const int x_before = session.game(0).active().x;
+    SDL_Event injected{};
+    injected.type = SDL_KEYDOWN;
+    injected.key.state = SDL_PRESSED;
+    injected.key.keysym.sym = SDLK_LEFT;
+    const int pushed = SDL_PushEvent(&injected);
+    assert(pushed == 1);
+    std::vector<rt::SemanticAction> actions;
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type != SDL_KEYDOWN || event.key.repeat != 0)
+            continue;
+        kadoka::tetris::sdl::append_human_action(kadoka::tetris::sdl::key_name(event.key.keysym.sym), std::nullopt,
+                                                 actions);
+    }
+    assert(actions.size() == 1 && actions[0] == rt::SemanticAction::MoveLeft);
+    view::advance_human_versus_frame(session, actions, queue, plan);
+    assert(session.game(0).active().x == x_before - 1);
+    assert(session.game(1).pieces_locked() == 0);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+}

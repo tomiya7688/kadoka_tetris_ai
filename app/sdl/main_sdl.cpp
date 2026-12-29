@@ -4,6 +4,7 @@
 #include <SDL.h>
 
 #include "bitmap_font.hpp"
+#include "key_input.hpp"
 #include "board_layout.hpp"
 #include "cpu_autoplay.hpp"
 #include "hud_layout.hpp"
@@ -641,21 +642,19 @@ int main(int argc, char* argv[]) {
                 running = false;
             } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0) {
                 // キー名を小文字にして、player 0 の割当で操作に変換する（input.json が使えなければ既定の割当）
-                std::string name = SDL_GetKeyName(event.key.keysym.sym);
-                for (char& c : name) {
-                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                }
+                const std::string name = kadoka::tetris::sdl::key_name(event.key.keysym.sym);
                 // P は一時停止の切り替えで、操作の割当には含めない。--cpu のときはキー入力を無視する
                 if (name == "p") {
                     paused = !paused;
                 } else if (!paused && !cpu_enabled && !versus_enabled) {
-                    const auto action = player0_keys.has_value() ? rt::action_for_config_key(*player0_keys, name)
-                                                                 : rt::action_for_key(0, name);
-                    if (action.has_value() && versus_human_enabled) {
+                    if (versus_human_enabled) {
                         // 人間対 CPU では、届いた順に溜めて、フレームの処理で VersusSession へ適用する
-                        human_actions.push_back(*action);
-                    } else if (action.has_value()) {
-                        runtime.submit({0, runtime.current_tick(), sequence++, *action});
+                        kadoka::tetris::sdl::append_human_action(name, player0_keys, human_actions);
+                    } else {
+                        const auto action = player0_keys.has_value() ? rt::action_for_config_key(*player0_keys, name)
+                                                                   : rt::action_for_key(0, name);
+                        if (action)
+                            runtime.submit({0, runtime.current_tick(), sequence++, *action});
                     }
                 }
             }

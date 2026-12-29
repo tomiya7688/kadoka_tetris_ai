@@ -236,3 +236,10 @@ SDL2 側で決める事項です。現行の挙動を写すか、変えるかを
 - 確認済み: 対戦表示では `HeadlessRuntime` を使わず、`VersusSession` を直接操作する（`--versus` の描画経路）。単独表示は従来どおり `HeadlessRuntime` を使う。
 
 合計 16 件です。
+
+## 人間対CPUの入力検証
+
+SDL のキー名の正規化を `app/sdl/key_input.cpp` に置き、画面と入力テストで共有する。
+SDL の dummy 映像ドライバでキーイベントを投入し、既定割当の左移動が対戦フレームで
+player 0 の操作中ミノに反映されることを CTest の
+`kadoka_tetris_sdl_key_input_tests` で確認する。CPU 側が同じフレームで配置を完了していないことも検査する。
