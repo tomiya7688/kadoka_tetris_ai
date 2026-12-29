@@ -243,3 +243,9 @@ SDL のキー名の正規化を `app/sdl/key_input.cpp` に置き、画面と入
 SDL の dummy 映像ドライバでキーイベントを投入し、既定割当の左移動が対戦フレームで
 player 0 の操作中ミノに反映されることを CTest の
 `kadoka_tetris_sdl_key_input_tests` で確認する。CPU 側が同じフレームで配置を完了していないことも検査する。
+
+## DRAW の描画検証
+
+勝者と引き分けの文字描画は `app/sdl/winner_text.cpp` を共有する。
+`kadoka_tetris_sdl_draw_text_tests` は SDL のソフトウェアレンダラに DRAW を描き、
+黄色の文字、黒い背景帯、帯の外側の画素を確認する。同時敗北のラベルは空文字として扱う。
