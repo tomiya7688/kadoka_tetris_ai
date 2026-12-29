@@ -1,0 +1,25 @@
+#include "key_input.hpp"
+#include "kadoka/tetris/runtime/input_bindings.hpp"
+#include "kadoka/tetris/runtime/input_file_loader.hpp"
+
+#include <SDL.h>
+#include <cctype>
+
+namespace kadoka::tetris::sdl {
+
+std::string key_name(std::int32_t key) {
+    std::string name = SDL_GetKeyName(key);
+    for (char& character : name) {
+        character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+    }
+    return name;
+}
+
+void append_human_action(std::string_view name, const std::optional<runtime::PlayerKeyConfig>& keys,
+                         std::vector<runtime::SemanticAction>& actions) {
+    const auto action = keys ? runtime::action_for_config_key(*keys, name) : runtime::action_for_key(0, name);
+    if (action)
+        actions.push_back(*action);
+}
+
+} // namespace kadoka::tetris::sdl
