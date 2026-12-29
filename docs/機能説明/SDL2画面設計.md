@@ -4,7 +4,7 @@
 
 - 目的: SDL2 で作り直すゲーム画面について、旧 pygame 画面（`src/tetris/adapters/pygame_app.py`、`pygame_versus_app.py` と、描画を担当する `pygame_view.py`、`pygame_versus_view.py`）の画面構成、描画の要素、入力の経路を整理する。移植計画の材料にする。
 - 状態: 提案
-- 最終確認日: 2026-12-24
+- 最終確認日: 2026-12-29
 - 親ページ: [../README.md](../README.md)
 - 関連: [../decisions/0002-cpp-game-python-tooling-sdl2-gui.md](../decisions/0002-cpp-game-python-tooling-sdl2-gui.md)（GUI は SDL2 で C++ 実装する）、[../cpp-core-migration.md](../cpp-core-migration.md)、[対戦UIと可視Observation.md](../対戦UIと可視Observation.md)、[配布入口の切替計画.md](配布入口の切替計画.md)
 - 範囲: 画面の構成、描画の要素、キー入力から操作までの経路。対象外: 盤面ルール、CPU の評価、JSONL API の仕様、ベンチマーク（画面を持たない）。
@@ -243,3 +243,9 @@ SDL のキー名の正規化を `app/sdl/key_input.cpp` に置き、画面と入
 SDL の dummy 映像ドライバでキーイベントを投入し、既定割当の左移動が対戦フレームで
 player 0 の操作中ミノに反映されることを CTest の
 `kadoka_tetris_sdl_key_input_tests` で確認する。CPU 側が同じフレームで配置を完了していないことも検査する。
+
+## DRAW の描画検証
+
+勝者と引き分けの文字描画は `app/sdl/winner_text.cpp` を共有する。
+`kadoka_tetris_sdl_draw_text_tests` は SDL のソフトウェアレンダラに DRAW を描き、
+黄色の文字、黒い背景帯、帯の外側の画素を確認する。同時敗北のラベルは空文字として扱う。
