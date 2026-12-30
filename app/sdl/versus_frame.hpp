@@ -1,6 +1,14 @@
 #pragma once
 
-#include "cpu_autoplay.hpp"
+#include "kadoka/tetris/runtime/headless_runtime.hpp"
+#include "kadoka/tetris/search_profile.hpp"
+#include "kadoka/tetris/versus_session.hpp"
+
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <optional>
+#include <vector>
 
 namespace kadoka::tetris::sdl {
 

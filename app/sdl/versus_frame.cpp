@@ -1,4 +1,5 @@
 #include "versus_frame.hpp"
+#include "../view/cpu_autoplay.hpp"
 
 namespace kadoka::tetris::sdl {
 
