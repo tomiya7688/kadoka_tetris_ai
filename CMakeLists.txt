@@ -274,7 +274,7 @@ endif()
 
 find_package(SDL2 QUIET)
 if(SDL2_FOUND)
-    add_executable(kadoka_tetris_sdl_app app/sdl/main_sdl.cpp app/sdl/key_input.cpp app/sdl/winner_text.cpp)
+    add_executable(kadoka_tetris_sdl_app app/sdl/main_sdl.cpp app/sdl/key_input.cpp app/sdl/winner_text.cpp app/sdl/versus_frame.cpp)
     if(TARGET SDL2::SDL2main)
         target_link_libraries(kadoka_tetris_sdl_app PRIVATE SDL2::SDL2main)
     endif()
@@ -284,7 +284,7 @@ if(SDL2_FOUND)
     if(BUILD_TESTING)
         kadoka_add_cpp_test(kadoka_tetris_sdl_key_input_tests tests_cpp/sdl_key_input_test.cpp
             kadoka_tetris_view SDL2::SDL2)
-        target_sources(kadoka_tetris_sdl_key_input_tests PRIVATE app/sdl/key_input.cpp)
+        target_sources(kadoka_tetris_sdl_key_input_tests PRIVATE app/sdl/key_input.cpp app/sdl/versus_frame.cpp)
         target_include_directories(kadoka_tetris_sdl_key_input_tests PRIVATE app/sdl)
         set_tests_properties(kadoka_tetris_sdl_key_input_tests PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
         kadoka_add_cpp_test(kadoka_tetris_sdl_draw_text_tests tests_cpp/sdl_draw_text_test.cpp

@@ -5,6 +5,7 @@
 
 #include "bitmap_font.hpp"
 #include "key_input.hpp"
+#include "versus_frame.hpp"
 #include "winner_text.hpp"
 #include "board_layout.hpp"
 #include "cpu_autoplay.hpp"
@@ -352,30 +353,6 @@ static void advance_versus_frame(kadoka::tetris::VersusSession& session, VersusC
 
 /*
 {
-  "責務": "人間対 CPU の対戦表示の1フレームを進める。届いた人間の操作を player 0 へ適用し、player 1 は CPU が動かす",
-  "処理": [
-    "view::advance_human_versus_frame に、このフレームに届いた操作列と CPU の残り操作列を渡す",
-    "CPU の強さは kVersusStrength（既定の easy）を使う"
-  ],
-  "引数": {
-    "session": "対戦セッション。両プレイヤーの盤面を更新する",
-    "human_actions": "このフレームに届いた人間の意味操作（届いた順）",
-    "cpu": "CPU（player 1）の残り操作列と計画ロック ID。呼び出しごとに更新する"
-  },
-  "戻り値": "なし",
-  "副作用": "session と cpu が1フレーム分変わる",
-  "エラー": "view 側から伝播する std::invalid_argument は呼び出し元の例外として扱う",
-  "補足": "HeadlessRuntime は使わない（VersusSession を直接操作する）"
-}
-*/
-static void advance_human_frame(kadoka::tetris::VersusSession& session,
-                                const std::vector<rt::SemanticAction>& human_actions, VersusCpuState& cpu) {
-    kadoka::tetris::view::advance_human_versus_frame(session, human_actions, cpu.queue, cpu.plan_lock_id,
-                                                     kVersusStrength);
-}
-
-/*
-{
   "責務": "対戦表示の1フレームを描く。左に自分の盤面、右上に縮小した相手の固定セルを描く",
   "処理": [
     "背景を黒でクリアする",
@@ -448,7 +425,6 @@ static void draw_versus_frame(SDL_Renderer* renderer, const kadoka::tetris::Vers
         SDL_RenderFillRect(renderer, &rect);
     }
 }
-
 
 /*
 {
@@ -611,15 +587,13 @@ int main(int argc, char* argv[]) {
                 // キー名を小文字にして、player 0 の割当で操作に変換する（input.json が使えなければ既定の割当）
                 const std::string name = kadoka::tetris::sdl::key_name(event.key.keysym.sym);
                 // P は一時停止の切り替えで、操作の割当には含めない。--cpu のときはキー入力を無視する
-                if (name == "p") {
-                    paused = !paused;
-                } else if (!paused && !cpu_enabled && !versus_enabled) {
+                if (kadoka::tetris::sdl::accepts_game_key(name, paused) && !cpu_enabled && !versus_enabled) {
                     if (versus_human_enabled) {
                         // 人間対 CPU では、届いた順に溜めて、フレームの処理で VersusSession へ適用する
                         kadoka::tetris::sdl::append_human_action(name, player0_keys, human_actions);
                     } else {
                         const auto action = player0_keys.has_value() ? rt::action_for_config_key(*player0_keys, name)
-                                                                   : rt::action_for_key(0, name);
+                                                                     : rt::action_for_key(0, name);
                         if (action)
                             runtime.submit({0, runtime.current_tick(), sequence++, *action});
                     }
@@ -632,12 +606,11 @@ int main(int argc, char* argv[]) {
 
         // --versus のときは対戦の表示だけを行う。単独の盤面・HUD の処理と描画は通さない
         if (versus_session.has_value()) {
-            if (!paused) {
-                if (versus_human_enabled) {
-                    advance_human_frame(*versus_session, human_actions, versus_cpu);
-                } else {
-                    advance_versus_frame(*versus_session, versus_cpu);
-                }
+            if (versus_human_enabled) {
+                kadoka::tetris::sdl::advance_human_frame(paused, *versus_session, human_actions, versus_cpu.queue,
+                                                         versus_cpu.plan_lock_id, kVersusStrength);
+            } else if (!paused) {
+                advance_versus_frame(*versus_session, versus_cpu);
             }
             // 一時停止中に溜まった操作は捨てる（届いたフレームで使い切る）
             human_actions.clear();
@@ -654,7 +627,8 @@ int main(int argc, char* argv[]) {
             if (winner_text.empty()) {
                 // 配置上限は --max-pieces の値（既定は view::kVersusMaxPieces の 100）を使う。両者が上限に達して決着しなければ DRAW になる
                 const auto match = versus_session->outcome(versus_max_pieces);
-                const bool simultaneous_loss = versus_session->game(0).game_over() && versus_session->game(1).game_over();
+                const bool simultaneous_loss =
+                    versus_session->game(0).game_over() && versus_session->game(1).game_over();
                 winner_text = kadoka::tetris::view::versus_draw_label(
                     match.status == kadoka::tetris::VersusSession::MatchStatus::draw, simultaneous_loss);
             }
