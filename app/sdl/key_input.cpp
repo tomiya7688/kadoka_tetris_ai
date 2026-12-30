@@ -15,6 +15,14 @@ std::string key_name(std::int32_t key) {
     return name;
 }
 
+bool accepts_game_key(std::string_view name, bool& paused) {
+    if (name == "p") {
+        paused = !paused;
+        return false;
+    }
+    return !paused;
+}
+
 void append_human_action(std::string_view name, const std::optional<runtime::PlayerKeyConfig>& keys,
                          std::vector<runtime::SemanticAction>& actions) {
     const auto action = keys ? runtime::action_for_config_key(*keys, name) : runtime::action_for_key(0, name);

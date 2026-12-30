@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "key_input.hpp"
+#include "versus_frame.hpp"
 #include "cpu_autoplay.hpp"
 #include "kadoka/tetris/game_state.hpp"
 #include "kadoka/tetris/runtime/input_bindings.hpp"
@@ -30,13 +31,15 @@ int main() {
     SDL_Event injected{};
     injected.type = SDL_KEYDOWN;
     injected.key.state = SDL_PRESSED;
+    constexpr Uint32 test_window_id = 0xffffffffu;
+    injected.key.windowID = test_window_id;
     injected.key.keysym.sym = SDLK_LEFT;
     const int pushed = SDL_PushEvent(&injected);
     assert(pushed == 1);
     std::vector<rt::SemanticAction> actions;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        if (event.type != SDL_KEYDOWN || event.key.repeat != 0)
+        if (event.type != SDL_KEYDOWN || event.key.repeat != 0 || event.key.windowID != test_window_id)
             continue;
         kadoka::tetris::sdl::append_human_action(kadoka::tetris::sdl::key_name(event.key.keysym.sym), std::nullopt,
                                                  actions);
@@ -53,7 +56,7 @@ int main() {
     const int configured_push = SDL_PushEvent(&injected);
     assert(configured_push == 1);
     while (SDL_PollEvent(&event)) {
-        if (event.type != SDL_KEYDOWN || event.key.repeat != 0)
+        if (event.type != SDL_KEYDOWN || event.key.repeat != 0 || event.key.windowID != test_window_id)
             continue;
         kadoka::tetris::sdl::append_human_action(kadoka::tetris::sdl::key_name(event.key.keysym.sym), keys, actions);
     }
@@ -63,6 +66,45 @@ int main() {
     assert(session.game(0).active().x == configured_x - 1);
     actions.clear();
     kadoka::tetris::sdl::append_human_action("left", keys, actions);
+    assert(actions.empty());
+
+    bool paused = false;
+    auto inject_key = [&](SDL_Keycode key) {
+        injected.key.keysym.sym = key;
+        const int result = SDL_PushEvent(&injected);
+        assert(result == 1);
+        while (SDL_PollEvent(&event)) {
+            if (event.type != SDL_KEYDOWN || event.key.repeat != 0 || event.key.windowID != test_window_id)
+                continue;
+            const auto name = kadoka::tetris::sdl::key_name(event.key.keysym.sym);
+            if (kadoka::tetris::sdl::accepts_game_key(name, paused))
+                kadoka::tetris::sdl::append_human_action(name, std::nullopt, actions);
+        }
+    };
+    inject_key(SDLK_p);
+    assert(paused);
+    const auto frozen = session.game(0).active();
+    const auto opponent_frozen = session.game(1).active();
+    const auto cells_frozen = session.game(0).board().occupied_cells();
+    const auto opponent_cells_frozen = session.game(1).board().occupied_cells();
+    const auto queue_frozen = queue;
+    const auto plan_frozen = plan;
+    inject_key(SDLK_LEFT);
+    assert(actions.empty());
+    kadoka::tetris::sdl::advance_human_frame(paused, session, actions, queue, plan, kadoka::tetris::CpuStrength::Easy);
+    assert(session.game(0).active().x == frozen.x && session.game(0).active().y == frozen.y);
+    assert(session.game(0).active().kind == frozen.kind && session.game(0).active().rotation == frozen.rotation);
+    assert(session.game(1).active().x == opponent_frozen.x && session.game(1).active().y == opponent_frozen.y);
+    assert(session.game(1).active().kind == opponent_frozen.kind &&
+           session.game(1).active().rotation == opponent_frozen.rotation);
+    assert(session.game(0).board().occupied_cells() == cells_frozen);
+    assert(session.game(1).board().occupied_cells() == opponent_cells_frozen);
+    assert(queue == queue_frozen && plan == plan_frozen);
+    inject_key(SDLK_p);
+    assert(!paused);
+    inject_key(SDLK_LEFT);
+    kadoka::tetris::sdl::advance_human_frame(paused, session, actions, queue, plan, kadoka::tetris::CpuStrength::Easy);
+    assert(session.game(0).active().x == frozen.x - 1);
     assert(actions.empty());
     SDL_DestroyWindow(window);
     SDL_Quit();
