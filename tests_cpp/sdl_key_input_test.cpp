@@ -85,11 +85,21 @@ int main() {
     assert(paused);
     const auto frozen = session.game(0).active();
     const auto opponent_frozen = session.game(1).active();
+    const auto cells_frozen = session.game(0).board().occupied_cells();
+    const auto opponent_cells_frozen = session.game(1).board().occupied_cells();
+    const auto queue_frozen = queue;
+    const auto plan_frozen = plan;
     inject_key(SDLK_LEFT);
     assert(actions.empty());
     kadoka::tetris::sdl::advance_human_frame(paused, session, actions, queue, plan, kadoka::tetris::CpuStrength::Easy);
     assert(session.game(0).active().x == frozen.x && session.game(0).active().y == frozen.y);
+    assert(session.game(0).active().kind == frozen.kind && session.game(0).active().rotation == frozen.rotation);
     assert(session.game(1).active().x == opponent_frozen.x && session.game(1).active().y == opponent_frozen.y);
+    assert(session.game(1).active().kind == opponent_frozen.kind &&
+           session.game(1).active().rotation == opponent_frozen.rotation);
+    assert(session.game(0).board().occupied_cells() == cells_frozen);
+    assert(session.game(1).board().occupied_cells() == opponent_cells_frozen);
+    assert(queue == queue_frozen && plan == plan_frozen);
     inject_key(SDLK_p);
     assert(!paused);
     inject_key(SDLK_LEFT);
