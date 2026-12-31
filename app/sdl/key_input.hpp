@@ -7,7 +7,16 @@
 #include <string_view>
 #include <vector>
 
+union SDL_Event;
+
 namespace kadoka::tetris::sdl {
+
+// {
+//   "責務": ["is_initial_keydown: SDL のキー押下がリピートでないことを判定する"],
+//   "引数": ["event: 判定する SDL イベント"],
+//   "戻り値": ["初回のキー押下なら true"]
+// }
+bool is_initial_keydown(const SDL_Event& event);
 
 // Return the normalized SDL key name used by the input configuration.
 std::string key_name(std::int32_t key);

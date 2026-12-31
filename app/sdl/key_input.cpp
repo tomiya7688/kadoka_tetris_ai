@@ -7,6 +7,10 @@
 
 namespace kadoka::tetris::sdl {
 
+bool is_initial_keydown(const SDL_Event& event) {
+    return event.type == SDL_KEYDOWN && event.key.repeat == 0;
+}
+
 std::string key_name(std::int32_t key) {
     std::string name = SDL_GetKeyName(key);
     for (char& character : name) {
