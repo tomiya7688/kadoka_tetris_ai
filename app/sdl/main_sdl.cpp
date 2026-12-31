@@ -583,7 +583,7 @@ int main(int argc, char* argv[]) {
         while (SDL_PollEvent(&event) != 0) {
             if (event.type == SDL_QUIT) {
                 running = false;
-            } else if (event.type == SDL_KEYDOWN && event.key.repeat == 0) {
+            } else if (kadoka::tetris::sdl::is_initial_keydown(event)) {
                 // キー名を小文字にして、player 0 の割当で操作に変換する（input.json が使えなければ既定の割当）
                 const std::string name = kadoka::tetris::sdl::key_name(event.key.keysym.sym);
                 // P は一時停止の切り替えで、操作の割当には含めない。--cpu のときはキー入力を無視する
