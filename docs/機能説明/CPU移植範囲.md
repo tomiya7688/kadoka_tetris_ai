@@ -61,7 +61,9 @@
 - 旧版・C++ の既定値: 落下間隔 30 tick、ロック遅延 30 tick、リセット上限 15 回です。出典は未検証の仮定です（`core/include/kadoka/tetris/gravity_policy.hpp` の既定引数。`app/sdl/main_sdl.cpp` は間隔 30・遅延 30 を指定）。
 - TETR.IO の値: 未確認（調べた資料と結果）です。落下間隔とリセット上限の値は見つかりませんでした。
   - tetris.wiki「TETR.IO」（https://tetris.wiki/TETR.IO 、2026-12-28 取得）: 重力は G（秒/行）で書かれています。「Gravity starts at 20G. Lock delay starts at 24F」は QUICK PLAY の特定モードの開始値で、既定値ではありません。
-  - tetris.wiki「Lock delay」（https://tetris.wiki/Lock_delay ）と「Move reset」（https://tetris.wiki/Move_reset ）: 一般論です。「ガイドライン系の多くは 15 回の上限」とありますが、TETR.IO の記載ではありません。
+  - tetris.wiki「Lock delay」（https://tetris.wiki/Lock_delay 、2026-12-31 取得）: 一般論です。ガイドライン系の多くは move reset を使うとあり、TGM2 の T.A. Death は 15 フレームのロック遅延と記載されています。TETR.IO の値の記載はありません。
+  - tetris.wiki「Move reset」（https://tetris.wiki/Move_reset 、2026-12-31 取得。本文は Infinity の記事へのリダイレクトで、move reset は Easy Spin とも呼ばれるとあります）: 「2007 年以降のほとんどのゲームは、ピースが固定されるまでの move reset が 15 回」とあります。出典は一般論で、TETR.IO の記載ではありません。
+  - tetris.wiki「Gravity」（https://tetris.wiki/Gravity 、2026-12-31 取得）: フレーム単位の落下間隔（例: 30 tick）の記載は見つかりませんでした。
   - tetr.io/about/guide/ は 404 でした。GitHub のコード検索（`lockResets`）は TETR.IO の互換実装を示さず、採用していません。
 - 照合: 旧版・C++ の既定値（30・30・15）と TETR.IO の値は、TETR.IO 側が未確認のため判定できません。
 - 確信度: 値は未確認のため、確信度を付けられません。

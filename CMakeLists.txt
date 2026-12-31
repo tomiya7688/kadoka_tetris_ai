@@ -74,6 +74,7 @@ add_library(kadoka_tetris_runtime
     runtime/src/config_file.cpp
     runtime/src/input_config.cpp
     runtime/src/jsonl_request.cpp
+    runtime/src/jsonl_framing.cpp
     runtime/src/jsonl_dispatch.cpp
     runtime/src/cpu_weights.cpp
     runtime/src/headless_runtime.cpp
@@ -209,6 +210,8 @@ if(BUILD_TESTING)
         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_jsonl_request_tests tests_cpp/jsonl_request_test.cpp
         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_jsonl_framing_tests tests_cpp/jsonl_framing_test.cpp
+        kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_rotation_kick_parity_tests tests_cpp/rotation_kick_parity_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
@@ -270,11 +273,22 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_cpu_autoplay_tests tests_cpp/cpu_autoplay_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_opponent_layout_tests tests_cpp/opponent_layout_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_integration_tests tests_cpp/human_versus_integration_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_human_versus_input_tests tests_cpp/human_versus_input_test.cpp kadoka_tetris_view)
 endif()
+
+# ランタイムのベンチマーク CLI の契約テスト（S47 で追加）。
+add_executable(kadoka_tetris_runtime_benchmark_cli_test tests_cpp/runtime_benchmark_cli_test.cpp)
+target_link_libraries(kadoka_tetris_runtime_benchmark_cli_test PRIVATE kadoka_tetris_runtime)
+add_test(NAME kadoka_tetris_runtime_benchmark_cli_tests
+    COMMAND kadoka_tetris_runtime_benchmark_cli_test $<TARGET_FILE:kadoka_tetris_runtime_benchmark>)
 
 find_package(SDL2 QUIET)
 if(SDL2_FOUND)
     add_executable(kadoka_tetris_sdl_app app/sdl/main_sdl.cpp)
+    # Windows 向けの DLL 配置（Linux では何もしない。S56）。
+    include(cmake/windows_runtime_copy.cmake)
+    include(cmake/windows_socket.cmake)
+    kadoka_copy_sdl2_runtime(kadoka_tetris_sdl_app)
     target_link_libraries(kadoka_tetris_sdl_app PRIVATE SDL2::SDL2 kadoka_tetris_view kadoka_tetris_runtime)
     target_compile_features(kadoka_tetris_sdl_app PRIVATE cxx_std_20)
     message(STATUS "kadoka_tetris_sdl_app: SDL2 を検出したためビルドします")
