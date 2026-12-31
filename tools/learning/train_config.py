@@ -49,10 +49,16 @@ class TrainConfig:
             raise ValueError(f"batch_size は 1 以上が必要です: {self.batch_size}")
         # 勾配累積のステップ数が 1 未満なら不正として拒否する
         if self.grad_accum_steps < 1:
-            raise ValueError(f"grad_accum_steps は 1 以上が必要です: {self.grad_accum_steps}")
+            raise ValueError(
+                f"grad_accum_steps は 1 以上が必要です: {self.grad_accum_steps}"
+            )
         # 許可されていない精度名は拒否する
         if self.precision not in PRECISIONS:
-            raise ValueError(f"precision は {PRECISIONS} のいずれかが必要です: {self.precision}")
+            raise ValueError(
+                f"precision は {PRECISIONS} のいずれかが必要です: {self.precision}"
+            )
         # bf16 は対応していない環境では使えないので拒否する
         if self.precision == "bf16" and not bf16_supported:
-            raise ValueError("この環境は bf16 に対応していないため precision='bf16' は使えません")
+            raise ValueError(
+                "この環境は bf16 に対応していないため precision='bf16' は使えません"
+            )

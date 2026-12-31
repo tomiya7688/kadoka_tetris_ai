@@ -131,8 +131,8 @@ int main() {
         const PlacementCandidate target{1, 5, 0};
         const std::vector<SemanticAction> expected = placement_to_actions(current, target);
         std::uint64_t next_sequence = 0;
-        const std::vector<SemanticCommand> commands = runtime::cpu_decision_to_commands(
-            make_decision(target, 3), current, after_hold, 0, 100, 4, next_sequence);
+        const std::vector<SemanticCommand> commands =
+            runtime::cpu_decision_to_commands(make_decision(target, 3), current, after_hold, 0, 100, 4, next_sequence);
         assert(commands.size() == expected.size());
         for (std::size_t i = 0; i < expected.size(); ++i) {
             assert(commands[i].action == expected[i]);

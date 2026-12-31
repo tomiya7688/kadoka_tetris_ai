@@ -325,7 +325,9 @@ class LearningCudaRunnerTests(unittest.TestCase):
     #   "副作用": "なし"
     # }
     def test_fp16_uses_scaler_scale_step_and_update(self):
-        _, _, optimizer, scaler, events = self._run(precision="fp16", is_update_step=True)
+        _, _, optimizer, scaler, events = self._run(
+            precision="fp16", is_update_step=True
+        )
 
         self.assertEqual(scaler.scale_calls, 1)
         self.assertIs(scaler.stepped_with, optimizer)

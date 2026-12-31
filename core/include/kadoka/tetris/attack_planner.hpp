@@ -55,4 +55,4 @@ struct AttackedPlacement {
 */
 [[nodiscard]] std::vector<AttackedPlacement> attack_placements(const Board& board, PieceType kind);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

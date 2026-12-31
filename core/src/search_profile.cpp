@@ -20,12 +20,12 @@ SearchProfile search_profile_for(CpuStrength s) {
     // 段階ごとの深さと行動間隔。割引率は共通の 0.35
     constexpr double kLookaheadDiscount = 0.35;
     switch (s) {
-        case CpuStrength::Easy:
-            return SearchProfile{1, 6, kLookaheadDiscount};
-        case CpuStrength::Normal:
-            return SearchProfile{2, 3, kLookaheadDiscount};
-        case CpuStrength::Hard:
-            break;
+    case CpuStrength::Easy:
+        return SearchProfile{1, 6, kLookaheadDiscount};
+    case CpuStrength::Normal:
+        return SearchProfile{2, 3, kLookaheadDiscount};
+    case CpuStrength::Hard:
+        break;
     }
     return SearchProfile{3, 1, kLookaheadDiscount};
 }
@@ -46,4 +46,4 @@ bool is_valid_search_depth(int depth) {
     return depth >= 1;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

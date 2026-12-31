@@ -29,4 +29,4 @@ BoardEvaluatorInput occupied_cells_for_evaluator(const Board& board) {
     return input;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

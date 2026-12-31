@@ -21,18 +21,16 @@ extern "C" {
 
 typedef struct kt_runtime kt_runtime;
 
-enum kt_status {
-    KT_OK = 0,
-    KT_INVALID_ARGUMENT = 1,
-    KT_OUT_OF_RANGE = 2,
-    KT_OUT_OF_MEMORY = 3,
-    KT_INTERNAL_ERROR = 4
-};
+enum kt_status { KT_OK = 0, KT_INVALID_ARGUMENT = 1, KT_OUT_OF_RANGE = 2, KT_OUT_OF_MEMORY = 3, KT_INTERNAL_ERROR = 4 };
 
 enum kt_action {
-    KT_MOVE_LEFT = 0, KT_MOVE_RIGHT = 1,
-    KT_ROTATE_CLOCKWISE = 2, KT_ROTATE_COUNTERCLOCKWISE = 3,
-    KT_SOFT_DROP = 4, KT_HARD_DROP = 5, KT_HOLD = 6
+    KT_MOVE_LEFT = 0,
+    KT_MOVE_RIGHT = 1,
+    KT_ROTATE_CLOCKWISE = 2,
+    KT_ROTATE_COUNTERCLOCKWISE = 3,
+    KT_SOFT_DROP = 4,
+    KT_HARD_DROP = 5,
+    KT_HOLD = 6
 };
 
 /* ABI v1 uses the default 10x20 visible board and five visible NEXT pieces.
@@ -70,18 +68,15 @@ KT_API int32_t KT_CALL kt_create(const uint64_t* seeds, uint32_t count, kt_runti
 /* NULL is allowed. A successful create must be paired with exactly one destroy. */
 KT_API void KT_CALL kt_destroy(kt_runtime* runtime);
 /* Output is changed only on success. size must match kt_observation_size(). */
-KT_API int32_t KT_CALL kt_observe(const kt_runtime* runtime, uint32_t player,
-    kt_observation* output, uint32_t size);
+KT_API int32_t KT_CALL kt_observe(const kt_runtime* runtime, uint32_t player, kt_observation* output, uint32_t size);
 /* Count must match the runtime's player count (1..64); output changes only on success. */
-KT_API int32_t KT_CALL kt_observe_many(const kt_runtime* runtime,
-    kt_observation* outputs, uint32_t count);
+KT_API int32_t KT_CALL kt_observe_many(const kt_runtime* runtime, kt_observation* outputs, uint32_t count);
 /* Proposal length is 0..4096. Empty proposal permits NULL actions. */
-KT_API int32_t KT_CALL kt_submit(kt_runtime* runtime, uint32_t player,
-    uint64_t tick, uint64_t first_sequence, const uint8_t* actions, uint32_t count);
+KT_API int32_t KT_CALL kt_submit(kt_runtime* runtime, uint32_t player, uint64_t tick, uint64_t first_sequence,
+                                 const uint8_t* actions, uint32_t count);
 /* Up to 64 proposal descriptors and 4096 flattened actions; all validate atomically. */
-KT_API int32_t KT_CALL kt_submit_many(kt_runtime* runtime, uint64_t tick,
-    const kt_proposal* proposals, uint32_t proposal_count,
-    const uint8_t* actions, uint32_t action_count);
+KT_API int32_t KT_CALL kt_submit_many(kt_runtime* runtime, uint64_t tick, const kt_proposal* proposals,
+                                      uint32_t proposal_count, const uint8_t* actions, uint32_t action_count);
 /* Returns the processed tick and command count; output pointers are required. */
 KT_API int32_t KT_CALL kt_advance(kt_runtime* runtime, uint64_t* tick, uint64_t* commands);
 
@@ -121,9 +116,9 @@ KT_API int32_t KT_CALL kt_advance(kt_runtime* runtime, uint64_t* tick, uint64_t*
   ]
 }
 */
-KT_API int32_t KT_CALL kt_submit_jsonl_line(kt_runtime* runtime, const char* line,
-    uint32_t line_length, uint64_t* next_sequence, char* response,
-    uint32_t response_capacity, uint32_t* response_length);
+KT_API int32_t KT_CALL kt_submit_jsonl_line(kt_runtime* runtime, const char* line, uint32_t line_length,
+                                            uint64_t* next_sequence, char* response, uint32_t response_capacity,
+                                            uint32_t* response_length);
 
 #ifdef __cplusplus
 }

@@ -20,15 +20,11 @@ using namespace kadoka::tetris::runtime;
 int main() {
     // 正常な7 action を解析できる
     {
-        const std::string names[] = {"move_left", "move_right", "rotate_cw", "rotate_ccw", "soft_drop", "hard_drop", "hold"};
+        const std::string names[] = {"move_left", "move_right", "rotate_cw", "rotate_ccw",
+                                     "soft_drop", "hard_drop",  "hold"};
         const JsonlAction expected[] = {
-            JsonlAction::MoveLeft,
-            JsonlAction::MoveRight,
-            JsonlAction::RotateCw,
-            JsonlAction::RotateCcw,
-            JsonlAction::SoftDrop,
-            JsonlAction::HardDrop,
-            JsonlAction::Hold,
+            JsonlAction::MoveLeft, JsonlAction::MoveRight, JsonlAction::RotateCw, JsonlAction::RotateCcw,
+            JsonlAction::SoftDrop, JsonlAction::HardDrop,  JsonlAction::Hold,
         };
         for (std::size_t i = 0; i < 7; ++i) {
             const std::string line = R"({"player":1,"action":")" + names[i] + R"("})";

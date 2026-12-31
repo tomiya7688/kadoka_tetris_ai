@@ -33,6 +33,7 @@ KT_OUT_OF_RANGE = 2
 # }
 EXPECTED_ABI_VERSION = 1
 
+
 # {
 #   "責務": "bridge の利用時に発生する例外の基底クラスを提供する",
 #   "補足": "ライブラリ未指定・読込失敗・ABI 不一致・C ABI の失敗を区別して捕捉できるようにする"
@@ -171,7 +172,9 @@ class NativeJsonlBridge:
     #   "副作用": "kt_create によりハンドルを作る",
     #   "エラー": "BridgeLibraryNotSpecifiedError / BridgeError / BridgeCallError"
     # }
-    def __init__(self, seeds: Sequence[int], library_path: Optional[str] = None) -> None:
+    def __init__(
+        self, seeds: Sequence[int], library_path: Optional[str] = None
+    ) -> None:
         if not 1 <= len(seeds) <= 64:
             raise BridgeError(f"seed は 1〜64 件です: {len(seeds)} 件")
 
@@ -228,7 +231,9 @@ class NativeJsonlBridge:
     #   "エラー": "ハンドルが無いとき BridgeError",
     #   "補足": "検査用に容量を指定できる公開メソッド。通常は submit_line を使う"
     # }
-    def submit_line_with_capacity(self, line: str, capacity: int) -> Tuple[int, str, int]:
+    def submit_line_with_capacity(
+        self, line: str, capacity: int
+    ) -> Tuple[int, str, int]:
         if self._handle is None:
             raise BridgeError("Runtime は close 済みです")
 

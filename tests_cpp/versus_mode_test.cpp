@@ -80,14 +80,11 @@ void test_mode_boundaries() {
     // 相手への妨害 4 で圧力になる。
     expect_mode("opp_incoming=4 pressure", select_versus_mode(make_input(0, 0, 0, 4)), VersusMode::Pressure);
     // 防御と圧力が同時に成立する場合は防御を優先する。
-    expect_mode("defense and pressure -> defense",
-                select_versus_mode(make_input(15, 3, 14, 4)), VersusMode::Defense);
+    expect_mode("defense and pressure -> defense", select_versus_mode(make_input(15, 3, 14, 4)), VersusMode::Defense);
     // 防御の列高条件だけが成立する場合も防御になる。
-    expect_mode("own=15 with pressure -> defense",
-                select_versus_mode(make_input(15, 0, 14, 0)), VersusMode::Defense);
+    expect_mode("own=15 with pressure -> defense", select_versus_mode(make_input(15, 0, 14, 0)), VersusMode::Defense);
     // 防御の妨害条件だけが成立する場合も防御になる。
-    expect_mode("incoming=3 with pressure -> defense",
-                select_versus_mode(make_input(0, 3, 0, 4)), VersusMode::Defense);
+    expect_mode("incoming=3 with pressure -> defense", select_versus_mode(make_input(0, 3, 0, 4)), VersusMode::Defense);
 }
 
 // {

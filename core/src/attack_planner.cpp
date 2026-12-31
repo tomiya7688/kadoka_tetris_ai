@@ -33,4 +33,4 @@ std::vector<AttackedPlacement> attack_placements(const Board& board, PieceType k
     return result;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

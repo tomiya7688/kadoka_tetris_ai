@@ -71,7 +71,7 @@ void require_non_empty(const std::string& path, std::string_view name) {
     }
 }
 
-}  // namespace
+} // namespace
 
 /*
 {
@@ -90,9 +90,7 @@ void require_non_empty(const std::string& path, std::string_view name) {
   "補足": ["overrideは基点より優先する", "旧Python版のapplication_rootとensure_user_dataの --data-root 上書きに対応する"]
 }
 */
-std::string resolve_data_root(std::optional<std::string> override_root,
-                              bool packaged,
-                              std::string executable_dir,
+std::string resolve_data_root(std::optional<std::string> override_root, bool packaged, std::string executable_dir,
                               std::string working_dir) {
     // 明示指定があれば基点より優先する
     if (override_root.has_value()) {
@@ -146,4 +144,4 @@ std::string logs_dir(const std::string& root) {
     return join_path(join_path(base, kUserDataDirectory), kLogsDirectory);
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

@@ -39,4 +39,4 @@ struct MonteCarloSettings {
                                                                         const BoardWeights& weights,
                                                                         const MonteCarloSettings& settings);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

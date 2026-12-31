@@ -86,8 +86,7 @@ void test_visible_top_row_cell() {
     place_cell(board, 9, 0);
     const BoardEvaluatorInput input = occupied_cells_for_evaluator(board);
     expect_true("top row count excludes hidden", input.occupied.size() == 1);
-    expect_true("top row converted to y=0",
-                input.occupied.size() == 1 && input.occupied[0] == Position{0, 0});
+    expect_true("top row converted to y=0", input.occupied.size() == 1 && input.occupied[0] == Position{0, 0});
 }
 
 // {
@@ -106,7 +105,7 @@ void test_board_unchanged() {
     expect_true("board unchanged after conversion", board.occupied_cells().size() == before);
 }
 
-}  // namespace
+} // namespace
 
 int main() {
     test_empty_board();

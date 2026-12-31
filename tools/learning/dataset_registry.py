@@ -203,7 +203,9 @@ def read_manifest(manifest_path: Path) -> dict[str, Any]:
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
-        raise ManifestValidationError(f"manifest の JSON が不正です: {error}") from error
+        raise ManifestValidationError(
+            f"manifest の JSON が不正です: {error}"
+        ) from error
     _validate_manifest(manifest)
     return manifest
 
@@ -241,7 +243,9 @@ def build_file_entries(root: Path, relative_paths: list[str]) -> list[dict[str, 
         if not target.is_file():
             raise DatasetIntegrityError(f"ファイルが見つかりません: {relative}")
         info = sha256_file(target)
-        entries.append({"path": relative, "sha256": info["sha256"], "bytes": info["bytes"]})
+        entries.append(
+            {"path": relative, "sha256": info["sha256"], "bytes": info["bytes"]}
+        )
     return _normalized_file_entries(entries)
 
 
@@ -347,7 +351,9 @@ def load_registry(registry_path: Path) -> dict[str, Any]:
     try:
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
-        raise ManifestValidationError(f"Registry の JSON が不正です: {error}") from error
+        raise ManifestValidationError(
+            f"Registry の JSON が不正です: {error}"
+        ) from error
     if not isinstance(registry.get("datasets"), dict):
         raise ManifestValidationError("Registry に datasets がありません")
     return registry
@@ -384,7 +390,9 @@ def _relative_to_registry(registry_path: Path, manifest_path: Path) -> str:
     try:
         relative = manifest_path.resolve().relative_to(base)
     except ValueError as error:
-        raise DatasetError("manifest は Registry と同じディレクトリ配下に置いてください") from error
+        raise DatasetError(
+            "manifest は Registry と同じディレクトリ配下に置いてください"
+        ) from error
     return _check_relative_path(relative.as_posix())
 
 
@@ -428,8 +436,10 @@ def _normalized_file_entries(files: Any) -> list[dict[str, Any]]:
         path = _check_relative_path(item.get("path"))
         digest = item.get("sha256")
         size = item.get("bytes")
-        if not isinstance(digest, str) or len(digest) != 64 or any(
-            c not in "0123456789abcdef" for c in digest
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(c not in "0123456789abcdef" for c in digest)
         ):
             raise ManifestValidationError(f"sha256 の形式が不正です: {path}")
         if not isinstance(size, int) or isinstance(size, bool) or size < 0:
@@ -458,7 +468,11 @@ def _validate_manifest(manifest: Any) -> None:
     if "schema_version" not in manifest:
         raise ManifestSchemaVersionError("schema_version が無い manifest は読めません")
     version = manifest["schema_version"]
-    if isinstance(version, bool) or not isinstance(version, int) or version != MANIFEST_SCHEMA_VERSION:
+    if (
+        isinstance(version, bool)
+        or not isinstance(version, int)
+        or version != MANIFEST_SCHEMA_VERSION
+    ):
         raise ManifestSchemaVersionError(
             f"未対応の schema_version です: {version!r}（対応は {MANIFEST_SCHEMA_VERSION} のみ）"
         )

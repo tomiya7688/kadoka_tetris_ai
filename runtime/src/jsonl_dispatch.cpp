@@ -17,26 +17,26 @@ namespace {
 // 戻り値: 対応する SemanticAction
 SemanticAction to_semantic_action(JsonlAction action) {
     switch (action) {
-        case JsonlAction::MoveLeft:
-            return SemanticAction::MoveLeft;
-        case JsonlAction::MoveRight:
-            return SemanticAction::MoveRight;
-        case JsonlAction::RotateCw:
-            return SemanticAction::RotateClockwise;
-        case JsonlAction::RotateCcw:
-            return SemanticAction::RotateCounterClockwise;
-        case JsonlAction::SoftDrop:
-            return SemanticAction::SoftDrop;
-        case JsonlAction::HardDrop:
-            return SemanticAction::HardDrop;
-        case JsonlAction::Hold:
-            return SemanticAction::Hold;
+    case JsonlAction::MoveLeft:
+        return SemanticAction::MoveLeft;
+    case JsonlAction::MoveRight:
+        return SemanticAction::MoveRight;
+    case JsonlAction::RotateCw:
+        return SemanticAction::RotateClockwise;
+    case JsonlAction::RotateCcw:
+        return SemanticAction::RotateCounterClockwise;
+    case JsonlAction::SoftDrop:
+        return SemanticAction::SoftDrop;
+    case JsonlAction::HardDrop:
+        return SemanticAction::HardDrop;
+    case JsonlAction::Hold:
+        return SemanticAction::Hold;
     }
     // 列挙子が追加された場合の防御。通常の入力では到達しない
     return SemanticAction::Hold;
 }
 
-}  // namespace
+} // namespace
 
 std::string handle_jsonl_line(HeadlessRuntime& runtime, std::uint64_t& next_sequence, std::string_view line) {
     // 1行を解析し、拒否理由があればエラー応答で返す（状態は変えない）
@@ -63,4 +63,4 @@ std::string handle_jsonl_line(HeadlessRuntime& runtime, std::uint64_t& next_sequ
     return jsonl_success_response();
 }
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

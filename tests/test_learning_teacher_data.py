@@ -22,7 +22,12 @@ from tools.learning.teacher_data import (
 )
 
 # 期待値の正本となる fixture（C++ 側の tests_cpp/data 配下に置く）。
-FIXTURE_PATH = Path(__file__).resolve().parent.parent / "tests_cpp" / "data" / "candidate_regret_fixture.jsonl"
+FIXTURE_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "tests_cpp"
+    / "data"
+    / "candidate_regret_fixture.jsonl"
+)
 
 # 登録に使う既定の manifest 項目。
 _META = {
@@ -42,9 +47,15 @@ _META = {
 #   scores: 候補ごとの評価値。
 #   planners: planner 名と評価値一覧の dict（省略可）。
 # 戻り値: 入力1観測の dict。
-def _observation(observation_id: str, scores: list[float], planners: dict | None = None) -> dict:
+def _observation(
+    observation_id: str, scores: list[float], planners: dict | None = None
+) -> dict:
     candidates = [{"x": index, "y": 0, "rotation": 0} for index in range(len(scores))]
-    observation = {"observation_id": observation_id, "candidates": candidates, "scores": scores}
+    observation = {
+        "observation_id": observation_id,
+        "candidates": candidates,
+        "scores": scores,
+    }
     if planners is not None:
         observation["planners"] = planners
     return observation
@@ -135,15 +146,21 @@ class TeacherDataTests(unittest.TestCase):
             with self.subTest(observation=observation["observation_id"]):
                 expected = observation["expected"]
                 record = build_record(observation)
-                self.assertEqual(record["candidate_count"], len(observation["candidates"]))
+                self.assertEqual(
+                    record["candidate_count"], len(observation["candidates"])
+                )
                 self.assertEqual(record["best_index"], expected["best_index"])
-                self.assertEqual([c["rank"] for c in record["candidates"]], expected["rank"])
+                self.assertEqual(
+                    [c["rank"] for c in record["candidates"]], expected["rank"]
+                )
                 for candidate, value in zip(record["candidates"], expected["regret"]):
                     self.assertAlmostEqual(candidate["regret"], value, places=12)
                 if expected["agreement"] is None:
                     self.assertIsNone(record["agreement"])
                 else:
-                    self.assertAlmostEqual(record["agreement"], expected["agreement"], places=12)
+                    self.assertAlmostEqual(
+                        record["agreement"], expected["agreement"], places=12
+                    )
 
     # 責務: planner が無い観測では合意度が None になることを確かめる。
     # 処理: planners を省いた観測から作ったレコードの agreement と planner_choices を見る。
@@ -192,18 +209,21 @@ class TeacherDataTests(unittest.TestCase):
         dataset_dir = self.root / "registry" / "teacher-001"
         write_records(
             dataset_dir / RECORDS_FILENAME,
-            [build_record(observation) for observation in read_observations(FIXTURE_PATH)],
+            [
+                build_record(observation)
+                for observation in read_observations(FIXTURE_PATH)
+            ],
         )
-        result = register_teacher_dataset(
-            registry, dataset_dir, "teacher-001", **_META
-        )
+        result = register_teacher_dataset(registry, dataset_dir, "teacher-001", **_META)
         self.assertEqual(result["dataset_id"], "teacher-001")
 
         resolved = resolve_dataset(registry, "teacher-001")
         self.assertEqual(resolved.content_hash, result["content_hash"])
 
         records_path = dataset_dir / RECORDS_FILENAME
-        records_path.write_text(records_path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        records_path.write_text(
+            records_path.read_text(encoding="utf-8") + "\n", encoding="utf-8"
+        )
         with self.assertRaises(DatasetIntegrityError):
             resolve_dataset(registry, "teacher-001")
 

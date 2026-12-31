@@ -21,7 +21,7 @@ using namespace kadoka::tetris::runtime;
 }
 */
 class TempDirGuard {
-public:
+  public:
     /*
     {
       "責務": { "TempDirGuard": "一意な名前の一時ディレクトリを作成する" },
@@ -65,9 +65,11 @@ public:
       "戻り値": { "path": "一時ディレクトリのパス" }
     }
     */
-    [[nodiscard]] const std::filesystem::path& path() const { return path_; }
+    [[nodiscard]] const std::filesystem::path& path() const {
+        return path_;
+    }
 
-private:
+  private:
     std::filesystem::path path_;
 };
 

@@ -33,7 +33,7 @@ def pe_has_certificate_table(data):
         raise ValueError("MZ ヘッダーが無いため PE ファイルではありません")
     try:
         e_lfanew = struct.unpack_from("<I", data, 0x3C)[0]
-        if data[e_lfanew:e_lfanew + 4] != b"PE\x00\x00":
+        if data[e_lfanew : e_lfanew + 4] != b"PE\x00\x00":
             raise ValueError("PE シグネチャが無いため PE ファイルではありません")
         optional = e_lfanew + 4 + 20
         magic = struct.unpack_from("<H", data, optional)[0]
@@ -92,9 +92,13 @@ def check_files(paths):
 #  "戻り値":{"code":"終了コード（0 問題なし、1 未署名または対象なし、2 使い方の誤り）"}}
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Authenticode 署名の有無を判定する")
-    parser.add_argument("--decide", action="store_true", help="署名用 secret が揃っているかを表示する")
+    parser.add_argument(
+        "--decide", action="store_true", help="署名用 secret が揃っているかを表示する"
+    )
     parser.add_argument("--dir", help="署名を調べるディレクトリ")
-    parser.add_argument("--require-signed", action="store_true", help="未署名があれば失敗にする")
+    parser.add_argument(
+        "--require-signed", action="store_true", help="未署名があれば失敗にする"
+    )
     args = parser.parse_args(argv)
     if args.decide == (args.dir is not None):
         parser.error("--decide か --dir のどちらか一方を指定してください")

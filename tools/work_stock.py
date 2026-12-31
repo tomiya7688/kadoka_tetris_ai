@@ -37,12 +37,12 @@ def count_open_items(text: str) -> int:
 
 
 # {
-#   責務: [count_done_items: 在庫表の本文から、状態が「完了」で始まる行の件数を数える]
-#   処理: [表の行を読み、ID 列が S 始まりの行のうち状態列が「完了」で始まるものを数える]
-#   引数: [text: 在庫表の本文]
-#   戻り値: [完了の行数]
-#   副作用: [なし]
-#   エラー: [なし（表が無ければ 0）]
+#   "責務": ["count_done_items: 在庫表の本文から、状態が「完了」で始まる行の件数を数える"],
+#   "処理": ["表の行を読み、ID 列が S 始まりの行のうち状態列が「完了」で始まるものを数える"],
+#   "引数": ["text: 在庫表の本文"],
+#   "戻り値": ["完了の行数"],
+#   "副作用": ["なし"],
+#   "エラー": ["なし（表が無ければ 0）"]
 # }
 def count_done_items(text: str) -> int:
     """
@@ -81,7 +81,10 @@ def main() -> int:
     print(f"未着手・進行中の在庫: {count} 件（下限 {args.minimum} 件）")
     print(f"完了した行: {count_done_items(text)} 件")
     if count < args.minimum:
-        print("在庫が下限に届きません。在庫表に単位を補充してから終えてください。", file=sys.stderr)
+        print(
+            "在庫が下限に届きません。在庫表に単位を補充してから終えてください。",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

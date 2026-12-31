@@ -34,10 +34,14 @@ int main() {
         // フレームごとに決まる人間の操作列（キーの押し方の代わり）。HardDrop を混ぜて盤面を変える
         const auto script = [](int frame) {
             std::vector<SemanticAction> actions;
-            if (frame % 7 == 0) actions.push_back(SemanticAction::MoveLeft);
-            if (frame % 11 == 3) actions.push_back(SemanticAction::RotateClockwise);
-            if (frame % 13 == 5) actions.push_back(SemanticAction::MoveRight);
-            if (frame % 40 == 39) actions.push_back(SemanticAction::HardDrop);
+            if (frame % 7 == 0)
+                actions.push_back(SemanticAction::MoveLeft);
+            if (frame % 11 == 3)
+                actions.push_back(SemanticAction::RotateClockwise);
+            if (frame % 13 == 5)
+                actions.push_back(SemanticAction::MoveRight);
+            if (frame % 40 == 39)
+                actions.push_back(SemanticAction::HardDrop);
             return actions;
         };
 

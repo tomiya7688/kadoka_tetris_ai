@@ -15,11 +15,14 @@ using namespace kadoka::tetris::runtime;
 // }
 int main() {
     // override があれば packaged や基点の値より優先される
-    assert(resolve_data_root(std::optional<std::string>("/custom/root"), true, "/opt/app/bin", "/work") == "/custom/root");
-    assert(resolve_data_root(std::optional<std::string>("/custom/root"), false, "/opt/app/bin", "/work") == "/custom/root");
+    assert(resolve_data_root(std::optional<std::string>("/custom/root"), true, "/opt/app/bin", "/work") ==
+           "/custom/root");
+    assert(resolve_data_root(std::optional<std::string>("/custom/root"), false, "/opt/app/bin", "/work") ==
+           "/custom/root");
 
     // 末尾の区切りは重複させず取り除かれる
-    assert(resolve_data_root(std::optional<std::string>("/custom/root//"), false, "/opt/app/bin", "/work") == "/custom/root");
+    assert(resolve_data_root(std::optional<std::string>("/custom/root//"), false, "/opt/app/bin", "/work") ==
+           "/custom/root");
 
     // packaged が真なら実行ファイルの配置先、偽なら作業ディレクトリを使う
     assert(resolve_data_root(std::nullopt, true, "/opt/app/bin", "/work") == "/opt/app/bin");

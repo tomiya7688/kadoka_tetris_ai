@@ -20,7 +20,7 @@ WORKFLOW = ".github/workflows/release-attestation.yml"
 DOC = "docs/release-attestation.md"
 KEY_PATTERNS = ("*.pfx", "*.p12", "*.jks", "*.keystore", "*.key", "*.p8")
 REQUIRED_WORKFLOW_TEXT = (
-    ('tags:', "タグ起動（tags:）が無い"),
+    ("tags:", "タグ起動（tags:）が無い"),
     ('"v*"', "タグのパターン v* が無い"),
     ("actions/attest-build-provenance@", "Artifact Attestation の発行手順が無い"),
     ("sha256sum", "SHA-256 マニフェストの作成・検査が無い"),

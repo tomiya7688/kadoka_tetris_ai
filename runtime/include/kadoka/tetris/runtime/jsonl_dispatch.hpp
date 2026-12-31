@@ -34,4 +34,4 @@ namespace kadoka::tetris::runtime {
 */
 std::string handle_jsonl_line(HeadlessRuntime& runtime, std::uint64_t& next_sequence, std::string_view line);
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

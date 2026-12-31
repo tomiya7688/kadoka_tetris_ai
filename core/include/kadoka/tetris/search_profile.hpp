@@ -67,4 +67,4 @@ SearchProfile search_profile_for(CpuStrength s);
 */
 bool is_valid_search_depth(int depth);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

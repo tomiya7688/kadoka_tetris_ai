@@ -24,8 +24,7 @@ using namespace kadoka::tetris;
 //   引数: [expected_word: メッセージに含まれるべき項目名 action: 例外を送出するはずの処理]
 //   戻り値: [なし。条件が成立しなければassertで止まる]
 // }
-template <typename Action>
-void expect_invalid(const std::string& expected_word, Action action) {
+template <typename Action> void expect_invalid(const std::string& expected_word, Action action) {
     bool thrown = false;
     try {
         action();

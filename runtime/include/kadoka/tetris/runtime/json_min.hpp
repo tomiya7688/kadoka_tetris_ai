@@ -65,7 +65,7 @@ struct JsonObject {
 }
 */
 class JsonValue {
-public:
+  public:
     /*
     {
       "責務": { "JsonValue": "null の値を作る" },
@@ -223,7 +223,7 @@ public:
     */
     const JsonObject& as_object() const;
 
-private:
+  private:
     // 値の種類に応じた中身。null は std::monostate、配列・オブジェクトは再帰的に保持する
     std::variant<std::monostate, bool, std::int64_t, double, std::string, JsonArray, JsonObject> storage_;
 };
@@ -273,4 +273,4 @@ const JsonValue* find_member(const JsonValue& object, std::string_view key);
 */
 JsonValue parse_json(std::string_view text);
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

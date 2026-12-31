@@ -26,4 +26,4 @@ namespace kadoka::tetris::runtime {
 */
 BoardWeights weights_from_cpu_config(const CpuConfig& config);
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

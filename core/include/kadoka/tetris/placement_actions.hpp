@@ -17,8 +17,7 @@ namespace kadoka::tetris {
 //   エラー: [なし]
 //   補足: [反時計回りは使わない（回転は必ず時計回り0から3回）。キックを使う回転の途中経路は扱わない。回転後の壁や既存セルとの衝突は確認しない。出力は入力だけで決まる]
 // }
-[[nodiscard]] std::vector<runtime::SemanticAction> placement_to_actions(
-    const ActivePiece& from,
-    const PlacementCandidate& target);
+[[nodiscard]] std::vector<runtime::SemanticAction> placement_to_actions(const ActivePiece& from,
+                                                                        const PlacementCandidate& target);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

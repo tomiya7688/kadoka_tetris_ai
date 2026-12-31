@@ -23,13 +23,7 @@ namespace kadoka::tetris {
   "補足": ["旧版（Python）とは式が異なる。攻撃量は TETR.IO の式（コンボ倍率、B2B は倍率の前、PC は倍率の後）に寄せた。基本表は未検証の仮の値", "mini の基本値（Single 0、Double 1）は TETR.IO 攻撃表の画像 2 件で確定した値。旧版にない区別", "乱数や外部状態は使わない"]
 }
 */
-int attack_for_clear(
-    int lines,
-    int combo,
-    bool back_to_back,
-    bool t_spin,
-    bool perfect_clear,
-    bool mini) {
+int attack_for_clear(int lines, int combo, bool back_to_back, bool t_spin, bool perfect_clear, bool mini) {
     // 負の入力は Python の ValueError と同じく拒否する。
     if (lines < 0 || combo < 0) {
         throw std::invalid_argument("lines and combo must be nonnegative");
@@ -47,30 +41,58 @@ int attack_for_clear(
     if (mini) {
         // T-Spin Mini の基本攻撃表。Single は 0、Double は 1（TETR.IO 攻撃表の画像 2 件で確定）。
         switch (lines) {
-            case 0: base = 0; break;
-            case 1: base = 0; break;
-            default: base = 1; break;
+        case 0:
+            base = 0;
+            break;
+        case 1:
+            base = 0;
+            break;
+        default:
+            base = 1;
+            break;
         }
         difficult_clear = lines > 0;
     } else if (t_spin) {
         // T-Spin の基本攻撃表。4ライン以上は 6 + (lines - 3)。
         switch (lines) {
-            case 0: base = 0; break;
-            case 1: base = 2; break;
-            case 2: base = 4; break;
-            case 3: base = 6; break;
-            default: base = 6 + std::max(0, lines - 3); break;
+        case 0:
+            base = 0;
+            break;
+        case 1:
+            base = 2;
+            break;
+        case 2:
+            base = 4;
+            break;
+        case 3:
+            base = 6;
+            break;
+        default:
+            base = 6 + std::max(0, lines - 3);
+            break;
         }
         difficult_clear = lines > 0;
     } else {
         // 通常消去の基本攻撃表。5ライン以上は 4 + (lines - 4)。
         switch (lines) {
-            case 0: base = 0; break;
-            case 1: base = 0; break;
-            case 2: base = 1; break;
-            case 3: base = 2; break;
-            case 4: base = 4; break;
-            default: base = 4 + std::max(0, lines - 4); break;
+        case 0:
+            base = 0;
+            break;
+        case 1:
+            base = 0;
+            break;
+        case 2:
+            base = 1;
+            break;
+        case 3:
+            base = 2;
+            break;
+        case 4:
+            base = 4;
+            break;
+        default:
+            base = 4 + std::max(0, lines - 4);
+            break;
         }
         difficult_clear = lines >= 4;
     }
@@ -127,4 +149,4 @@ std::pair<int, int> cancel_attack(int incoming, int outgoing) {
     return {incoming - cancelled, outgoing - cancelled};
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

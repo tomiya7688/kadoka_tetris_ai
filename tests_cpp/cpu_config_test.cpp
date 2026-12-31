@@ -29,7 +29,7 @@ bool is_rejected(const std::string& json_text) {
     return false;
 }
 
-}  // namespace
+} // namespace
 
 // {
 //   責務: [main: cpu_config の既定往復・カスタム読込・検証違反の拒否を検証する]
@@ -67,8 +67,9 @@ int main() {
         assert(config.weights.holes == -5.5);
         assert(config.weights.covered_hole_cells == -2.0);
         assert(config.weights.bumpiness == 0.0);
-        assert(serialize_cpu_config(config) ==
-               R"({"version":1,"weights":{"cleared_lines":4.0,"aggregate_height":-0.5,"max_height":0.1,"holes":-5.5,"covered_hole_cells":-2.0,"bumpiness":0.0}})");
+        assert(
+            serialize_cpu_config(config) ==
+            R"({"version":1,"weights":{"cleared_lines":4.0,"aggregate_height":-0.5,"max_height":0.1,"holes":-5.5,"covered_hole_cells":-2.0,"bumpiness":0.0}})");
     }
 
     // 検証違反の拒否（各ケースは invalid_argument で拒否される）
@@ -80,25 +81,37 @@ int main() {
         // 末尾の余計な文字
         assert(is_rejected(std::string(kDefaultJson) + " x"));
         // 未知のトップキー・必須キーの欠落
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25},"extra":1})"));
-        assert(is_rejected(R"({"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25},"extra":1})"));
+        assert(is_rejected(
+            R"({"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
         assert(is_rejected(R"({"version":1})"));
         // version が 1 以外、真偽値、非整数
-        assert(is_rejected(R"({"version":2,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
-        assert(is_rejected(R"({"version":true,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
-        assert(is_rejected(R"({"version":1.0,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":2,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":true,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":1.0,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
         // weights がオブジェクトでない
         assert(is_rejected(R"({"version":1,"weights":[3.0,-0.35,-0.45,-7.0,-1.25,-0.25]})"));
         // weights のキーが5つ（欠落）・7つ（余分）・未知キーを含む
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25}})"));
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25,"extra":0}})"));
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"unknown":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25,"extra":0}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"unknown":-0.25}})"));
         // 重みが数値でない（真偽値・文字列・null）
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":true,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":"-0.35","max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":null,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":true,"aggregate_height":-0.35,"max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":"-0.35","max_height":-0.45,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":null,"holes":-7.0,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
         // 重みが倍精度の範囲外（1e999）で、数値として読めない
-        assert(is_rejected(R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":1e999,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
+        assert(is_rejected(
+            R"({"version":1,"weights":{"cleared_lines":3.0,"aggregate_height":-0.35,"max_height":-0.45,"holes":1e999,"covered_hole_cells":-1.25,"bumpiness":-0.25}})"));
     }
 
     return 0;

@@ -16,4 +16,4 @@ namespace kadoka::tetris {
 // }
 [[nodiscard]] int lines_cleared_if_placed(const Board& board, const ActivePiece& piece);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

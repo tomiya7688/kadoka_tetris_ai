@@ -100,10 +100,14 @@ int main() {
     }
 
     // 全planner一致の合意度は1になる。
-    { assert(near(planner_agreement({2, 2, 2}), 1.0)); }
+    {
+        assert(near(planner_agreement({2, 2, 2}), 1.0));
+    }
 
     // 全planner不一致の合意度は0になる。
-    { assert(near(planner_agreement({0, 1, 2}), 0.0)); }
+    {
+        assert(near(planner_agreement({0, 1, 2}), 0.0));
+    }
 
     // n=3 で一致する組が1組の場合は 1/3、n=4 で一致する組が3組の場合は 3/6 になる。
     {

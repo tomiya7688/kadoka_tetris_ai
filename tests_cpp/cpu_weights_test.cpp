@@ -29,7 +29,7 @@ bool near(double actual, double expected) {
     return std::fabs(actual - expected) <= kTolerance;
 }
 
-}  // namespace
+} // namespace
 
 // {
 //   責務: [main: weights_from_cpu_config の既定一致と単一項目の変化のみを検証する]

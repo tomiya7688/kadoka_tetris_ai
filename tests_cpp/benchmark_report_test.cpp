@@ -185,24 +185,30 @@ void test_profile_summary_game_keys_match_schema4() {
     const std::string profile_key = "\"profile\":";
     const std::size_t profile_open = find_or_fail(json, profile_key) + profile_key.size();
     assert(json[profile_open] == '{');
-    const std::vector<std::string> profile_expected = {
-        "implementation_id", "name", "search_depth", "action_interval_ticks", "lookahead_discount"};
+    const std::vector<std::string> profile_expected = {"implementation_id", "name", "search_depth",
+                                                       "action_interval_ticks", "lookahead_discount"};
     assert(object_keys(json, profile_open) == profile_expected);
 
     const std::string summary_key = "\"summary\":";
     const std::size_t summary_open = find_or_fail(json, summary_key) + summary_key.size();
     assert(json[summary_open] == '{');
-    const std::vector<std::string> summary_expected = {
-        "total_placements", "total_lines", "game_overs",
-        "average_placements", "average_lines", "lines_per_placement"};
+    const std::vector<std::string> summary_expected = {"total_placements",   "total_lines",   "game_overs",
+                                                       "average_placements", "average_lines", "lines_per_placement"};
     assert(object_keys(json, summary_open) == summary_expected);
 
     const std::string games_key = "\"games\":[";
     const std::size_t game_open = find_or_fail(json, games_key) + games_key.size();
     assert(json[game_open] == '{');
-    const std::vector<std::string> game_expected = {
-        "level", "seed", "placements", "lines", "lines_per_placement", "game_over",
-        "reached_piece_limit", "final_stack_height", "final_holes", "final_bumpiness"};
+    const std::vector<std::string> game_expected = {"level",
+                                                    "seed",
+                                                    "placements",
+                                                    "lines",
+                                                    "lines_per_placement",
+                                                    "game_over",
+                                                    "reached_piece_limit",
+                                                    "final_stack_height",
+                                                    "final_holes",
+                                                    "final_bumpiness"};
     assert(object_keys(json, game_open) == game_expected);
 }
 

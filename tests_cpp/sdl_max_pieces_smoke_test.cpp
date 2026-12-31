@@ -1,4 +1,9 @@
+#ifdef _WIN32
+#include "windows_test_process.hpp"
+#include <sstream>
+#else
 #include <sys/wait.h>
+#endif
 
 #include <cstdlib>
 #include <iostream>
@@ -24,12 +29,20 @@ namespace {
 }
 */
 int run_sdl_app(const std::string& app_path, const std::string& args) {
+#ifdef _WIN32
+    std::istringstream stream(args);
+    std::vector<std::string> arguments;
+    for (std::string argument; stream >> argument;)
+        arguments.push_back(argument);
+    return run_windows_test_process(app_path, arguments, false).exit_code;
+#else
     const std::string command = "SDL_VIDEODRIVER=dummy '" + app_path + "' " + args;
     const int status = std::system(command.c_str());
     if (status == -1 || !WIFEXITED(status)) {
         return -1;
     }
     return WEXITSTATUS(status);
+#endif
 }
 
 /*
@@ -71,7 +84,7 @@ bool check_max_pieces(const std::string& app_path, const std::string& mode) {
     return false;
 }
 
-}  // namespace
+} // namespace
 
 /*
 {
@@ -89,10 +102,18 @@ bool check_max_pieces(const std::string& app_path, const std::string& mode) {
   "エラー": "引数が足りない場合は使い方を標準エラーへ出して 1 を返す"
 }
 */
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
     if (argc != 3) {
         std::cerr << "使い方: kadoka_tetris_sdl_max_pieces_smoke_tests <アプリのパス> valid|invalid\n";
         return 1;
     }
+#ifdef _WIN32
+    return check_max_pieces(test_utf8(argv[1]), test_utf8(argv[2])) ? 0 : 1;
+#else
     return check_max_pieces(argv[1], argv[2]) ? 0 : 1;
+#endif
 }

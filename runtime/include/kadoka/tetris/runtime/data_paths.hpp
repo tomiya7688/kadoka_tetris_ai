@@ -22,10 +22,8 @@ namespace kadoka::tetris::runtime {
   "補足": ["旧Python版のapplication_rootとensure_user_dataの --data-root 上書きに対応する", "区切りは '/' のみを使う"]
 }
 */
-[[nodiscard]] std::string resolve_data_root(std::optional<std::string> override_root,
-                                            bool packaged,
-                                            std::string executable_dir,
-                                            std::string working_dir);
+[[nodiscard]] std::string resolve_data_root(std::optional<std::string> override_root, bool packaged,
+                                            std::string executable_dir, std::string working_dir);
 
 /*
 {
@@ -55,4 +53,4 @@ namespace kadoka::tetris::runtime {
 */
 [[nodiscard]] std::string logs_dir(const std::string& root);
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

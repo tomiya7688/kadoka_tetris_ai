@@ -24,7 +24,7 @@ std::size_t count_actions(const std::vector<SemanticAction>& actions, SemanticAc
     return count;
 }
 
-}  // namespace
+} // namespace
 
 int main() {
     // 回転の差: 出発回転0から目標回転0/1/2/3へ、時計回りの回数が同じ値になる
@@ -42,8 +42,7 @@ int main() {
     // 回転の差: 出発回転3から目標回転0は、4を法として時計回り1回になる
     {
         const ActivePiece from{PieceType::S, 4, 0, 3};
-        const std::vector<SemanticAction> actions =
-            placement_to_actions(from, PlacementCandidate{0, 4, 0});
+        const std::vector<SemanticAction> actions = placement_to_actions(from, PlacementCandidate{0, 4, 0});
         assert(count_actions(actions, SemanticAction::RotateClockwise) == 1);
         assert(actions.size() == 2);
         assert(actions[0] == SemanticAction::RotateClockwise);
@@ -53,8 +52,7 @@ int main() {
     // 回転の差: 出発回転1から目標回転0は、時計回り3回になる（反時計回り1回は使わない）
     {
         const ActivePiece from{PieceType::L, 4, 0, 1};
-        const std::vector<SemanticAction> actions =
-            placement_to_actions(from, PlacementCandidate{0, 4, 0});
+        const std::vector<SemanticAction> actions = placement_to_actions(from, PlacementCandidate{0, 4, 0});
         assert(count_actions(actions, SemanticAction::RotateClockwise) == 3);
         assert(count_actions(actions, SemanticAction::RotateCounterClockwise) == 0);
     }
@@ -62,8 +60,7 @@ int main() {
     // 右移動: 目標のxが出発より大きいと、右移動だけを差の回数並べる
     {
         const ActivePiece from{PieceType::O, 3, 0, 0};
-        const std::vector<SemanticAction> actions =
-            placement_to_actions(from, PlacementCandidate{0, 6, 0});
+        const std::vector<SemanticAction> actions = placement_to_actions(from, PlacementCandidate{0, 6, 0});
         assert(count_actions(actions, SemanticAction::MoveRight) == 3);
         assert(count_actions(actions, SemanticAction::MoveLeft) == 0);
         assert(actions.size() == 4);
@@ -73,8 +70,7 @@ int main() {
     // 左移動: 目標のxが出発より小さいと、左移動だけを差の回数並べる
     {
         const ActivePiece from{PieceType::J, 5, 0, 0};
-        const std::vector<SemanticAction> actions =
-            placement_to_actions(from, PlacementCandidate{0, 2, 0});
+        const std::vector<SemanticAction> actions = placement_to_actions(from, PlacementCandidate{0, 2, 0});
         assert(count_actions(actions, SemanticAction::MoveLeft) == 3);
         assert(count_actions(actions, SemanticAction::MoveRight) == 0);
         assert(actions.size() == 4);
@@ -84,8 +80,7 @@ int main() {
     // 回転・左右移動・ハードドロップの順になる
     {
         const ActivePiece from{PieceType::I, 3, 0, 0};
-        const std::vector<SemanticAction> actions =
-            placement_to_actions(from, PlacementCandidate{1, 1, 0});
+        const std::vector<SemanticAction> actions = placement_to_actions(from, PlacementCandidate{1, 1, 0});
         const std::vector<SemanticAction> expected{
             SemanticAction::RotateClockwise,
             SemanticAction::MoveLeft,
@@ -98,8 +93,7 @@ int main() {
     // 同一の出発点: 回転も移動もなく、ハードドロップだけを返す
     {
         const ActivePiece from{PieceType::Z, 4, 0, 2};
-        const std::vector<SemanticAction> actions =
-            placement_to_actions(from, PlacementCandidate{2, 4, 0});
+        const std::vector<SemanticAction> actions = placement_to_actions(from, PlacementCandidate{2, 4, 0});
         assert(actions.size() == 1);
         assert(actions[0] == SemanticAction::HardDrop);
     }
@@ -116,10 +110,8 @@ int main() {
     // 目標のy: 操作列はyに依存せず、同じ回転と列なら高さが違っても同じ列になる（ヘッダの「yは使わない」）
     {
         const ActivePiece from{PieceType::T, 3, 0, 0};
-        const std::vector<SemanticAction> low_target =
-            placement_to_actions(from, PlacementCandidate{0, 3, 0});
-        const std::vector<SemanticAction> high_target =
-            placement_to_actions(from, PlacementCandidate{0, 3, 15});
+        const std::vector<SemanticAction> low_target = placement_to_actions(from, PlacementCandidate{0, 3, 0});
+        const std::vector<SemanticAction> high_target = placement_to_actions(from, PlacementCandidate{0, 3, 15});
         assert(high_target == low_target);
         assert(high_target.size() == 1);
         assert(high_target[0] == SemanticAction::HardDrop);

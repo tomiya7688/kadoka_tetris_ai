@@ -29,12 +29,7 @@ namespace kadoka::tetris {
   ]
 }
 */
-[[nodiscard]] int solo_score_for_clear(
-    int lines,
-    bool t_spin = false,
-    bool mini = false,
-    bool back_to_back = false,
-    int combo = 0,
-    bool perfect_clear = false);
+[[nodiscard]] int solo_score_for_clear(int lines, bool t_spin = false, bool mini = false, bool back_to_back = false,
+                                       int combo = 0, bool perfect_clear = false);
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

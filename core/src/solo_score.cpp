@@ -26,13 +26,7 @@ namespace kadoka::tetris {
   "補足": ["未検証の値（T-Spin Quad 2600、全消し 3500）を含む。詳細はヘッダの説明を参照", "乱数や外部状態は使わない"]
 }
 */
-int solo_score_for_clear(
-    int lines,
-    bool t_spin,
-    bool mini,
-    bool back_to_back,
-    int combo,
-    bool perfect_clear) {
+int solo_score_for_clear(int lines, bool t_spin, bool mini, bool back_to_back, int combo, bool perfect_clear) {
     // 規則外の入力は例外で拒否する。
     if (lines < 0 || lines > 4) {
         throw std::invalid_argument("lines must be in 0..4");
@@ -54,27 +48,53 @@ int solo_score_for_clear(
     std::int64_t base = 0;
     if (t_spin && mini) {
         switch (lines) {
-            case 0: base = 100; break;
-            case 1: base = 200; break;
-            default: base = 400; break;  // lines == 2
+        case 0:
+            base = 100;
+            break;
+        case 1:
+            base = 200;
+            break;
+        default:
+            base = 400;
+            break; // lines == 2
         }
     } else if (t_spin) {
         // T-Spin の基本表。T-Spin Quad 2600 は未検証（ユーザー指定の値）。
         switch (lines) {
-            case 0: base = 400; break;
-            case 1: base = 800; break;
-            case 2: base = 1200; break;
-            case 3: base = 1600; break;
-            default: base = 2600; break;  // lines == 4（未検証）
+        case 0:
+            base = 400;
+            break;
+        case 1:
+            base = 800;
+            break;
+        case 2:
+            base = 1200;
+            break;
+        case 3:
+            base = 1600;
+            break;
+        default:
+            base = 2600;
+            break; // lines == 4（未検証）
         }
     } else {
         // 通常消去の基本表。
         switch (lines) {
-            case 0: base = 0; break;
-            case 1: base = 100; break;
-            case 2: base = 300; break;
-            case 3: base = 500; break;
-            default: base = 800; break;  // lines == 4（Quad）
+        case 0:
+            base = 0;
+            break;
+        case 1:
+            base = 100;
+            break;
+        case 2:
+            base = 300;
+            break;
+        case 3:
+            base = 500;
+            break;
+        default:
+            base = 800;
+            break; // lines == 4（Quad）
         }
     }
 
@@ -102,4 +122,4 @@ int solo_score_for_clear(
     return static_cast<int>(score);
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

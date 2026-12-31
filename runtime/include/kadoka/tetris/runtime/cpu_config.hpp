@@ -73,4 +73,4 @@ std::string serialize_cpu_config(const CpuConfig& config);
 */
 CpuConfig default_cpu_config();
 
-}  // namespace kadoka::tetris::runtime
+} // namespace kadoka::tetris::runtime

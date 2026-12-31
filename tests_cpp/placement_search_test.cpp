@@ -22,9 +22,8 @@ std::vector<Position> cells_of(PieceType kind, const PlacementCandidate& candida
     for (const Offset& offset : piece.cells()) {
         cells.push_back(Position{candidate.x + offset.x, candidate.y + offset.y});
     }
-    std::sort(cells.begin(), cells.end(), [](const Position& lhs, const Position& rhs) {
-        return lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x;
-    });
+    std::sort(cells.begin(), cells.end(),
+              [](const Position& lhs, const Position& rhs) { return lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x; });
     return cells;
 }
 

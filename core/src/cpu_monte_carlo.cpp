@@ -126,7 +126,7 @@ double rollout_value(const Board& start, const std::vector<PieceType>& future, c
     return total;
 }
 
-}  // namespace
+} // namespace
 
 // {
 //   責務: [best_placement_monte_carlo: 操作中ミノの配置候補ごとに、即時点と乱択のロールアウトの平均で評価し、最良の配置を選ぶ純関数]
@@ -143,8 +143,7 @@ std::optional<ScoredPlacement> best_placement_monte_carlo(const Board& board, Pi
     validate_settings(settings);
 
     // 先読みは可視のNEXTの先頭から、上限まで。
-    const std::size_t future_count =
-        std::min(next.size(), static_cast<std::size_t>(settings.max_visible_future));
+    const std::size_t future_count = std::min(next.size(), static_cast<std::size_t>(settings.max_visible_future));
     const std::vector<PieceType> future(next.begin(), next.begin() + static_cast<std::ptrdiff_t>(future_count));
 
     // 出発点は best_placement_lookahead と同じ ((幅 - 4) / 2, 0)。
@@ -162,8 +161,7 @@ std::optional<ScoredPlacement> best_placement_monte_carlo(const Board& board, Pi
             const std::uint64_t item_index =
                 static_cast<std::uint64_t>(i) * static_cast<std::uint64_t>(settings.rollouts) +
                 static_cast<std::uint64_t>(r);
-            const std::uint64_t item_seed =
-                derive_item_seed(settings.seed, RandomPurpose::Planner, item_index);
+            const std::uint64_t item_seed = derive_item_seed(settings.seed, RandomPurpose::Planner, item_index);
             rollout_sum += rollout_value(root.board, future, weights, settings, item_seed);
         }
 
@@ -179,4 +177,4 @@ std::optional<ScoredPlacement> best_placement_monte_carlo(const Board& board, Pi
     return best;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris

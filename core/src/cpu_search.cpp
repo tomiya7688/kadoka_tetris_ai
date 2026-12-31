@@ -39,4 +39,4 @@ std::optional<ScoredPlacement> best_placement(const Board& board, PieceType kind
     return best;
 }
 
-}  // namespace kadoka::tetris
+} // namespace kadoka::tetris
