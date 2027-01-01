@@ -77,6 +77,8 @@ add_library(kadoka_tetris_runtime
     runtime/src/jsonl_framing.cpp
     runtime/src/tcp_server.cpp
     runtime/src/listen_options.cpp
+    runtime/src/tcp_startup_plan.cpp
+    runtime/src/versus_result_json.cpp
     runtime/src/standard_cpu_loader.cpp
     runtime/src/jsonl_dispatch.cpp
     runtime/src/cpu_weights.cpp
@@ -274,7 +276,8 @@ endif()
 # 見つからない環境では既存のビルドを止めず、状態だけを表示する。
 # 盤面の描画位置を計算する部分。SDL に依存しないため、SDL の有無に関係なくテストできる
 add_library(kadoka_tetris_view STATIC app/view/board_layout.cpp app/view/hud_layout.cpp
-    app/view/color_profile.cpp app/view/cpu_autoplay.cpp app/view/opponent_layout.cpp)
+    app/view/color_profile.cpp app/view/cpu_autoplay.cpp app/view/opponent_layout.cpp
+    app/view/sdl_cpu_settings.cpp)
 target_include_directories(kadoka_tetris_view PUBLIC app app/view)
 target_link_libraries(kadoka_tetris_view PUBLIC kadoka_tetris_core kadoka_tetris_runtime)
 if(BUILD_TESTING)
@@ -285,6 +288,10 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_input_tests tests_cpp/human_versus_input_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_versus_draw_render_tests tests_cpp/versus_draw_render_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_versus_result_exclusive_tests tests_cpp/versus_result_exclusive_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_sdl_cpu_settings_tests tests_cpp/sdl_cpu_settings_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_human_versus_key_table_tests tests_cpp/human_versus_key_table_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_tcp_startup_plan_tests tests_cpp/tcp_startup_plan_test.cpp kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_versus_result_json_tests tests_cpp/versus_result_json_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_listen_options_tests tests_cpp/listen_options_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_standard_cpu_loader_tests tests_cpp/standard_cpu_loader_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_tcp_socket_integration_tests tests_cpp/tcp_socket_integration_test.cpp

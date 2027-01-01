@@ -17,6 +17,7 @@
 #include "kadoka/tetris/runtime/input_bindings.hpp"
 #include "kadoka/tetris/runtime/input_config.hpp"
 #include "kadoka/tetris/runtime/input_file_loader.hpp"
+#include "sdl_cpu_settings.hpp"
 
 #include <algorithm>
 #include <array>
@@ -521,6 +522,17 @@ int main(int argc, char* argv[]) {
     int versus_max_pieces = kadoka::tetris::view::kVersusMaxPieces;
     if (!parse_max_pieces(argc, argv, &versus_max_pieces)) {
         return 2;
+    }
+    // standard_cpu.json を読む（S78）。失敗しても既定値で続行し、理由を1行標準エラーに出す
+    try {
+        const std::string cpu_root =
+            rt::resolve_data_root(std::nullopt, false, std::string{}, std::filesystem::current_path().string());
+        const kadoka::tetris::view::SdlCpuSettings cpu_settings = kadoka::tetris::view::load_sdl_cpu_settings(cpu_root);
+        if (!cpu_settings.error.empty()) {
+            std::fprintf(stderr, "standard_cpu.json を読めないため既定値で続行します: %s\n", cpu_settings.error.c_str());
+        }
+    } catch (...) {
+        std::fprintf(stderr, "standard_cpu.json の確認中に例外が起きたため既定値で続行します\n");
     }
     // --versus-human は --versus と併用できない（対戦の種類が決まらないため）。--cpu とも併用できない（player 0 が二重に操作されるため）
     if (has_versus_human_flag(argc, argv) && (has_versus_flag(argc, argv) || has_cpu_flag(argc, argv))) {
