@@ -8,6 +8,8 @@
 #   4. python3 tools/check_links.py（変更のあった docs/*.md のみ）
 #   5. python3 -m unittest で tests/test_learning_*.py を実行（無ければ省略）
 #   6. pip 26.2.2 の一時 venv で tests/test_pip_trust_settings.py を実行（skip を残さないため）
+#   7. python3 tools/check_unverified_index.py と tools/check_test_correspondence.py を実行
+#   8. python3 -m unittest で tests/test_check_unverified_index.py と tests/test_check_test_correspondence.py を実行
 #
 # 失敗したら、その時点で終了コード 1 を返し、失敗した工程を 1 行で表示する。
 # 全工程が通ったら終了コード 0 を返す。
@@ -146,8 +148,28 @@ run_pip_trust_tests() {
         || fail "pip 26.2.2 の信頼テスト (unittest: tests.test_pip_trust_settings)"
 }
 
+# 責務: 未検証の値の索引と、対応表のテスト名の検査を実行する。
+# 処理: tools/check_unverified_index.py と tools/check_test_correspondence.py を順に実行し、どちらかが失敗すれば fail で終了する。
+# 引数: なし
+# 戻り値: なし（検査が失敗した時は fail で終了）
+run_index_checks() {
+    echo "[pre_pr_check] 7/7 検査（check_unverified_index.py と check_test_correspondence.py）"
+    python3 tools/check_unverified_index.py || fail "check_unverified_index.py"
+    python3 tools/check_test_correspondence.py || fail "check_test_correspondence.py"
+}
+
+# 責務: 上記 2 つの検査スクリプトのテストを unittest で実行する。
+# 処理: tests.test_check_unverified_index と tests.test_check_test_correspondence を python3 -m unittest に渡す。
+# 引数: なし
+# 戻り値: なし（テスト失敗時は fail で終了）
+run_index_check_tests() {
+    echo "[pre_pr_check] 8/8 検査スクリプトのテスト（tests/test_check_unverified_index.py と tests/test_check_test_correspondence.py）"
+    python3 -m unittest tests.test_check_unverified_index tests.test_check_test_correspondence \
+        || fail "検査スクリプトのテスト (unittest: tests.test_check_unverified_index tests.test_check_test_correspondence)"
+}
+
 # 責務: 全工程を順に実行する。
-# 処理: prepare、build と test、docs 検査、学習のテスト、pip 信頼テストの順に呼ぶ。途中で失敗すれば fail で終了する。
+# 処理: prepare、build と test、docs 検査、学習のテスト、pip 信頼テスト、検査スクリプト、検査スクリプトのテストの順に呼ぶ。途中で失敗すれば fail で終了する。
 # 引数: なし
 # 戻り値: 全工程が通れば終了コード 0
 main() {
@@ -156,6 +178,8 @@ main() {
     run_docs_checks
     run_learning_tests
     run_pip_trust_tests
+    run_index_checks
+    run_index_check_tests
     echo "[pre_pr_check] 結果: 全工程が通りました"
     return 0
 }

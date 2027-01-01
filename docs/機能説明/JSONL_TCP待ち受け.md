@@ -168,3 +168,13 @@ flowchart LR
 - `next_sequence` の初期値を、再起動後も続けるか。
 - ゲームループが排他の内側で行う処理の範囲。
 - 観測（`kt_observe`）を TCP で公開するかどうか（本書の対象外）。
+
+## 実装状況（行分割）
+
+行分割（TCP で受けたバイト列を JSONL の 1 行ずつへ分ける処理）は、C++ ランタイムに実装済みです。ソケットの待ち受けはまだ実装していません。
+
+- 実装済み: `JsonlLineFramer` が任意の分割位置で届いたバイト列を LF ごとに行へ分けます。末尾の CR を 1 つ取り除き、空行は空文字列の行として返します。上限を超えた行は拒否し、以後の受信を受け付けません。拒否の前に確定した行は取り出せます。
+- 上限: 1 行は 4096 バイトまでです（改行と末尾の CR を除く）。既定値は `kDefaultMaxLineBytes` で、上限は構築時に変えられます。
+- 実装の場所: `runtime/include/kadoka/tetris/runtime/jsonl_framing.hpp` と `runtime/src/jsonl_framing.cpp` です。
+- テスト: `tests_cpp/jsonl_framing_test.cpp` です。CMake のターゲットは `kadoka_tetris_jsonl_framing_tests` です。
+- 未実装: 受理サーバ（`127.0.0.1` での待ち受け、接続の管理、タイムアウト、エラー応答）は未実装です。旧版の `--api-port` の扱いも未実装です（「配布入口の切替計画」の 8 番で決めます）。

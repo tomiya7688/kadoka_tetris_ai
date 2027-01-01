@@ -75,6 +75,7 @@ add_library(kadoka_tetris_runtime
     runtime/src/input_config.cpp
     runtime/src/jsonl_request.cpp
     runtime/src/jsonl_framing.cpp
+    runtime/src/tcp_server.cpp
     runtime/src/jsonl_dispatch.cpp
     runtime/src/cpu_weights.cpp
     runtime/src/headless_runtime.cpp
@@ -212,6 +213,12 @@ if(BUILD_TESTING)
         kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_jsonl_framing_tests tests_cpp/jsonl_framing_test.cpp
         kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_jsonl_framing_overflow_tests tests_cpp/jsonl_framing_overflow_test.cpp
+        kadoka_tetris_runtime kadoka_tetris_bridge)
+    kadoka_add_cpp_test(kadoka_tetris_tcp_server_tests tests_cpp/tcp_server_test.cpp
+        kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)
+    kadoka_add_cpp_test(kadoka_tetris_data_root_distribution_tests tests_cpp/data_root_distribution_test.cpp
+        kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_rotation_kick_parity_tests tests_cpp/rotation_kick_parity_test.cpp
         kadoka_tetris_core)
     kadoka_add_cpp_test(kadoka_tetris_core_tests tests_cpp/core_board_test.cpp
@@ -274,6 +281,7 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_opponent_layout_tests tests_cpp/opponent_layout_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_integration_tests tests_cpp/human_versus_integration_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_input_tests tests_cpp/human_versus_input_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_versus_draw_render_tests tests_cpp/versus_draw_render_test.cpp kadoka_tetris_view)
 endif()
 
 # ランタイムのベンチマーク CLI の契約テスト（S47 で追加）。
@@ -282,6 +290,7 @@ target_link_libraries(kadoka_tetris_runtime_benchmark_cli_test PRIVATE kadoka_te
 add_test(NAME kadoka_tetris_runtime_benchmark_cli_tests
     COMMAND kadoka_tetris_runtime_benchmark_cli_test $<TARGET_FILE:kadoka_tetris_runtime_benchmark>)
 
+find_package(Threads REQUIRED)
 find_package(SDL2 QUIET)
 if(SDL2_FOUND)
     add_executable(kadoka_tetris_sdl_app app/sdl/main_sdl.cpp)

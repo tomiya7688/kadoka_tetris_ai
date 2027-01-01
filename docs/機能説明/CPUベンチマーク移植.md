@@ -447,3 +447,28 @@ C++ 版 CLI の `--versus`（対戦1局）の仕様を次のとおり決める�
 - 2026-12-28: S19: SDL の対戦で、上限到達時に DRAW を表示するようにし、DRAW が出る条件をテスト 2 件で固定した。
 - 2026-12-28: S22: versus の tick 上限を超える行動を始めないようループの判定を直し、`ticks_used <= max_ticks` をテスト 3 件で確かめた。
 - 2026-12-28: S25: `VersusSession::outcome` の境界（上限到達と同時敗北の `draw`、未決定の `undecided`）をテストで確かめた。
+
+## ランタイムのベンチマーク CLI の項目対応（R55）
+
+ランタイムのベンチマーク CLI（`kadoka_tetris_runtime_benchmark`、[headless_runtime_benchmark.cpp](../../benchmarks_cpp/headless_runtime_benchmark.cpp)）の出力の 1 行 JSON の項目を、Python 版の対応項目と比べる。C++ の契約は [runtime_benchmark_cli_test.cpp](../../tests_cpp/runtime_benchmark_cli_test.cpp) が定める。Python 版は [runtime_bridge_benchmark.py](../../src/tetris/benchmark/runtime_bridge_benchmark.py) の `python_result` が出す項目である。この Python 版は `native_result` で上の C++ CLI を起動して結果を読むため、両者は同じ入力（seed、games、ticks、warmup、repeats）で比べられる。
+
+| C++ の項目 | Python 版の対応項目 | 差分 |
+|------------|----------------------|------|
+| `scope`（値 `native_headless_baseline`） | `scope`（値 `python_ctypes_bridge_serial` または `python_ctypes_bridge_batched`） | 値が違う。C++ は ctypes を通さない native の計測、Python は ctypes 経由の計測である。キーは対応するが、値を直接比べない。 |
+| `seed` | `seed` | なし。 |
+| `games` | `games` | なし。 |
+| `ticks_per_game` | `ticks_per_game` | なし。 |
+| `warmup` | `warmup` | なし。 |
+| `repeats` | `repeats` | なし。 |
+| `median_startup_ms` | `median_startup_ms` | 単位（ms）と中央値の求め方は同じ。計時の範囲は異なる。C++ は `HeadlessRuntime` の生成、Python は `NativeRuntime` の生成である。Python 側が共有ライブラリの読込みを含むかは未確認。 |
+| `median_observations_per_second` | `median_observations_per_second` | 式は同じ（games × ticks を観測時間の中央値で割る）。計時は、C++ が各 player の `observe`、Python が `observe` か `observe_many` の呼び出しである。 |
+| `median_tick_advances_per_second` | `median_tick_advances_per_second` | 式は同じ（ticks を tick 時間の中央値で割る）。tick 時間は、提案の提出と `advance` を含む。 |
+| `median_decision_roundtrips_per_second` | `median_decision_roundtrips_per_second` | 式は同じ（games × ticks を全体時間の中央値で割る）。全体時間は、観測・判断・提出・進行を含む。 |
+| `median_fixed_horizon_episodes_per_second` | `median_fixed_horizon_episodes_per_second` | 式は同じ（games を全体時間の中央値で割る）。 |
+| `trace_checksum` | `trace_checksum` | 桁の表記が違う。C++ は `std::hex` で出すため、0 埋めされず 16 桁未満になり得る。Python は `016x` で 16 桁に揃える。同じ値でも文字列は一致しないことがあるため、比べる時は 16 進数として読む。C++ 側を 16 桁に揃えるかは未決定。 |
+
+- Python 版だけの項目: `python_version`、`python_implementation`、`platform`（実行環境）。`serial` と `batched` の 2 つの scope（C++ にはない）。ワーカー数に関する項目（`workers_compared`、`matching_worker_traces`、`speedup` など）は `runtime_bridge_benchmark.py` の別の出力であり、CLI の項目ではない。
+- C++ 版だけの項目: なし。CLI の項目はすべて Python 版にキーの対応がある。
+- 計測の本体: 本節の計測は `runtime/src/benchmark_runner.cpp`（標準 CPU の対戦の計測）ではなく、`benchmarks_cpp/headless_runtime_benchmark.cpp` が行う。`benchmark_report.cpp` の JSON は標準 CPU の単独形式の出力であり、この CLI の出力には使われない。
+- 入力の上限: C++ は範囲外・不正な引数を終了コード 2 で拒否する（テストの `test_invalid_arguments_exit_2`）。Python 版の `parse_args` の上限（games 1〜64、ticks 1〜1000000、warmup 0〜10、repeats 1〜21）も同じ値である。
+- 未確認: `runtime_bridge_benchmark.py` の `NativeRuntime` の生成が共有ライブラリを読み込むかは、`src/tetris/learning/native_runtime.py` を読んでいない。そのため `median_startup_ms` の計時範囲の差は確定していない。
