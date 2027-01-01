@@ -214,6 +214,25 @@ jobs:
       - name: Validate family model metadata
         run: python tools/family_metadata/script/validate_metadata.py --game tetris models/examples/family_metadata.json
 
+      - name: Report distribution stage 1 unmet rows (non-blocking)
+        # 既定は失敗させない。段階 1 の「満たさない」件数を表示し、1 件以上あれば警告注釈を出すだけ。
+        # 理由: 段階 1 は実機（Windows）の行を含み、Linux の判定だけで CI を落とすと作業を止めるため。
+        # 判定スクリプトが異常終了（終了コード 1 以外）した時だけ失敗させる。
+        shell: bash
+        run: |
+          set +e
+          python3 tools/check_distribution_stage1.py
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "Distribution stage 1: no unmet rows."
+          elif [ "$status" -eq 1 ]; then
+            echo "::warning::Distribution stage 1 has unmet rows (non-blocking). See the report above."
+          else
+            echo "::error::check_distribution_stage1.py exited with status $status."
+            exit "$status"
+          fi
+
       - name: Configure C++ core
         run: cmake -S . -B build-cpp -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 

@@ -33,13 +33,30 @@ struct TcpLineServerOptions {
 
 /*
 {
+  "責務": { "NativeSocket": "OS のソケットを表す型。Linux は int の fd、Windows は Winsock の SOCKET（UINT_PTR）" },
+  "補足": [
+    "kInvalidNativeSocket は無効なソケットを表す値。Linux は -1、Windows は INVALID_SOCKET と同じ値",
+    "Windows 分岐だけ Winsock の型を使い、Winsock のヘッダは .cpp 側だけで読む"
+  ]
+}
+*/
+#if defined(_WIN32)
+using NativeSocket = std::uintptr_t;
+constexpr NativeSocket kInvalidNativeSocket = ~static_cast<NativeSocket>(0);
+#else
+using NativeSocket = int;
+constexpr NativeSocket kInvalidNativeSocket = -1;
+#endif
+
+/*
+{
   "責務": { "TcpLineServer": "127.0.0.1 で待ち受け、1接続ずつ受けた各行を kt_submit_jsonl_line へ渡し、応答を1行ずつ返す" },
   "フィールド": {
     "runtime_": "呼び出し側が所有する kt_runtime のハンドル。サーバは解放しない",
     "next_sequence_": "呼び出し側が所有する次の sequence 番号へのポインタ",
     "runtime_mutex_": "ランタイムへの呼び出しを直列化する排他。ゲームループと共有する",
     "options_": "行の上限・接続数・待ち時間の設定",
-    "listen_fd_": "待ち受けソケットのファイル記述子。未開始のときは -1",
+    "listen_fd_": "待ち受けソケット。未開始のときは kInvalidNativeSocket",
     "port_": "実際に待ち受けているポート番号",
     "running_": "待ち受け中かどうか。state_mutex_ で守る",
     "accept_thread_": "接続を受理するスレッド",
@@ -59,12 +76,12 @@ struct TcpLineServerOptions {
     "ソケット": "start で待ち受けソケットを開き、stop で閉じる。接続ごとにソケットを開いて閉じる"
   },
   "エラー": {
-    "start の失敗": "ポート使用中・権限なし・Linux 以外の環境では false を返し、error に理由を書く",
+    "start の失敗": "ポート使用中・権限なし・Linux と Windows 以外の環境では false を返し、error に理由を書く",
     "KT_INVALID_ARGUMENT": "その接続を閉じ、件数と理由だけを標準エラーへ記録する。行の内容は記録しない"
   },
   "補足": [
     "start と stop は同じスレッドから呼ぶ。待ち受け中の接続処理は別スレッドで動く",
-    "Linux（POSIX ソケット）だけを実装する。Windows は未対応で、start は常に失敗する",
+    "Linux（POSIX ソケット）と Windows（Winsock）を実装する。それ以外の環境では start は常に失敗する",
     "1接続の中では要求を順に処理するため、応答の順序は要求の順序と同じになる",
     "追加ライブラリは使わない。CMake への登録は統合担当が行う"
   ]
@@ -115,7 +132,7 @@ class TcpLineServer {
       },
       "戻り値": { "bool": "待ち受けを開始できたら true。失敗したら false" },
       "副作用": { "listen_fd_": "待ち受けソケットを保持する", "accept_thread_": "受理スレッドを起動する" },
-      "エラー": { "失敗": "ポート使用中、権限なし、Linux 以外の環境では false を返す" },
+      "エラー": { "失敗": "ポート使用中、権限なし、Linux と Windows 以外の環境では false を返す" },
       "補足": ["start と stop は同じスレッドから呼ぶ"]
     }
     */
@@ -178,7 +195,7 @@ class TcpLineServer {
       "補足": ["途中で切れた行（改行で終わらない末尾）は処理せず破棄する"]
     }
     */
-    void serve_connection(int fd);
+    void serve_connection(NativeSocket fd);
 
     /*
     {
@@ -211,19 +228,19 @@ class TcpLineServer {
       "補足": ["閉じるのは登録を外した後で、同じ lock の内側で行う。stop が別の接続を閉じないようにするため"]
     }
     */
-    void finish_connection(int fd);
+    void finish_connection(NativeSocket fd);
 
     kt_runtime* runtime_;
     std::uint64_t* next_sequence_;
     std::mutex& runtime_mutex_;
     TcpLineServerOptions options_;
 
-    int listen_fd_ = -1;
+    NativeSocket listen_fd_ = kInvalidNativeSocket;
     std::uint16_t port_ = 0;
     bool running_ = false;
     std::thread accept_thread_;
 
-    std::set<int> active_fds_;
+    std::set<NativeSocket> active_fds_;
     std::mutex state_mutex_;
     std::condition_variable idle_cv_;
 };

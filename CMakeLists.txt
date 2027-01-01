@@ -76,6 +76,8 @@ add_library(kadoka_tetris_runtime
     runtime/src/jsonl_request.cpp
     runtime/src/jsonl_framing.cpp
     runtime/src/tcp_server.cpp
+    runtime/src/listen_options.cpp
+    runtime/src/standard_cpu_loader.cpp
     runtime/src/jsonl_dispatch.cpp
     runtime/src/cpu_weights.cpp
     runtime/src/headless_runtime.cpp
@@ -282,6 +284,11 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_integration_tests tests_cpp/human_versus_integration_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_input_tests tests_cpp/human_versus_input_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_versus_draw_render_tests tests_cpp/versus_draw_render_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_versus_result_exclusive_tests tests_cpp/versus_result_exclusive_test.cpp kadoka_tetris_view)
+    kadoka_add_cpp_test(kadoka_tetris_listen_options_tests tests_cpp/listen_options_test.cpp kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_standard_cpu_loader_tests tests_cpp/standard_cpu_loader_test.cpp kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_tcp_socket_integration_tests tests_cpp/tcp_socket_integration_test.cpp
+        kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)
 endif()
 
 # ランタイムのベンチマーク CLI の契約テスト（S47 で追加）。

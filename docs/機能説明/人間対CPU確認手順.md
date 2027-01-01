@@ -88,3 +88,59 @@ cmake --build build-cpp --config Release
 
 - 対戦の判定（攻撃、おじゃま、KO）は `VersusSession` が行い、画面はその結果を表示します（[SDL2画面設計.md](SDL2画面設計.md) の「対戦画面の補足」）。
 - 確認の結果は、チェックリストに印を付けて残します。実機で確かめた項目が増えたら、この文書の冒頭の注意を更新します。
+
+## TCP 待ち受けの確認（段階 2）
+
+- 状態: 未確認（Windows の実機では未実施）。C++ 版の待ち受けは未実装です（[JSONL_TCP待ち受け.md](JSONL_TCP待ち受け.md) の「実装状況」）。実装が入った後に、この手順で確かめます。
+- 要求と応答の形式: [JSONL API仕様.md](JSONL%20API仕様.md) が正本です。この節は、手順だけを書きます。
+
+### 起動
+
+待ち受けは既定では開きません。`--api-port` でポートを指定したときだけ、`127.0.0.1` で待ち受けます。ポートは 0 以上 65535 以下の整数です。この節では 8765 を使います。
+
+```
+KadokaTetrisAI.exe --api-port 8765
+```
+
+- 起動の例は [README.md](../../README.md) の Windows の例に従います。C++ 版の実行ファイル名と `--api-port` の扱いは未決です（[JSONL_TCP待ち受け.md](JSONL_TCP待ち受け.md) の「未決の点」）。
+
+### 送信（PowerShell、1 行の JSON）
+
+別の PowerShell から、同じポートへ 1 行の JSON を送ります。改行は LF で付け、BOM の付かない UTF-8 で送ります。
+
+```powershell
+$client = [System.Net.Sockets.TcpClient]::new("127.0.0.1", 8765)
+$stream = $client.GetStream()
+$utf8 = [System.Text.UTF8Encoding]::new($false)
+$writer = [System.IO.StreamWriter]::new($stream, $utf8)
+$reader = [System.IO.StreamReader]::new($stream, $utf8)
+$writer.Write('{"player":0,"action":"move_left"}' + "`n")
+$writer.Flush()
+$reader.ReadLine()
+$client.Close()
+```
+
+### 期待する応答
+
+応答は 1 行の JSON です。
+
+- 成功: `{"ok":true,"queued":true}`
+- 未知の action（例: `"action":"jump"`）: `{"ok":false,"error":"unknown action"}`
+- 範囲外の player（例: `"player":9`）: `{"ok":false,"error":"player が範囲外です"}`
+
+### 確認項目
+
+- [ ] 起動後、`127.0.0.1` の 8765 番へ接続できる。
+- [ ] 送信の例で、`{"ok":true,"queued":true}` が返る。
+- [ ] 未知の action を送ると `{"ok":false,...}` が返り、アプリが落ちない。
+- [ ] 範囲外の player を送ると `{"ok":false,...}` が返る。
+- [ ] 1 接続で 2 行続けて送ると、2 つの応答が送った順に返る。
+- [ ] 切断した後も、別の接続から送れる。
+- [ ] 同じポートを他のプロセスが使っているとき、起動が失敗する。
+
+### 未確認の項目
+
+- Windows の実機での動作（この節の作成時点では未確認です）。
+- Windows のファイアウォールの確認ダイアログが出るか（`127.0.0.1` への接続を想定）。
+- PowerShell 5.1 と 7 のどちらでも、送信の例が同じように動くか。
+- 行の長さの上限（4096 バイト）と受信のタイムアウト（60 秒）は設計上の案で、実機では測っていません。
