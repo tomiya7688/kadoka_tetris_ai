@@ -79,6 +79,7 @@ add_library(kadoka_tetris_runtime
     runtime/src/listen_options.cpp
     runtime/src/tcp_startup_plan.cpp
     runtime/src/versus_result_json.cpp
+    runtime/src/versus_response.cpp
     runtime/src/standard_cpu_loader.cpp
     runtime/src/jsonl_dispatch.cpp
     runtime/src/cpu_weights.cpp
@@ -292,6 +293,13 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_key_table_tests tests_cpp/human_versus_key_table_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_tcp_startup_plan_tests tests_cpp/tcp_startup_plan_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_versus_result_json_tests tests_cpp/versus_result_json_test.cpp kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_versus_response_tests tests_cpp/versus_response_test.cpp kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_tcp_startup_disabled_integration_tests tests_cpp/tcp_startup_disabled_integration_test.cpp kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_tcp_enable_switch_integration_tests tests_cpp/tcp_enable_switch_integration_test.cpp
+        kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)
+    kadoka_add_cpp_test(kadoka_tetris_tcp_multiline_integration_tests tests_cpp/tcp_multiline_integration_test.cpp
+        kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)
+    kadoka_add_cpp_test(kadoka_tetris_sdl_cpu_strength_default_tests tests_cpp/sdl_cpu_strength_default_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_listen_options_tests tests_cpp/listen_options_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_standard_cpu_loader_tests tests_cpp/standard_cpu_loader_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_tcp_socket_integration_tests tests_cpp/tcp_socket_integration_test.cpp
