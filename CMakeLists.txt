@@ -301,6 +301,8 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_versus_draw_response_integration_tests tests_cpp/versus_draw_response_integration_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_tcp_line_too_long_integration_tests tests_cpp/tcp_line_too_long_integration_test.cpp
         kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)
+    kadoka_add_cpp_test(kadoka_tetris_mirrored_versus_tests tests_cpp/mirrored_versus_test.cpp kadoka_tetris_runtime)
+    kadoka_add_cpp_test(kadoka_tetris_hud_values_draw_tests tests_cpp/hud_values_draw_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_tcp_startup_disabled_integration_tests tests_cpp/tcp_startup_disabled_integration_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_tcp_enable_switch_integration_tests tests_cpp/tcp_enable_switch_integration_test.cpp
         kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)

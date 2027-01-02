@@ -24,11 +24,19 @@ MANIFEST_REQUIRED_KEYS = (
 )
 
 # {
-#   責務: [MANIFEST_SCHEMA_VERSION: manifest の形式の版を表す]
-#   処理: [manifest の schema_version として書き出す値と、読込時に受け付ける値を兼ねる]
-#   フィールド: [整数 1 の固定値]
-#   副作用: [なし]
-#   補足: [内容ハッシュには含めない。版が変わっても内容が同じなら内容ハッシュは変わらない]
+#   "責務": {
+#     "MANIFEST_SCHEMA_VERSION": "manifest の形式の版を表す"
+#   },
+#   "処理": [
+#     "manifest の schema_version として書き出す値と、読込時に受け付ける値を兼ねる"
+#   ],
+#   "フィールド": {
+#     "MANIFEST_SCHEMA_VERSION": "整数 1 の固定値"
+#   },
+#   "副作用": {},
+#   "補足": [
+#     "内容ハッシュには含めない。版が変わっても内容が同じなら内容ハッシュは変わらない"
+#   ]
 # }
 MANIFEST_SCHEMA_VERSION = 1
 
@@ -40,75 +48,137 @@ REGISTRY_FORMAT_VERSION = 1
 
 
 # {
-#   責務: [DatasetError: Dataset Registry の失敗を表す基底例外]
-#   処理: [登録・解決で検出した失敗の共通の型を提供する]
-#   補足: [各失敗の種類は派生例外で区別する]
+#   "責務": {
+#     "DatasetError": "Dataset Registry の失敗を表す基底例外"
+#   },
+#   "処理": [
+#     "登録・解決で検出した失敗の共通の型を提供する"
+#   ],
+#   "フィールド": {},
+#   "補足": [
+#     "各失敗の種類は派生例外で区別する"
+#   ]
 # }
 class DatasetError(Exception):
     pass
 
 
 # {
-#   責務: [ManifestMissingError: manifest ファイルが無いことを表す]
-#   処理: [読み取り時に manifest のパスが存在しないと送出する]
-#   エラー: [manifest が無い場合に送出する]
+#   "責務": {
+#     "ManifestMissingError": "manifest ファイルが無いことを表す"
+#   },
+#   "処理": [
+#     "読み取り時に manifest のパスが存在しないと送出する"
+#   ],
+#   "フィールド": {},
+#   "エラー": {
+#     "ManifestMissingError": "manifest が無い場合に送出する"
+#   }
 # }
 class ManifestMissingError(DatasetError):
     pass
 
 
 # {
-#   責務: [ManifestValidationError: manifest の形式や必須項目の不備を表す]
-#   処理: [必須項目の欠落、不正なパス、浮動小数点の値などを検出する]
-#   エラー: [manifest が設計の規則に合わない場合に送出する]
+#   "責務": {
+#     "ManifestValidationError": "manifest の形式や必須項目の不備を表す"
+#   },
+#   "処理": [
+#     "必須項目の欠落、不正なパス、浮動小数点の値などを検出する"
+#   ],
+#   "フィールド": {},
+#   "エラー": {
+#     "ManifestValidationError": "manifest が設計の規則に合わない場合に送出する"
+#   }
 # }
 class ManifestValidationError(DatasetError):
     pass
 
 
 # {
-#   責務: [ManifestSchemaVersionError: manifest の schema_version が無い、または対応外であることを表す]
-#   処理: [版が無い場合と MANIFEST_SCHEMA_VERSION 以外の場合に送出する]
-#   エラー: [読込と書き出しの両方で、版が合わない manifest を拒否する]
-#   補足: [ValueError でもあるため、値の不正として捕まえる呼び出し元にも対応する]
+#   "責務": {
+#     "ManifestSchemaVersionError": "manifest の schema_version が無い、または対応外であることを表す"
+#   },
+#   "処理": [
+#     "版が無い場合と MANIFEST_SCHEMA_VERSION 以外の場合に送出する"
+#   ],
+#   "フィールド": {},
+#   "エラー": {
+#     "ManifestSchemaVersionError": "読込と書き出しの両方で、版が合わない manifest を拒否する"
+#   },
+#   "補足": [
+#     "ValueError でもあるため、値の不正として捕まえる呼び出し元にも対応する"
+#   ]
 # }
 class ManifestSchemaVersionError(ManifestValidationError, ValueError):
     pass
 
 
 # {
-#   責務: [UnknownDatasetError: Registry に無い Dataset ID を表す]
-#   処理: [解決時に ID を引けなかったことを示す]
-#   エラー: [Registry に ID が無い、または Registry が無い場合に送出する]
+#   "責務": {
+#     "UnknownDatasetError": "Registry に無い Dataset ID を表す"
+#   },
+#   "処理": [
+#     "解決時に ID を引けなかったことを示す"
+#   ],
+#   "フィールド": {},
+#   "エラー": {
+#     "UnknownDatasetError": "Registry に ID が無い、または Registry が無い場合に送出する"
+#   }
 # }
 class UnknownDatasetError(DatasetError):
     pass
 
 
 # {
-#   責務: [DatasetIntegrityError: ファイルや内容ハッシュの不一致を表す]
-#   処理: [欠損ファイル、SHA-256 不一致、内容ハッシュ不一致を検出する]
-#   エラー: [改ざんや欠損を検出した場合に送出する]
+#   "責務": {
+#     "DatasetIntegrityError": "ファイルや内容ハッシュの不一致を表す"
+#   },
+#   "処理": [
+#     "欠損ファイル、SHA-256 不一致、内容ハッシュ不一致を検出する"
+#   ],
+#   "フィールド": {},
+#   "エラー": {
+#     "DatasetIntegrityError": "改ざんや欠損を検出した場合に送出する"
+#   }
 # }
 class DatasetIntegrityError(DatasetError):
     pass
 
 
 # {
-#   責務: [DatasetConflictError: 同じ ID で内容の違う登録を表す]
-#   処理: [既存の登録と内容ハッシュが違う場合に送出し、上書きしない]
-#   エラー: [同じ Dataset ID で内容ハッシュが異なる場合に送出する]
+#   "責務": {
+#     "DatasetConflictError": "同じ ID で内容の違う登録を表す"
+#   },
+#   "処理": [
+#     "既存の登録と内容ハッシュが違う場合に送出し、上書きしない"
+#   ],
+#   "フィールド": {},
+#   "エラー": {
+#     "DatasetConflictError": "同じ Dataset ID で内容ハッシュが異なる場合に送出する"
+#   }
 # }
 class DatasetConflictError(DatasetError):
     pass
 
 
 # {
-#   責務: [DatasetResolution: 解決に成功した Dataset の内容を保持する]
-#   フィールド: [{"dataset_id": "Dataset ID", "content_hash": "検証済みの内容ハッシュ", "manifest": "読み込んだ manifest", "root": "個別ファイルの基準ディレクトリ"}]
-#   処理: [解決が成功した後に、呼び出し元へ検証済みの情報を渡す]
-#   副作用: [なし]
-#   補足: [この値を作るのは resolve_dataset だけとする]
+#   "責務": {
+#     "DatasetResolution": "解決に成功した Dataset の内容を保持する"
+#   },
+#   "処理": [
+#     "解決が成功した後に、呼び出し元へ検証済みの情報を渡す"
+#   ],
+#   "フィールド": {
+#     "dataset_id": "Dataset ID",
+#     "content_hash": "検証済みの内容ハッシュ",
+#     "manifest": "読み込んだ manifest",
+#     "root": "個別ファイルの基準ディレクトリ"
+#   },
+#   "副作用": {},
+#   "補足": [
+#     "この値を作るのは resolve_dataset だけとする"
+#   ]
 # }
 class DatasetResolution:
     def __init__(
@@ -126,13 +196,28 @@ class DatasetResolution:
 
 
 # {
-#   責務: [sha256_file: ファイルの SHA-256 とバイト数を計算する]
-#   処理: [ファイルを一定サイズずつ読み、ハッシュとサイズを更新する]
-#   引数: [{"path": "読み取るファイルのパス"}]
-#   戻り値: [{"sha256": "小文字16進数の SHA-256", "bytes": "バイト数の整数"} の dict]
-#   副作用: [ファイルを読み取るだけで、変更はしない]
-#   エラー: [ファイルが無い場合は OSError を送出する]
-#   補足: [大容量ファイルでもメモリを使い切らないよう分割して読む]
+#   "責務": {
+#     "sha256_file": "ファイルの SHA-256 とバイト数を計算する"
+#   },
+#   "処理": [
+#     "ファイルを一定サイズずつ読む",
+#     "ハッシュとサイズを更新する"
+#   ],
+#   "引数": {
+#     "path": "読み取るファイルのパス"
+#   },
+#   "戻り値": {
+#     "sha256/bytes": "小文字16進数の SHA-256 と バイト数の整数を持つ dict"
+#   },
+#   "副作用": {
+#     "path のファイル": "読み取るだけで、変更はしない"
+#   },
+#   "エラー": {
+#     "OSError": "ファイルが無い場合に送出する"
+#   },
+#   "補足": [
+#     "大容量ファイルでもメモリを使い切らないよう分割して読む"
+#   ]
 # }
 def sha256_file(path: Path) -> dict[str, Any]:
     digest = hashlib.sha256()
@@ -148,13 +233,25 @@ def sha256_file(path: Path) -> dict[str, Any]:
 
 
 # {
-#   責務: [canonical_json_bytes: 同じ値から必ず同じバイト列を作る]
-#   処理: [キーを昇順、空白なし、UTF-8 の JSON にエンコードする]
-#   引数: [{"value": "JSON 化する値（dict・list・str・int・bool・None のみ）"}]
-#   戻り値: [正規化 JSON の UTF-8 バイト列]
-#   副作用: [なし]
-#   エラー: [浮動小数点など JSON 化の規則外の値は ValueError または TypeError になる]
-#   補足: [内容ハッシュと Recipe ハッシュの共通の正規化に使う]
+#   "責務": {
+#     "canonical_json_bytes": "同じ値から必ず同じバイト列を作る"
+#   },
+#   "処理": [
+#     "キーを昇順、空白なし、UTF-8 の JSON にエンコードする"
+#   ],
+#   "引数": {
+#     "value": "JSON 化する値（dict・list・str・int・bool・None のみ）"
+#   },
+#   "戻り値": {
+#     "bytes": "正規化 JSON の UTF-8 バイト列"
+#   },
+#   "副作用": {},
+#   "エラー": {
+#     "ValueError / TypeError": "浮動小数点など JSON 化の規則外の値の場合に送出する"
+#   },
+#   "補足": [
+#     "内容ハッシュと Recipe ハッシュの共通の正規化に使う"
+#   ]
 # }
 def canonical_json_bytes(value: Any) -> bytes:
     text = json.dumps(
@@ -168,13 +265,27 @@ def canonical_json_bytes(value: Any) -> bytes:
 
 
 # {
-#   責務: [content_hash: Dataset の内容を表す内容ハッシュを求める]
-#   処理: [ファイル一覧を相対パス昇順に並べ、必須項目（dataset_id と files を除く）と合わせて正規化 JSON の SHA-256 を求める]
-#   引数: [{"manifest": "検証済みの manifest の dict"}]
-#   戻り値: [小文字16進数の SHA-256 文字列]
-#   副作用: [なし]
-#   エラー: [manifest の files が不正な場合は ManifestValidationError を送出する]
-#   補足: [登録時刻や登録者は含めない。dataset_id は ID と内容を分けるため含めない]
+#   "責務": {
+#     "content_hash": "Dataset の内容を表す内容ハッシュを求める"
+#   },
+#   "処理": [
+#     "ファイル一覧を相対パス昇順に並べる",
+#     "必須項目（dataset_id と files を除く）と合わせて正規化 JSON にする",
+#     "正規化 JSON の SHA-256 を求める"
+#   ],
+#   "引数": {
+#     "manifest": "検証済みの manifest の dict"
+#   },
+#   "戻り値": {
+#     "content_hash": "小文字16進数の SHA-256 文字列"
+#   },
+#   "副作用": {},
+#   "エラー": {
+#     "ManifestValidationError": "manifest の files が不正な場合に送出する"
+#   },
+#   "補足": [
+#     "登録時刻や登録者は含めない。dataset_id は ID と内容を分けるため含めない"
+#   ]
 # }
 def content_hash(manifest: dict[str, Any]) -> str:
     files = _normalized_file_entries(manifest.get("files"))
@@ -189,13 +300,30 @@ def content_hash(manifest: dict[str, Any]) -> str:
 
 
 # {
-#   責務: [read_manifest: manifest を読み、形式を検査して返す]
-#   処理: [JSON を読む、必須項目とファイル一覧と数値の型を検査する]
-#   引数: [{"manifest_path": "manifest ファイルのパス"}]
-#   戻り値: [検査済みの manifest の dict]
-#   副作用: [ファイルを読み取るだけで、変更はしない]
-#   エラー: [ファイルが無い場合は ManifestMissingError、形式不正は ManifestValidationError を送出する。版が無い・対応外は ManifestSchemaVersionError（ValueError でもある）]
-#   補足: [個別ファイルの実在確認は行わない。それは登録と解決の役目]
+#   "責務": {
+#     "read_manifest": "manifest を読み、形式を検査して返す"
+#   },
+#   "処理": [
+#     "JSON を読む",
+#     "必須項目とファイル一覧と数値の型を検査する"
+#   ],
+#   "引数": {
+#     "manifest_path": "manifest ファイルのパス"
+#   },
+#   "戻り値": {
+#     "manifest": "検査済みの manifest の dict"
+#   },
+#   "副作用": {
+#     "manifest_path のファイル": "読み取るだけで、変更はしない"
+#   },
+#   "エラー": {
+#     "ManifestMissingError": "ファイルが無い場合に送出する",
+#     "ManifestValidationError": "形式不正の場合に送出する",
+#     "ManifestSchemaVersionError": "版が無い・対応外の場合に送出する（ValueError でもある）"
+#   },
+#   "補足": [
+#     "個別ファイルの実在確認は行わない。それは登録と解決の役目"
+#   ]
 # }
 def read_manifest(manifest_path: Path) -> dict[str, Any]:
     if not manifest_path.is_file():
@@ -211,13 +339,27 @@ def read_manifest(manifest_path: Path) -> dict[str, Any]:
 
 
 # {
-#   責務: [write_manifest: 検査済みの manifest を正規化 JSON として書き出す]
-#   処理: [形式を検査し、キー昇順で整形して UTF-8 で保存する]
-#   引数: [{"manifest_path": "書き出し先のパス"}, {"manifest": "書き出す manifest の dict"}]
-#   戻り値: [なし]
-#   副作用: [manifest_path のファイルを作成または上書きする]
-#   エラー: [形式不正は ManifestValidationError を送出し、ファイルは書かない]
-#   補足: [files の sha256 と bytes は build_file_entries で作ったものを渡す]
+#   "責務": {
+#     "write_manifest": "検査済みの manifest を正規化 JSON として書き出す"
+#   },
+#   "処理": [
+#     "形式を検査する",
+#     "キー昇順で整形して UTF-8 で保存する"
+#   ],
+#   "引数": {
+#     "manifest_path": "書き出し先のパス",
+#     "manifest": "書き出す manifest の dict"
+#   },
+#   "戻り値": [],
+#   "副作用": {
+#     "manifest_path のファイル": "作成または上書きする"
+#   },
+#   "エラー": {
+#     "ManifestValidationError": "形式不正の場合に送出し、ファイルは書かない（版の不一致は ManifestSchemaVersionError）"
+#   },
+#   "補足": [
+#     "files の sha256 と bytes は build_file_entries で作ったものを渡す"
+#   ]
 # }
 def write_manifest(manifest_path: Path, manifest: dict[str, Any]) -> None:
     _validate_manifest(manifest)
@@ -227,13 +369,30 @@ def write_manifest(manifest_path: Path, manifest: dict[str, Any]) -> None:
 
 
 # {
-#   責務: [build_file_entries: 基準ディレクトリ内のファイルから files 項目を作る]
-#   処理: [相対パスごとに SHA-256 とバイト数を計算し、パス順に並べる]
-#   引数: [{"root": "個別ファイルの基準ディレクトリ"}, {"relative_paths": "基準ディレクトリからの相対パスの一覧"}]
-#   戻り値: [path・sha256・bytes を持つ dict の一覧（パス昇順）]
-#   副作用: [ファイルを読み取るだけで、変更はしない]
-#   エラー: [ファイルが無い場合は DatasetIntegrityError、パスが不正なら ManifestValidationError を送出する]
-#   補足: [manifest の作成補助。生成物の場所は呼び出し元が決める]
+#   "責務": {
+#     "build_file_entries": "基準ディレクトリ内のファイルから files 項目を作る"
+#   },
+#   "処理": [
+#     "相対パスごとに SHA-256 とバイト数を計算する",
+#     "パス順に並べる"
+#   ],
+#   "引数": {
+#     "root": "個別ファイルの基準ディレクトリ",
+#     "relative_paths": "基準ディレクトリからの相対パスの一覧"
+#   },
+#   "戻り値": {
+#     "entries": "path・sha256・bytes を持つ dict の一覧（パス昇順）"
+#   },
+#   "副作用": {
+#     "root のファイル": "読み取るだけで、変更はしない"
+#   },
+#   "エラー": {
+#     "DatasetIntegrityError": "ファイルが無い場合に送出する",
+#     "ManifestValidationError": "パスが不正な場合に送出する"
+#   },
+#   "補足": [
+#     "manifest の作成補助。生成物の場所は呼び出し元が決める"
+#   ]
 # }
 def build_file_entries(root: Path, relative_paths: list[str]) -> list[dict[str, Any]]:
     entries = []
@@ -250,13 +409,34 @@ def build_file_entries(root: Path, relative_paths: list[str]) -> list[dict[str, 
 
 
 # {
-#   責務: [register_dataset: manifest と個別ファイルを Registry に登録する]
-#   処理: [manifest を検査し、各ファイルの SHA-256 を照合し、内容ハッシュを求めて Registry に追記する]
-#   引数: [{"registry_path": "Registry ファイルのパス"}, {"manifest_path": "登録する manifest のパス"}]
-#   戻り値: [{"dataset_id": "登録された ID", "content_hash": "内容ハッシュ", "manifest": "Registry からの manifest の相対パス"}]
-#   副作用: [同じ ID が無い場合に Registry ファイルへ追記して保存する]
-#   エラー: [ファイル欠損・ハッシュ不一致は DatasetIntegrityError、同じ ID で内容が違う場合は DatasetConflictError を送出する]
-#   補足: [同じ ID で同じ内容ハッシュなら何も変えず既存の登録を返す（冪等）]
+#   "責務": {
+#     "register_dataset": "manifest と個別ファイルを Registry に登録する"
+#   },
+#   "処理": [
+#     "manifest を検査する",
+#     "各ファイルの SHA-256 を照合する",
+#     "内容ハッシュを求める",
+#     "同じ ID が無ければ Registry に追記して保存する"
+#   ],
+#   "引数": {
+#     "registry_path": "Registry ファイルのパス",
+#     "manifest_path": "登録する manifest のパス"
+#   },
+#   "戻り値": {
+#     "dataset_id": "登録された ID",
+#     "content_hash": "内容ハッシュ",
+#     "manifest": "Registry からの manifest の相対パス"
+#   },
+#   "副作用": {
+#     "registry_path のファイル": "同じ ID が無い場合に追記して保存する"
+#   },
+#   "エラー": {
+#     "DatasetIntegrityError": "ファイル欠損・ハッシュ不一致の場合に送出する",
+#     "DatasetConflictError": "同じ ID で内容が違う場合に送出する"
+#   },
+#   "補足": [
+#     "同じ ID で同じ内容ハッシュなら何も変えず既存の登録を返す（冪等）"
+#   ]
 # }
 def register_dataset(registry_path: Path, manifest_path: Path) -> dict[str, Any]:
     manifest = read_manifest(manifest_path)
@@ -286,13 +466,33 @@ def register_dataset(registry_path: Path, manifest_path: Path) -> dict[str, Any]
 
 
 # {
-#   責務: [resolve_dataset: Registry の Dataset を再検証して解決する]
-#   処理: [ID を引き、manifest を読み、各ファイルの SHA-256 を再計算し、内容ハッシュを照合する]
-#   引数: [{"registry_path": "Registry ファイルのパス"}, {"dataset_id": "解決する Dataset ID"}]
-#   戻り値: [検証済みの DatasetResolution]
-#   副作用: [ファイルを読み取るだけで、Registry は変更しない]
-#   エラー: [未知の ID は UnknownDatasetError、manifest 欠損は ManifestMissingError、改ざんや欠損は DatasetIntegrityError を送出する]
-#   補足: [1つでも失敗したら結果を返さない。代替データで続行しない]
+#   "責務": {
+#     "resolve_dataset": "Registry の Dataset を再検証して解決する"
+#   },
+#   "処理": [
+#     "ID を引く",
+#     "manifest を読む",
+#     "各ファイルの SHA-256 を再計算する",
+#     "内容ハッシュを照合する"
+#   ],
+#   "引数": {
+#     "registry_path": "Registry ファイルのパス",
+#     "dataset_id": "解決する Dataset ID"
+#   },
+#   "戻り値": {
+#     "resolution": "検証済みの DatasetResolution"
+#   },
+#   "副作用": {
+#     "registry_path のファイル": "読み取るだけで、Registry は変更しない"
+#   },
+#   "エラー": {
+#     "UnknownDatasetError": "未知の ID の場合に送出する",
+#     "ManifestMissingError": "manifest 欠損の場合に送出する",
+#     "DatasetIntegrityError": "改ざんや欠損の場合に送出する"
+#   },
+#   "補足": [
+#     "1つでも失敗したら結果を返さない。代替データで続行しない"
+#   ]
 # }
 def resolve_dataset(registry_path: Path, dataset_id: str) -> DatasetResolution:
     registry = load_registry(registry_path)
@@ -315,13 +515,27 @@ def resolve_dataset(registry_path: Path, dataset_id: str) -> DatasetResolution:
 
 
 # {
-#   責務: [verify_files: 記録された files の SHA-256 とバイト数を実ファイルと照合する]
-#   処理: [各エントリについて欠損を確かめ、SHA-256 とバイト数を再計算して比べる]
-#   引数: [{"root": "個別ファイルの基準ディレクトリ"}, {"files": "照合する files の一覧"}]
-#   戻り値: [なし]
-#   副作用: [ファイルを読み取るだけで、変更はしない]
-#   エラー: [欠損や不一致は DatasetIntegrityError を送出し、どのファイルが違うかをメッセージに含める]
-#   補足: [最初の不一致で止める。全件の結果は返さない]
+#   "責務": {
+#     "verify_files": "記録された files の SHA-256 とバイト数を実ファイルと照合する"
+#   },
+#   "処理": [
+#     "各エントリについて欠損を確かめる",
+#     "SHA-256 とバイト数を再計算して比べる"
+#   ],
+#   "引数": {
+#     "root": "個別ファイルの基準ディレクトリ",
+#     "files": "照合する files の一覧"
+#   },
+#   "戻り値": [],
+#   "副作用": {
+#     "root のファイル": "読み取るだけで、変更はしない"
+#   },
+#   "エラー": {
+#     "DatasetIntegrityError": "欠損や不一致の場合に送出し、どのファイルが違うかをメッセージに含める"
+#   },
+#   "補足": [
+#     "最初の不一致で止める。全件の結果は返さない"
+#   ]
 # }
 def verify_files(root: Path, files: list[dict[str, Any]]) -> None:
     for entry in files:
@@ -337,13 +551,28 @@ def verify_files(root: Path, files: list[dict[str, Any]]) -> None:
 
 
 # {
-#   責務: [load_registry: Registry を読み込み、無ければ空の Registry を返す]
-#   処理: [ファイルが無ければ空の構造を作り、あれば JSON を読んで datasets の存在を確かめる]
-#   引数: [{"registry_path": "Registry ファイルのパス"}]
-#   戻り値: [version と datasets を持つ Registry の dict]
-#   副作用: [ファイルを読み取るだけで、作成はしない]
-#   エラー: [JSON が不正な場合は ManifestValidationError を送出する]
-#   補足: [形式は単一 JSON とする。設計書の未解決事項を参照]
+#   "責務": {
+#     "load_registry": "Registry を読み込み、無ければ空の Registry を返す"
+#   },
+#   "処理": [
+#     "ファイルが無ければ空の構造を作る",
+#     "あれば JSON を読んで datasets の存在を確かめる"
+#   ],
+#   "引数": {
+#     "registry_path": "Registry ファイルのパス"
+#   },
+#   "戻り値": {
+#     "registry": "version と datasets を持つ Registry の dict"
+#   },
+#   "副作用": {
+#     "registry_path のファイル": "読み取るだけで、作成はしない"
+#   },
+#   "エラー": {
+#     "ManifestValidationError": "JSON が不正な場合や datasets が無い場合に送出する"
+#   },
+#   "補足": [
+#     "形式は単一 JSON とする。設計書の未解決事項を参照"
+#   ]
 # }
 def load_registry(registry_path: Path) -> dict[str, Any]:
     if not registry_path.is_file():
@@ -360,13 +589,27 @@ def load_registry(registry_path: Path) -> dict[str, Any]:
 
 
 # {
-#   責務: [_save_registry: Registry を一時ファイル経由で安全に保存する]
-#   処理: [同じディレクトリに一時ファイルを書き、置き換えて元のファイルを差し替える]
-#   引数: [{"registry_path": "保存先のパス"}, {"registry": "保存する Registry の dict"}]
-#   戻り値: [なし]
-#   副作用: [registry_path のファイルを置き換える]
-#   エラー: [書き込みに失敗した場合は OSError を送出し、元のファイルは残す]
-#   補足: [途中で壊れた Registry を残さないため一時ファイルを使う]
+#   "責務": {
+#     "_save_registry": "Registry を一時ファイル経由で安全に保存する"
+#   },
+#   "処理": [
+#     "同じディレクトリに一時ファイルを書く",
+#     "一時ファイルで元のファイルを置き換える"
+#   ],
+#   "引数": {
+#     "registry_path": "保存先のパス",
+#     "registry": "保存する Registry の dict"
+#   },
+#   "戻り値": [],
+#   "副作用": {
+#     "registry_path のファイル": "置き換えて差し替える"
+#   },
+#   "エラー": {
+#     "OSError": "書き込みに失敗した場合に送出し、元のファイルは残す"
+#   },
+#   "補足": [
+#     "途中で壊れた Registry を残さないため一時ファイルを使う"
+#   ]
 # }
 def _save_registry(registry_path: Path, registry: dict[str, Any]) -> None:
     registry_path.parent.mkdir(parents=True, exist_ok=True)
@@ -377,13 +620,27 @@ def _save_registry(registry_path: Path, registry: dict[str, Any]) -> None:
 
 
 # {
-#   責務: [_relative_to_registry: manifest の場所を Registry の場所からの相対パスにする]
-#   処理: [両方を絶対パスにし、Registry のディレクトリ配下かを確かめて相対化する]
-#   引数: [{"registry_path": "Registry ファイルのパス"}, {"manifest_path": "manifest のパス"}]
-#   戻り値: [Registry のディレクトリからの / 区切りの相対パス文字列]
-#   副作用: [なし]
-#   エラー: [Registry のディレクトリの外にある場合は DatasetError を送出する]
-#   補足: [外部パスを登録すると環境ごとに解決できなくなるため禁止する]
+#   "責務": {
+#     "_relative_to_registry": "manifest の場所を Registry の場所からの相対パスにする"
+#   },
+#   "処理": [
+#     "両方を絶対パスにする",
+#     "Registry のディレクトリ配下かを確かめて相対化する"
+#   ],
+#   "引数": {
+#     "registry_path": "Registry ファイルのパス",
+#     "manifest_path": "manifest のパス"
+#   },
+#   "戻り値": {
+#     "relative_path": "Registry のディレクトリからの / 区切りの相対パス文字列"
+#   },
+#   "副作用": {},
+#   "エラー": {
+#     "DatasetError": "Registry のディレクトリの外にある場合に送出する"
+#   },
+#   "補足": [
+#     "外部パスを登録すると環境ごとに解決できなくなるため禁止する"
+#   ]
 # }
 def _relative_to_registry(registry_path: Path, manifest_path: Path) -> str:
     base = registry_path.resolve().parent
@@ -397,13 +654,26 @@ def _relative_to_registry(registry_path: Path, manifest_path: Path) -> str:
 
 
 # {
-#   責務: [_check_relative_path: パスが安全な相対パスかを確かめる]
-#   処理: [空・絶対パス・.. を含むパスを拒否し、/ 区切りの文字列を返す]
-#   引数: [{"path": "検査するパス（文字列）"}]
-#   戻り値: [検査を通った / 区切りの相対パス文字列]
-#   副作用: [なし]
-#   エラー: [安全でないパスは ManifestValidationError を送出する]
-#   補足: [manifest の files と Registry の manifest 位置の両方で使う]
+#   "責務": {
+#     "_check_relative_path": "パスが安全な相対パスかを確かめる"
+#   },
+#   "処理": [
+#     "空・絶対パス・.. を含むパスを拒否する",
+#     "/ 区切りの文字列を返す"
+#   ],
+#   "引数": {
+#     "path": "検査するパス（文字列）"
+#   },
+#   "戻り値": {
+#     "path": "検査を通った / 区切りの相対パス文字列"
+#   },
+#   "副作用": {},
+#   "エラー": {
+#     "ManifestValidationError": "安全でないパスの場合に送出する"
+#   },
+#   "補足": [
+#     "manifest の files と Registry の manifest 位置の両方で使う"
+#   ]
 # }
 def _check_relative_path(path: str) -> str:
     if not isinstance(path, str) or path == "":
@@ -417,13 +687,27 @@ def _check_relative_path(path: str) -> str:
 
 
 # {
-#   責務: [_normalized_file_entries: files 一覧を検査し、パス昇順の正規形にする]
-#   処理: [各エントリの型と値を検査し、重複パスを拒否し、パス順に並べる]
-#   引数: [{"files": "検査する files の一覧"}]
-#   戻り値: [path・sha256・bytes だけを持つ dict の一覧（パス昇順）]
-#   副作用: [なし]
-#   エラー: [形式不正や重複は ManifestValidationError を送出する]
-#   補足: [sha256 は小文字16進数64桁、bytes は 0 以上の整数に限る]
+#   "責務": {
+#     "_normalized_file_entries": "files 一覧を検査し、パス昇順の正規形にする"
+#   },
+#   "処理": [
+#     "各エントリの型と値を検査する",
+#     "重複パスを拒否する",
+#     "パス順に並べる"
+#   ],
+#   "引数": {
+#     "files": "検査する files の一覧"
+#   },
+#   "戻り値": {
+#     "entries": "path・sha256・bytes だけを持つ dict の一覧（パス昇順）"
+#   },
+#   "副作用": {},
+#   "エラー": {
+#     "ManifestValidationError": "形式不正や重複の場合に送出する"
+#   },
+#   "補足": [
+#     "sha256 は小文字16進数64桁、bytes は 0 以上の整数に限る"
+#   ]
 # }
 def _normalized_file_entries(files: Any) -> list[dict[str, Any]]:
     if not isinstance(files, list) or not files:
@@ -453,13 +737,27 @@ def _normalized_file_entries(files: Any) -> list[dict[str, Any]]:
 
 
 # {
-#   責務: [_validate_manifest: manifest の必須項目と値の型を検査する]
-#   処理: [schema_version を確かめ、必須キーの欠落を確かめ、files を検査し、浮動小数点を含まないことを確かめる]
-#   引数: [{"manifest": "検査する manifest"}]
-#   戻り値: [なし]
-#   副作用: [なし]
-#   エラー: [版が無い・対応外なら ManifestSchemaVersionError、その他の不備は ManifestValidationError を送出する]
-#   補足: [内容ハッシュを安定させるため、浮動小数点の値は JSON に入れない]
+#   "責務": {
+#     "_validate_manifest": "manifest の必須項目と値の型を検査する"
+#   },
+#   "処理": [
+#     "schema_version を確かめる",
+#     "必須キーの欠落を確かめる",
+#     "files を検査する",
+#     "浮動小数点を含まないことを確かめる"
+#   ],
+#   "引数": {
+#     "manifest": "検査する manifest"
+#   },
+#   "戻り値": [],
+#   "副作用": {},
+#   "エラー": {
+#     "ManifestSchemaVersionError": "版が無い・対応外の場合に送出する",
+#     "ManifestValidationError": "その他の不備の場合に送出する"
+#   },
+#   "補足": [
+#     "内容ハッシュを安定させるため、浮動小数点の値は JSON に入れない"
+#   ]
 # }
 def _validate_manifest(manifest: Any) -> None:
     if not isinstance(manifest, dict):
@@ -486,13 +784,24 @@ def _validate_manifest(manifest: Any) -> None:
 
 
 # {
-#   責務: [_reject_floats: 値の中に浮動小数点が無いことを確かめる]
-#   処理: [dict と list を再帰的にたどり、float が見つかれば失敗させる]
-#   引数: [{"value": "検査する値"}]
-#   戻り値: [なし]
-#   副作用: [なし]
-#   エラー: [float が見つかった場合は ManifestValidationError を送出する]
-#   補足: [数値は整数だけにする、という設計書の規則を守るため]
+#   "責務": {
+#     "_reject_floats": "値の中に浮動小数点が無いことを確かめる"
+#   },
+#   "処理": [
+#     "dict と list を再帰的にたどる",
+#     "float が見つかれば失敗させる"
+#   ],
+#   "引数": {
+#     "value": "検査する値"
+#   },
+#   "戻り値": [],
+#   "副作用": {},
+#   "エラー": {
+#     "ManifestValidationError": "float が見つかった場合に送出する"
+#   },
+#   "補足": [
+#     "数値は整数だけにする、という設計書の規則を守るため"
+#   ]
 # }
 def _reject_floats(value: Any) -> None:
     if isinstance(value, float):

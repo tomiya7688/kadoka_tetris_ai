@@ -98,10 +98,31 @@
 | R36 | 攻守の切替（閾値 4 つ、モードの重み） | `src/tetris/cpu/versus_standard_cpu_strategy.py` | `core/include/kadoka/tetris/versus_mode.hpp`（`select_versus_mode`、`mode_weights`） | 部分 | 純関数は実装済み。対戦の CPU への接続は未確認 |
 | R37 | CPU の制御入口（観測から決定、操作列） | `src/tetris/cpu/visible_cpu_controller.py`、`visible_versus_cpu_controller.py` | `core/include/kadoka/tetris/cpu_controller.hpp`（`decide_cpu`、`decide_cpu_with_hold`）、`runtime/include/kadoka/tetris/runtime/cpu_action_runner.hpp` | 部分 | 1 手の決定は実装済み。SDL 版は作業ツリーに未コミットの `--cpu` 経路（`app/view/cpu_autoplay.cpp`）があり、コミット後に確認が必要。旧版との操作列の一致は未確認 |
 | R38 | CPU の操作列、行動間隔、冷却 | `src/tetris/cpu/standard_cpu_strategy.py` | `runtime/src/cpu_action_runner.cpp`（`placement_to_actions`）、`core/include/kadoka/tetris/search_profile.hpp` | 部分 | 行動間隔は実装済み。冷却（cooldown）と旧版の操作列の一致は未確認。回転は時計回りのみ |
-| R39 | CPU の Hold 判断 | 未確認（`src/tetris/ai/monte_carlo_planner.py` に Hold 候補があるが、CPU 本体の対応は未確認） | `cpu_controller.hpp`（`decide_cpu_with_hold`） | 部分 | 判断の仕様は [CPU_Hold判断.md](CPU_Hold判断.md)（提案）。ベンチマーク実行部は Hold を扱わない（`benchmark_runner.cpp` が例外を投げる） |
+| R39 | CPU の Hold 判断 | `src/tetris/ai/monte_carlo_planner.py`（`MonteCarloPlanner.choose`）、`src/tetris/cpu/visible_placement_planner.py`（`_root_options`、`choose`）。対応と差分は下の「R39 の対応表」 | `cpu_controller.hpp`（`decide_cpu_with_hold`） | 部分 | 判断の仕様は [CPU_Hold判断.md](CPU_Hold判断.md)（提案）。ベンチマーク実行部は Hold を扱わない（`benchmark_runner.cpp` が例外を投げる） |
 | R40 | 標準 CPU の設定（重み、強さ、JSON 読込） | `src/tetris/cpu/standard_cpu_config.py`、`standard_cpu_profile.py` | `runtime/include/kadoka/tetris/runtime/cpu_config.hpp`、`cpu_weights.hpp`、`core/include/kadoka/tetris/search_profile.hpp` | 完了 | 探索の深さは easy 1 手、normal 2 手、hard 3 手 |
 | R41 | AI 実験の評価と計画（heuristic、kadoka 評価、preference、planner） | `src/tetris/ai/heuristic.py`、`kadoka_evaluator.py`、`kadoka_preference.py`、`planner.py` | 無し | 未確認 | 移植の要否は未確認。研究用として Python に残す可能性がある |
 | R42 | モンテカルロ探索 | `src/tetris/ai/monte_carlo_planner.py` | 無し | 部分 | 仕様は [モンテカルロ探索.md](モンテカルロ探索.md)（提案） |
+
+#### R39 の対応表
+
+旧版の Hold 候補（`MonteCarloPlanner.choose` と `VisiblePlacementPlanner` の `_root_options`、`choose`）と、C++ の `decide_cpu_with_hold`（`core/src/cpu_controller.cpp`）を同じ入力で比べた結果です。「差分なし」は候補の作り方と比較の規則が一致することを示し、「未確認」は読んだだけでは一致を判断できない項目を示します。C++ の `decide_cpu`（6 引数、7 引数）は `HoldContext{}` で `decide_cpu_with_hold` へ委譲するため、Hold は選ばれません。
+
+| 項目 | 旧版（Python） | C++ 版 | 差分 |
+|---|---|---|---|
+| Hold 候補の生成 | `_root_options`。保有ありは保有のミノ、保有なしは `next[0]` を使い、保有ありは全 NEXT を、保有なしは `next[1:]` を先読みにする | `decide_cpu_with_hold`。保有ありは `held`、保有なしは `next.front()` を使い、先読みは同じ範囲にする | 差分なし |
+| 現在と入れ替え後の比較 | 現在のミノを先に評価し、入れ替え後は `score > best` の時だけ採用する（同点は現在） | `swapped_placement->score > decision.placement->score` の時だけ `hold` を真にする（同点は現在） | 差分なし |
+| 評価の方法 | 即時評価に、乱数ロールアウトの平均を割引 0.5 で加える（ロールアウト 8 回を既定とする） | `choose_placement` の探索の深さに応じた先読み評価 | 差分あり（評価の方法が違う。旧版はモンテカルロ、C++ は探索の深さによる先読み） |
+| 攻守モードの重み | 無し。`VisibleBoardEvaluator` の固定の評価を使う | `select_versus_mode` と `scale_board_weights` で決めた重みを、現在と入れ替え後の両方に使う | 差分あり（C++ だけ攻守モードの重みを使う。旧版は攻守モードを持たない） |
+| ホールド可否 | 判定しない。保有が空でも `next[0]` の Hold 候補を常に作る | `HoldContext.can_hold` が偽なら Hold しない | 差分あり（旧版は可否を判定しない） |
+| 強さによる抑止 | 無し（強さの段階を持たない） | `CpuStrength::Easy` では Hold しない（保守的な既定） | 差分あり（旧版は強さに関係なく Hold 候補を使う） |
+| 現在のミノに配置が無い時 | 現在の候補が無くても、Hold 候補に配置があれば選ぶ | 現在の配置が無ければ Hold しない | 差分あり（旧版は Hold 候補を選べる。C++ は選ばない） |
+| 置ける候補が無い時 | `ValueError('no legal visible placement')` を送出する | 空の `placement` を返し、例外を送出しない | 差分あり（例外の有無が違う） |
+| 入力の欠落 | `current_piece` が None なら `ValueError('current piece is not visible')` | 現在のミノは引数として必須で、欠落の概念が無い | 差分あり（旧版は観測の欠落を例外にする） |
+| 乱数 | `random.Random(seed)` を使い、同じ seed で再現する | 乱数を使わない純関数 | 差分あり（旧版は seed 付きの乱数を使う） |
+| 決定の表現 | Hold の時は操作列の先頭に `'hold'` を付け、`used_hold` を真にする | `CpuDecision.hold` を真にし、`placement` は入れ替え後のミノの配置にする | 差分あり（表現が違う。操作列への変換は R38 の `placement_to_actions` 側で未確認） |
+| 先読みの長さ | 可視の NEXT を最大 3 手（`max_visible_future`）まで使う | 探索の深さの先読みに使う。使う長さは未確認 | 未確認 |
+
+差分の件数は、差分あり 9 件、差分なし 2 件、未確認 1 件です。
 
 ### 入力・描画・設定
 
@@ -124,7 +145,7 @@
 | R52 | 1 ゲームの実行と指標（CPU 同士） | `src/tetris/benchmark/standard_cpu_benchmark.py`、`result.py`、`board_metrics.py` | `runtime/include/kadoka/tetris/runtime/benchmark_runner.hpp`、`runtime/src/benchmark_runner.cpp`、`core/include/kadoka/tetris/benchmark_metrics.hpp`、`app/benchmark/main_benchmark.cpp` | 部分 | Hold、妨害、相手の状況は未対応。未計測の項目は 0 として出力される |
 | R53 | CPU の強さ比較（全強さ）と重みの sweep | `src/tetris/benchmark/standard_cpu_comparison.py`、`standard_cpu_weight_sweep.py` | 無し（CLI は `--strength` の単独実行） | 未着手 | |
 | R54 | 対戦ベンチマーク（mirrored 対戦） | `src/tetris/benchmark/standard_cpu_versus_benchmark.py`、`versus_result.py` | `runtime/src/benchmark_runner.cpp`（対戦の扱いは未確認） | 部分 | C++ 版の対戦ベンチの有無と指標は未確認 |
-| R55 | ランタイム橋のベンチマーク | `src/tetris/benchmark/runtime_bridge_benchmark.py` | CMake の `kadoka_tetris_runtime_benchmark` | 部分 | 計測項目の対応は未確認 |
+| R55 | ランタイム橋のベンチマーク | `src/tetris/benchmark/runtime_bridge_benchmark.py` | CMake の `kadoka_tetris_runtime_benchmark` | 部分 | 計測項目の対応は [R55 節](#r55-ランタイム橋のベンチマークの計測項目) の表を参照（差分あり 12 件） |
 | R56 | 配布の入口（PyInstaller から C++ のビルドへ） | `build.bat`（PyInstaller）、`src/tetris/main.py` | CMake。`kadoka_tetris_sdl_app` は SDL2 が見つかった時だけビルドされる（`CMakeLists.txt`） | 未着手 | 配布はまだ旧 Python 版のまま（[配布入口の切替計画.md](配布入口の切替計画.md)） |
 | R57 | 旧 Python core の撤去（runtime 責務から外す） | `src/tetris/core/`、`src/tetris/application/` など | 無し | 未着手 | 段階 7。最後に行う。学習とツールの用途は残す（[../cpp-core-migration.md](../cpp-core-migration.md)） |
 
@@ -241,6 +262,75 @@
 - 規則: 自分と相手の公開観測は、既存の `observe_player` で別々に作る。ゲージは `VersusSession::result` の `incoming_garbage` を読む。セッションは読むだけで変更しない。
 - 確認: `tests_cpp/observation_test.cpp` の `check_versus_observation_is_viewed_from_each_player`。視点 0 と 1 で own と opponent が入れ替わること、ゲージが入れ替わること、相手の操作が自分の観測を変えないこと、範囲外の player が `std::invalid_argument` になることを確かめる。
 - 範囲外（未完了のまま）: 対戦の CPU への接続（R36、R37）と、対戦画面（R49）は対象外。ベンチマークの妨害の扱い（R52）は変えていない。
+
+## R20 相殺のキューとタイミングの設計
+
+- 確認日: 2027-01-02。対象は未着手の R20 である。R20 は R18（攻撃量の TETR.IO 準拠）と R22（おじゃまのキュー、遅延、messiness、識別）の前提になる。
+- 結論: 保留おじゃまを整数 1 個（`queue_attack` と `PlayerResult::incoming_garbage`）から、攻撃パケットの順序付きキューへ置き換える。数量の相殺（R19 の `cancel_attack`）は残し、パケット単位の相殺から呼ぶ。
+- 対応づけた TETR.IO 準拠ルールの項目（[TETRIO準拠ルール.md](TETRIO準拠ルール.md)）:
+  - §11 Garbage / Cancel: pending garbage queue、attack packet、travel delay、insertion timing、opening 14 pieces の cancel。本節の中心。
+  - §6 基礎attack、§10 Garbage clear bonus: パケットの量の入力元。量の式は R17・R18 の範囲で、本節では扱わない。
+  - §4 Gravity / Lock: ロックを時刻の単位として使う。tick 規則（gravity、lock、ARE）は R11 の範囲で、本節では扱わない。
+  - 実装優先順位 6（garbage packet queue / cancel）、7（opening 14-piece 特殊 cancel）、9（tick timing）: 本節は 6 と 7 を対象とし、9 は R11 へ送る。
+  - §11 の hole column、change-on-attack 系 messiness、識別: R22 へ送る。
+- C++ 側の型（提案・未実装）:
+  - `AttackPacket`（新規、`core/include/kadoka/tetris/garbage_queue.hpp`）: `amount`（おじゃま行数。1 以上）、`sent_lock_id`（送られたロックの id。遅延の起点）、`delay_locks`（遅延のロック数。既定値 0。実際の値は未検証）。
+  - `GarbageQueue`（新規、同じファイル）: 保留パケットを送られた順に持つ。内部は `std::deque<AttackPacket>`。盤面と乱数は持たない。
+- 関数（提案）:
+  - `void GarbageQueue::push(AttackPacket packet)`: 末尾へ積む。`amount` が 1 未満なら `std::invalid_argument`。
+  - `int GarbageQueue::total() const`: 保留量の合計を返す。`PlayerResult::incoming_garbage` の供給元になる。
+  - `int GarbageQueue::cancel(int outgoing)`: 先頭のパケットから `cancel_attack` 相当の数量相殺を順に行い、相殺後に残った送る量を返す。途中で割れるパケットは `amount` を減らす。
+  - `std::vector<AttackPacket> GarbageQueue::pop_due(std::uint64_t lock_id)`: 先頭から順に、`sent_lock_id + delay_locks <= lock_id` を満たすパケットを取り出す。満たさない先頭で止まる。
+  - `VersusSession::queue_attack(int player, int amount)`: 既存の公開挙動（`outgoing_attack` と相手の保留量の更新）を保ったまま、内部でパケットを作って相手の `GarbageQueue` へ push する。
+  - `VersusSession::advance()`: 既存の順序（集計、相殺、ロックしたプレイヤーへの適用）を変えない。相殺は `GarbageQueue::cancel` を使い、適用は `pop_due` の結果を 1 個ずつ盤面へ入れる。
+- 責務の境界:
+  - 攻撃量の式（`attack_rules.hpp` の `attack_for_clear`）: 消去結果から量だけを返す。キュー、時刻、盤面を持たない。
+  - `GarbageQueue`: パケットの順序、数量相殺、遅延の判定。盤面、乱数、ロック処理を持たない。
+  - `VersusSession`: 両プレイヤーの `GarbageQueue` の所有、ロックの処理順、穴列の乱数（`garbage_state_`）、盤面への適用。
+  - `GameState`: `add_garbage` の提供のみ。キューを知らない。
+  - 観測（R24）: `incoming_garbage` は `GarbageQueue::total()` と同じ値を返す。R24 の既存テストを変えずに通ることを条件にする。
+- タイミング（提案）:
+  - 時刻の単位はロック数（`lock_id`）とし、tick は使わない。既存の `advance` と `seen_lock_ids_` がロック単位で動いているため。
+  - 1 回の `advance` で、(1) 新しいロックごとに攻撃を作って相手の queue へ push、(2) 両 queue を相殺、(3) ロックしたプレイヤーの due パケットを適用、の順に行う。
+  - `delay_locks` の既定値 0 は現行の即時適用と一致する。TETR.IO の travel delay、garbage cap、insertion timing の値は未検証。
+  - opening 14 pieces の 2 倍 cancel は §11 の記述どおりとする。数値の出典と「最初の 14 pieces」の数え方（`pieces_locked()` を使う案）は未検証。
+- 既存 API との互換:
+  - `cancel_attack(incoming, outgoing)` の signature は変えない。`GarbageQueue::cancel` から呼ぶ。
+  - パケットが 1 個のとき、全量適用は現行の `apply_pending_garbage` と同じ結果になること。
+- テスト（提案、実装時に作成）:
+  - `garbage_queue_test.cpp`: push の順序、`amount` 0 以下の拒否、`cancel` が先頭から割れること、`pop_due` の遅延（`delay_locks` 0 は即時、2 なら 2 ロック後）。
+  - 既存の `versus_session` 系テスト（R19、R21、R23、R24）が通ること。
+  - 同じ `garbage_seed` と同じ操作列で結果が一致すること。
+- 未検証・未決:
+  - TETR.IO の travel delay、garbage cap、insertion timing の値と、opening 14 pieces の数え方。
+  - 同じロックで複数パケットが出た時の順序、Surge による分割。R22 で確定する。
+  - 本節の型と関数名は提案で、C++ にはまだ無い。`CMakeLists.txt` への追加は実装時に行う。R20 の状態は「未着手」のまま変えない。
+
+## R55 ランタイム橋のベンチマークの計測項目
+
+- 確認日: 2027-01-02。対象は R55（ランタイム橋のベンチマーク）の計測項目である。
+- 読んだ対象: 旧版 `src/tetris/benchmark/runtime_bridge_benchmark.py`、旧版の橋 `src/tetris/learning/native_runtime.py`、C++ 版 `benchmarks_cpp/headless_runtime_benchmark.cpp`（CMake の `kadoka_tetris_runtime_benchmark`）。読解による対応であり、両方を実行して確かめてはいません。
+- 差分の定義: 計測の範囲、経路、出力の形式、または検査内容が一致しない項目を「差分あり」とする。
+- 件数: 16 項目。差分なし 4 件、差分あり 12 件。
+
+| 計測項目 | 旧版 | C++ | 差分 |
+|----------|------|-----|------|
+| 設定値（seed、games、ticks_per_game、warmup、repeats） | ○ | ○ | 差分なし（値は同じ。旧版は configuration に入れ子で出す） |
+| workers（worker 数） | ○ | × | 差分あり（C++ 版の CLI に `--workers` が無く、単一スレッドだけを計測するため） |
+| median_startup_ms | ○ | ○ | 差分あり（旧版は NativeRuntime の生成に共有ライブラリの読み込みを含む。C++ 版は HeadlessRuntime の生成だけを計測するため） |
+| median_observations_per_second | ○ | ○ | 差分あり（旧版の batched 経路は observe_many で一括観測し、serial 経路は player ごとに observe を呼ぶ。C++ 版は player ごとに observe を呼ぶ） |
+| median_tick_advances_per_second | ○ | ○ | 差分あり（旧版の batched 経路は submit_many で一括提出する。C++ 版は player ごとに submit_proposal を呼ぶ） |
+| median_decision_roundtrips_per_second | ○ | ○ | 差分あり（旧版は ctypes の橋を経由する。C++ 版は Runtime を直接呼ぶ。両者の比較そのものが目的のため、測る経路が違う） |
+| median_fixed_horizon_episodes_per_second | ○ | ○ | 差分なし（算出式は games を合計時間で割る形で同じ。経路の違いは上の decision の行と同じ） |
+| trace_checksum（観測・提案の FNV-1a 合成） | ○ | ○ | 差分なし（同じ FNV の手順と同じ項目順。盤面の占有 cell は (x, y) の順で、旧版は index 順、C++ 版は (y, x) でソートして同じ順になる。旧版は C++ の値と一致しない場合に失敗する） |
+| 行動の生成（choose_actions の 0〜6 の対応） | ○ | ○ | 差分なし（move_left、move_right、rotate_cw、rotate_ccw、soft_drop、hard_drop、hold の順で同じ） |
+| 実行の整合性検査（repeat 間の一致、native との一致、processed tick の確認） | ○ | ○（repeat 間のみ） | 差分あり（C++ 版は native と Python の一致、worker の一致、advance の戻り値の tick 確認を行わない。advance の戻り値は捨てている） |
+| worker_scaling（single/parallel の games per second、speedup、matching_worker_traces） | ○ | × | 差分あり（C++ 版に thread worker が無いため） |
+| batch_speedup_vs_serial_bridge | ○ | × | 差分あり（C++ 版に serial と batched の区別が無いため） |
+| roundtrip_slowdown_vs_native | ○ | × | 差分あり（旧版の run_comparison が算出する比較値で、C++ 版は native 自身の結果だけを出すため） |
+| matching_trace | ○ | × | 差分あり（旧版の run_comparison が出す一致の判定。C++ 版は checksum を出すだけのため） |
+| 実行環境（python_version、python_implementation、platform） | ○ | × | 差分あり（旧版だけが Python の実行環境を記録するため） |
+| scope（結果の種類名） | ○ | ○ | 差分あり（名称が違う。旧版は python_ctypes_bridge_serial、python_ctypes_bridge_batched、python_ctypes_thread_workers。C++ 版は native_headless_baseline） |
 
 ## 変更履歴
 
