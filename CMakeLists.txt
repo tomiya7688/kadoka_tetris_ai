@@ -291,6 +291,9 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_versus_result_exclusive_tests tests_cpp/versus_result_exclusive_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_sdl_cpu_settings_tests tests_cpp/sdl_cpu_settings_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_key_table_tests tests_cpp/human_versus_key_table_test.cpp kadoka_tetris_view)
+    # 文書の場所をビルド用ディレクトリに依らず見つけるため、ソースルートを渡す
+    target_compile_definitions(kadoka_tetris_human_versus_key_table_tests PRIVATE
+        KADOKA_TEST_SOURCE_ROOT="${CMAKE_SOURCE_DIR}")
     kadoka_add_cpp_test(kadoka_tetris_tcp_startup_plan_tests tests_cpp/tcp_startup_plan_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_versus_result_json_tests tests_cpp/versus_result_json_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_versus_response_tests tests_cpp/versus_response_test.cpp kadoka_tetris_runtime)

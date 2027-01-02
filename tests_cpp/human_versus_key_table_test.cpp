@@ -137,6 +137,7 @@ std::string strip_backticks(const std::string& cell) {
 {
   "責務": { "find_doc_path": "カレントディレクトリから親へ順にたどり、文書が存在する最初の場所の絶対パスを返す" },
   "処理": [
+    "KADOKA_TEST_SOURCE_ROOT が定義されていれば、そのルートに kDocRelPath があるかを先に調べる",
     "カレントディレクトリを起点にする",
     "その場所に kDocRelPath の通常ファイルがあれば、そのパスを返す",
     "なければ親ディレクトリへ進み、同じ確認を繰り返す",
@@ -149,6 +150,15 @@ std::string strip_backticks(const std::string& cell) {
 */
 std::filesystem::path find_doc_path() {
     std::error_code ec;
+    // ビルド用ディレクトリからも文書を見つけられるよう、CMake が渡すソースルートを先に調べる
+#ifdef KADOKA_TEST_SOURCE_ROOT
+    {
+        const std::filesystem::path root_candidate = std::filesystem::path(KADOKA_TEST_SOURCE_ROOT) / kDocRelPath;
+        if (std::filesystem::is_regular_file(root_candidate, ec)) {
+            return root_candidate;
+        }
+    }
+#endif
     std::filesystem::path dir = std::filesystem::current_path(ec);
     if (ec) {
         return {};
