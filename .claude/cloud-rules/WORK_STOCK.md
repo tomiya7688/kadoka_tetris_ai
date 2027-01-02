@@ -54,7 +54,7 @@
 | S45 | 監査 | 完了（完成経路の波で統合）| 残作業の未着手 6 件と未確認 2 件を、次の一手（誰が・何をするか）の表にまとめる（C++ 移行の残作業.md の節） | S40 完了 |
 | S46 | 調査 | 完了（完成経路の波で統合）| 落下間隔の一次資料を、公開されている互換実装のソースから探す（S36 の続き。見つからなければ理由を書く） | S36 完了 |
 | S47 | 実装 | 完了（完成経路の波で統合）| 部分の項目（S40 の 26 件）のうち、テストの無い 1 件を選んでテストを足す（選んだ項目を文書に書く） | S40 完了 |
-| S48 | 整形 | 未着手 | CPUベンチ移植.md の変更履歴に、S36〜S43 の変更を 1 行ずつ追記する | S36〜S43 完了 |
+| S48 | 整形 | 完了（CPUベンチ移植.md の変更履歴に 8 行追記） | CPUベンチ移植.md の変更履歴に、S36〜S43 の変更を 1 行ずつ追記する | S36〜S43 完了 |
 | S49 | 実装 | 完了（完成経路の波で統合）| 未検証の値の索引（未検証の値一覧.md）と各設計書の「未検証」表記を突合する検査を作る（テスト付き） | S39 完了 |
 | S50 | 実装 | 完了（完成経路の波で統合）| 旧版テスト対応表の「部分」10 件の検証名が C++ のテスト名と対応しているかを検査する（テスト付き） | S40 完了 |
 | S51 | 実装 | 完了（完成経路の波 2 で統合）| SDL の DRAW 表示が画面に描かれることを、ダミー映像の描画結果で確かめるテストを 1 件足す | S44 完了 |
@@ -91,28 +91,34 @@
 | S78 | 実装（段階 1） | 完了 | runtime の standard_cpu_loader を SDL の起動経路へ接続し、実行ファイル隣の設定を読ませる（ダミー駆動の煙テスト付き） | S68 完了 |
 | S79 | 実装（段階 2） | 取消（S87 と重複） | TCP の応答に対戦の結果（勝者・DRAW・ticks_used）を含め、JSONL API 仕様の例と一致させる | S75 |
 | S80 | 実装（検査） | 完了 | 配布フォルダ差分の表を検査スクリプト化し、表の行数と段階の対応を CI で確かめる（テスト付き） | S74 完了 |
-| S81 | 実装（段階 3 準備） | 未着手（停止: S67 の差分案 build_cpp_switch.patch の実体が無い。再生成が要る） | build.bat の C++ 切替パッチ（S58）の dry-run を、検査スクリプトとテストに組み込む | S67 |
+| S81 | 実装（段階 3 準備） | 完了（S111 で再生成: tools/distribution/build_cpp_switch.patch。build.bat 本体は未変更） | build.bat の C++ 切替パッチ（S58）の dry-run を、検査スクリプトとテストに組み込む | S67 |
 | S82 | 調査（段階 1） | 完了 | Windows の SDL2 DLL 配置を公式ドキュメントで確認し、調査結果を切替計画の該当節へ出典付きで書く（2 件まで） | 無し |
 | S83 | 実装（段階 2） | 完了 | TCP 受理の有効化スイッチ（--api-port 無しなら無効）を、起動経路の統合テストで確かめる | S54 完了・S69 |
 | S84 | 実装（完成経路） | 完了 | 人間対 CPU の入力（既定キー 14 件）が runtime の入力設定と一致することを、統合テストで固定する | S44 完了 |
 | S85 | 文書（検査） | 完了 | 人間対 CPU 確認手順.md の TCP 節が設計書 JSONL_TCP待ち受け.md の手順と一致することを検査スクリプトで確かめる | S73 完了 |
 | S86 | 実装（段階 2） | 完了 | plan_tcp_startup の結果を SDL の起動経路で使い、--api-port 無しでは TCP を起動しないことを統合テストで固定する | S69 完了 |
-| S87 | 実装（完成経路） | 未着手（組立は完了、応答経路への接続が残る） | versus_result_to_json を TCP の応答経路へ接続し、勝者・DRAW・ticks_used を含む応答の統合テストを足す | S75 完了 |
+| S87 | 実装（完成経路） | 完了（versus_result を TCP・C API の要求処理へ接続。S106 で実施） | versus_result_to_json を TCP の応答経路へ接続し、勝者・DRAW・ticks_used を含む応答の統合テストを足す | S75 完了 |
 | S88 | 実装（段階 1） | 完了 | standard_cpu.json の強さを対戦 CPU の強さへ反映するか決め（決定を設計書に記録）、反映する場合は既定との差をテストで固定する | S78 完了 |
 | S89 | 文書（段階 1） | 完了 | 配布入口の切替計画の段階 1 に、S82 の出典の限界（SDL2 の README は DLL 配置を書いていない）と Windows 実機の未確認を明記する | S82 完了 |
 | S90 | 判断（段階 3） | 完了 | build.bat の切替パッチ（S58）は旧版の PyInstaller 呼出しを残すため、切替後の判定が「切替前」になる（S81 の失敗）。段階 3 で旧版の呼出しを残すか（既定は C++、旧版は明示の指定でのみ）を決め、検査の判定基準を設計書に書く | S81 |
-| S97 | 実装（完成経路） | 未着手（仕様との差は S102 で直す） | versus_response の応答形と JSONL API 仕様の例が一致することを、検査スクリプトとテストで固定する | S87 |
+| S97 | 実装（完成経路） | 完了（tools/check_versus_response_spec.py と仕様例の一致テスト 23 件） | versus_response の応答形と JSONL API 仕様の例が一致することを、検査スクリプトとテストで固定する | S87 |
 | S102 | 実装（完成経路） | 完了（平らな形 {"ok":true,"winner":N|null,"draw":bool}。versus 系 12/13 成功、残り 1 件は既存の失敗） | 対戦応答を JSONL API 仕様の形（平らな {"ok":true,"winner":N|null,"draw":bool}）に合わせる。versus で包む形と ticks_used は応答から外し、ベンチの JSON にだけ残す。テストは scratchpad の test_versus_response_spec.py（S97 の失敗）を戻す | S97 |
-| S103 | 実装（検査） | 未着手 | tools/work_stock.py に語彙外の状態の検出（find_unknown_states）を足し、scratchpad の test_work_stock_vocabulary.py（S98 の失敗。「未着手（...）」も数える）を tests に戻す | S98 |
-| S104 | 実装（完成経路） | 未着手 | main_sdl.cpp の --versus の終了時に、勝者または DRAW を標準出力に 1 行出す。scratchpad の test_sdl_versus_smoke.py（S100 の失敗）を tests に戻す | S100 |
+| S103 | 実装（検査） | 完了（語彙外の状態を標準エラーに 1 行警告。件数・終了コードは不変） | tools/work_stock.py に語彙外の状態の検出（find_unknown_states）を足し、scratchpad の test_work_stock_vocabulary.py（S98 の失敗。「未着手（...）」も数える）を tests に戻す | S98 |
+| S104 | 実装（完成経路） | 完了（--versus の終了時に勝者・DRAW を 1 行 JSON で標準出力へ） | main_sdl.cpp の --versus の終了時に、勝者または DRAW を標準出力に 1 行出す。scratchpad の test_sdl_versus_smoke.py（S100 の失敗）を tests に戻す | S100 |
 | S105 | 文書（完成経路） | 完了（仕様書の対戦節を応答の形に合わせた。JSONL 経路への接続は S106）| JSONL API仕様.md の対戦の節に、要求形式 {"action":"versus_result","seed":N,"max_pieces":N} と応答（平らな形）を書く | S102 |
-| S106 | 実装（完成経路） | 未着手 | 対戦応答（S102 で平らな形）を TCP の応答経路に接続する（S87 の再起動）。tcp_versus_response_path_test（S87 の停止分）を新規で書く | S102, S105 |
+| S106 | 実装（完成経路） | 完了（jsonl_dispatch の versus_result 分岐。テスト 4 件、ctest 27/27） | 対戦応答（S102 で平らな形）を TCP の応答経路に接続する（S87 の再起動）。tcp_versus_response_path_test（S87 の停止分）を新規で書く | S102, S105 |
 | S98 | 実装（検査） | 完了（tools/work_stock.py と tests/test_work_stock.py 15 件） | 在庫表の状態語彙（未着手・完了・取消）を tools/work_stock.py が扱い、テストで固定する | 無し |
 | S99 | 実装（完成経路） | 完了 | 対戦の上限到達（DRAW）を、versus_response と versus_autoplay の統合テストで確かめる | S87 |
 | S100 | 実装（完成経路） | 未着手（終了コードの煙テストは完了。勝者・DRAW の表示確認は S104） | SDL の勝者・DRAW 表示を、--versus の実行結果（dummy 駆動）で 1 回ずつ確かめる煙テストを CTest に登録する | S76 完了 |
-| S108 | 実装（検査） | 未着手 | kadoka_tetris_human_versus_key_table_tests の既存の失敗（docs/機能説明/SDL2画面設計.md が無い）を解消する。文書の所在か参照先のどちらが正かを決めて直す | 無し |
-| S109 | 実装（検査） | 未着手 | kadoka_tetris_sdl_cpu_strength_default_tests の既存の失敗（配布入口の切替計画.md の参照）を解消する | 無し |
+| S108 | 実装（検査） | 完了（文書の探索をソースルート基準にした。テストの期待値は不変） | kadoka_tetris_human_versus_key_table_tests の既存の失敗（docs/機能説明/SDL2画面設計.md が無い）を解消する。文書の所在か参照先のどちらが正かを決めて直す | 無し |
+| S109 | 実装（検査） | 完了（テストの作業ディレクトリをソースルートにした） | kadoka_tetris_sdl_cpu_strength_default_tests の既存の失敗（配布入口の切替計画.md の参照）を解消する | 無し |
 | S110 | 実装（検査） | 未着手 | tools/check_json_comments.py の既存の違反 66 件（tools/learning・tools/*trust*）を、有効な JSON コメントに直す。コードの挙動は変えない | 無し |
+| S112 | 実装（完成経路） | 未着手 | 残作業 R53（CPU の強さ比較と重みの sweep）を C++ の CLI に移す。旧版の standard_cpu_comparison.py の項目と出力形式を、既存の benchmark の JSON 形式に合わせる | 無し |
+| S113 | 実装（完成経路） | 未着手 | 残作業 R54（対戦ベンチマーク、mirrored 対戦）の対戦の扱いを benchmark_runner.cpp に移す。旧版 standard_cpu_versus_benchmark.py と versus_result.py の項目に合わせ、未確認の項目は未確認と書く | 無し |
+| S114 | 実装（完成経路） | 未着手 | 残作業 R48（得点・残ライン・レベルの HUD）の値の描画を、hud_layout.cpp の値から描く部分まで確かめるテストを足す（SDL の実描画は見ない） | 無し |
+| S115 | 設計（完成経路） | 未着手 | 残作業 R20（相殺のキュー）の C++ 側の設計を書く。TETRIO準拠ルール.md の queue・packet・タイミングの項目を対応づけ、実装は後の単位にする | 無し |
+| S116 | 調査（完成経路） | 未着手 | 残作業 R39（CPU の Hold 判断）の未確認の部分を、旧版 monte_carlo_planner.py の Hold 候補と C++ の decide_cpu_with_hold の対応として確かめ、対応表を設計書に書く。対応しない項目は未確認と書く | 無し |
+| S117 | 調査（完成経路） | 未着手 | 残作業 R55（ランタイム橋のベンチマーク）の計測項目の対応を、旧版 runtime_bridge_benchmark.py と kadoka_tetris_runtime_benchmark の項目で比べ、対応表を書く。対応しない項目は未確認と書く | 無し |
 
 ## 外部依存（在庫の対象外・実機または利用者の判断が必要）
 

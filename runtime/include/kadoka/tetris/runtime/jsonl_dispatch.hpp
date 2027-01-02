@@ -13,6 +13,7 @@ namespace kadoka::tetris::runtime {
   "責務": { "handle_jsonl_line": "JSONL の1行要求を解析し、成功時は HeadlessRuntime へ操作を投入して応答文字列を返す" },
   "処理": [
     "parse_jsonl_request で1行を解析する",
+    "先に parse_versus_result_request で対戦結果要求かを調べ、action が versus_result なら対戦1局を実行して平らな応答を返す（runtime と next_sequence を変えない）",
     "解析に失敗したら jsonl_error_response を返し、runtime と next_sequence を変えない",
     "player が runtime.player_count() 以上ならエラー応答を返し、submit を呼ばない",
     "成功なら SemanticCommand{ player, runtime.current_tick(), next_sequence, action } を submit する",

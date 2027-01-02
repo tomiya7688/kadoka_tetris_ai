@@ -7,6 +7,7 @@
 
 #include "kadoka/tetris/runtime/headless_runtime.hpp"
 #include "kadoka/tetris/runtime/jsonl_request.hpp"
+#include "kadoka/tetris/runtime/versus_result_request.hpp"
 
 namespace kadoka::tetris::runtime {
 
@@ -39,6 +40,15 @@ SemanticAction to_semantic_action(JsonlAction action) {
 } // namespace
 
 std::string handle_jsonl_line(HeadlessRuntime& runtime, std::uint64_t& next_sequence, std::string_view line) {
+    // action が versus_result の行は、対戦1局を実行して平らな応答を返す（S106。runtime と sequence は変えない）
+    const VersusResultParse versus = parse_versus_result_request(line);
+    if (versus.is_versus_result) {
+        if (!versus.ok) {
+            return jsonl_error_response(versus.error);
+        }
+        return run_versus_result_request(versus.request);
+    }
+
     // 1行を解析し、拒否理由があればエラー応答で返す（状態は変えない）
     const JsonlParseResult parsed = parse_jsonl_request(line);
     if (!parsed.ok) {

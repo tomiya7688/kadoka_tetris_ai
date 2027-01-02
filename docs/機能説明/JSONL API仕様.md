@@ -201,11 +201,13 @@ action の値は**大文字小文字を区別する完全一致**で照合しま
 
 | 項目 | 型 | 値 | 状態 |
 | --- | --- | --- | --- |
-| `winner` | 整数または null | 勝者のプレイヤー番号。`0` か `1`。引き分けなら `null` | 応答の関数は実装済み（`versus_response_to_json`）。JSONL 経路への接続は未実装（S106） |
-| `draw` | 真偽値 | 引き分けなら `true`、勝者がいれば `false` | 応答の関数は実装済み（`versus_response_to_json`）。JSONL 経路への接続は未実装（S106） |
+| `winner` | 整数または null | 勝者のプレイヤー番号。`0` か `1`。引き分けなら `null` | 実装済み（`versus_response_to_json`。`handle_jsonl_line` から接続済み、S106） |
+| `draw` | 真偽値 | 引き分けなら `true`、勝者がいれば `false` | 実装済み（`versus_response_to_json`。`handle_jsonl_line` から接続済み、S106） |
 
 - 規則: `draw` が `true` のとき `winner` は `null`、`draw` が `false` のとき `winner` は `0` か `1` とします。不正な勝者番号は `std::invalid_argument` になります。
-- 未接続の理由: 対戦の結果を JSONL の要求処理（`jsonl_dispatch.cpp`）へ渡す経路が、まだありません（S106 で接続します）。それまで、TCP の要求に対する応答にこの 2 項目は現れません。
+- 要求の形: `{"action":"versus_result","seed":N,"max_pieces":N}`。`seed` は 0 以上の整数、`max_pieces` は 1 以上 INT_MAX 以下の整数です。`player` は不要です。それ以外のフィールドは拒否します。
+- 実行: `handle_jsonl_line`（`runtime/src/jsonl_dispatch.cpp`）が `parse_versus_result_request` で判定し、`run_versus_autoplay` で 1 局走らせます。強さは Easy（ベンチマークの既定と同じ）に固定します。要求に強さは含めません。ランタイムの状態と sequence は変えません。
+- 注意: 対戦は TCP の排他（runtime_mutex）の内側で実行するため、ピース数が多いと他の要求を待たせます。
 
 ### 利用者向けの例（応答の形）
 
