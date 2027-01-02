@@ -4,7 +4,8 @@
 使い方:
   python3 tools/agent_ledger.py record <haiku|sonnet|opus> <件数> <内容>
       起動前に実行する。1回の記録は1回の並列起動（同じメッセージで同時に起動する一式）に対応する。
-      件数が8未満の記録は拒否する（終了コード1）。依存しない単位が8件に届くまで分けて切り出してから起動する。
+      件数が8未満の記録は、内容（label）に「理由:」と届かない理由を書いた時だけ受け付ける（書かなければ終了コード1）。
+      8件に届くまで依存しない単位を切り出せるなら、切り出してから起動する。
       sonnet/opus で比率が上限を超える場合は記録せず終了コード1にする。
   python3 tools/agent_ledger.py status
       累計と比率を表示する。sonnet が5%を超えていれば終了コード1。
@@ -24,7 +25,8 @@ LEDGER = (
     / "agent_ledger.csv"
 )
 LIMITS = {"sonnet": 0.05, "opus": 0.0}  # opus は利用者が指示した場合だけ（上限0）
-MIN_BATCH = 8  # 1回の並列起動の下限（目安8件。これ未満は拒否する）
+MIN_BATCH = 8  # 1回の並列起動の目安（8件未満は label に「理由:」が無ければ拒否する）
+REASON_MARK = "理由:"  # 8件未満の記録に必要な、届かない理由の印
 MODELS = {"haiku", "sonnet", "opus"}
 
 
@@ -46,9 +48,9 @@ def totals(rows):
 
 def record(model, count, label):
     """起動件数を追記する。比率の上限を超える場合は記録しない。"""
-    if count < MIN_BATCH:
+    if count < MIN_BATCH and (REASON_MARK not in label or not label.split(REASON_MARK, 1)[1].strip()):
         print(
-            f"拒否: 並列起動が {count} 件です。下限は {MIN_BATCH} 件です。依存しない単位を {MIN_BATCH} 件に切り出してから起動してください。"
+            f"拒否: 並列起動が {count} 件で、目安の {MIN_BATCH} 件に届きません。内容に「{REASON_MARK} 届かない理由」を 1 行で書いてください。"
         )
         return 1
     rows = read_rows()

@@ -1,0 +1,28 @@
+--- a/build.bat
++++ b/build.bat
+@@ -28,6 +28,25 @@
+ "%PYTHON%" -m unittest discover -s tests
+ if errorlevel 1 goto :fail
+ 
++if /i "%~1"=="legacy" goto :legacy
++
++rem Default distribution: C++ version (cutover stage 3). Run build.bat legacy for the old Python build.
++cmake -S . -B build-cpp-dist -DCMAKE_BUILD_TYPE=Release
++if errorlevel 1 goto :fail
++
++cmake --build build-cpp-dist --config Release --target kadoka_tetris_sdl_app
++if errorlevel 1 goto :fail
++
++if exist dist\KadokaTetrisAI rmdir /s /q dist\KadokaTetrisAI
++mkdir dist\KadokaTetrisAI
++copy /y build-cpp-dist\Release\kadoka_tetris_sdl_app.exe dist\KadokaTetrisAI\KadokaTetrisAI.exe
++if errorlevel 1 goto :fail
++
++echo [build] dist\KadokaTetrisAI is ready for packaging.
++exit /b 0
++
++rem Legacy Python distribution (kept until stage 4). Run with: build.bat legacy
++:legacy
+ "%PYTHON%" -m PyInstaller ^
+     --noconfirm ^
+     --clean ^

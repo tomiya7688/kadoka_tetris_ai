@@ -3,8 +3,8 @@
 使い方: python3 tools/check_build_bat_cutover.py [--bat build.bat のパス]
   --bat を省略時は、このスクリプトのあるリポジトリの build.bat を対象にする。
 判定:
-  切替前: build.bat に PyInstaller の呼出し（-m PyInstaller）が、コメント行以外にある。
-  切替後: そのような呼出しが無い。
+  切替前: build.bat の既定の経路（`:legacy` ラベルより前）に PyInstaller の呼出し（-m PyInstaller）が、コメント行以外にある。
+  切替後: 既定の経路にそのような呼出しが無い（`:legacy` ラベル以降の旧版の手順は判定しない）。
 終了コード: 切替前=0（判定のみ）/ 切替後=1（段階 3 の前提が満たされていない）/ build.bat が無い・オプションが不正=2。
 """
 
@@ -26,14 +26,18 @@ EXIT_ERROR = 2
 PYINSTALLER_CALL_RE = re.compile(r"-m\s+PyInstaller\b", re.IGNORECASE)
 # バッチのコメント行（rem で始まる行、または :: で始まる行）
 BATCH_COMMENT_RE = re.compile(r"^\s*(?:rem\b|::)", re.IGNORECASE)
+# 旧版の手順を置く入口ラベル（build.bat legacy で飛ぶ先）。既定の経路はこの行より前
+LEGACY_LABEL_RE = re.compile(r"^\s*:legacy\b", re.IGNORECASE)
 
 
-# {"責務":"build.bat の全文から、PyInstaller の呼出しがコメント行以外にあるかを判定する",
-#  "処理":["行ごとに分ける","コメント行を除く","PyInstaller の呼出しを探す"],
+# {"責務":"build.bat の既定の経路から、PyInstaller の呼出しがコメント行以外にあるかを判定する",
+#  "処理":["行ごとに分ける","`:legacy` ラベルの行で打ち切る（以降は旧版の手順）","コメント行を除く","PyInstaller の呼出しを探す"],
 #  "引数":{"text":"build.bat の全文"},
-#  "戻り値":{"before_cutover":"呼出しがあれば True（切替前）、無ければ False（切替後）"}}
+#  "戻り値":{"before_cutover":"既定の経路に呼出しがあれば True（切替前）、無ければ False（切替後）"}}
 def has_pyinstaller_call(text):
     for line in text.splitlines():
+        if LEGACY_LABEL_RE.match(line):
+            break
         if BATCH_COMMENT_RE.match(line):
             continue
         if PYINSTALLER_CALL_RE.search(line):

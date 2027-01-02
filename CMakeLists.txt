@@ -291,6 +291,9 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_versus_result_exclusive_tests tests_cpp/versus_result_exclusive_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_sdl_cpu_settings_tests tests_cpp/sdl_cpu_settings_test.cpp kadoka_tetris_view)
     kadoka_add_cpp_test(kadoka_tetris_human_versus_key_table_tests tests_cpp/human_versus_key_table_test.cpp kadoka_tetris_view)
+    # 文書の場所をビルド用ディレクトリに依らず見つけるため、ソースルートを渡す
+    target_compile_definitions(kadoka_tetris_human_versus_key_table_tests PRIVATE
+        KADOKA_TEST_SOURCE_ROOT="${CMAKE_SOURCE_DIR}")
     kadoka_add_cpp_test(kadoka_tetris_tcp_startup_plan_tests tests_cpp/tcp_startup_plan_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_versus_result_json_tests tests_cpp/versus_result_json_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_versus_response_tests tests_cpp/versus_response_test.cpp kadoka_tetris_runtime)
@@ -303,6 +306,9 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_tcp_multiline_integration_tests tests_cpp/tcp_multiline_integration_test.cpp
         kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)
     kadoka_add_cpp_test(kadoka_tetris_sdl_cpu_strength_default_tests tests_cpp/sdl_cpu_strength_default_test.cpp kadoka_tetris_view)
+    # 決定の文書を親ディレクトリへ辿って探すため、作業ディレクトリをリポジトリ内に置く
+    set_tests_properties(kadoka_tetris_sdl_cpu_strength_default_tests PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     kadoka_add_cpp_test(kadoka_tetris_listen_options_tests tests_cpp/listen_options_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_standard_cpu_loader_tests tests_cpp/standard_cpu_loader_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_tcp_socket_integration_tests tests_cpp/tcp_socket_integration_test.cpp
@@ -343,6 +349,20 @@ if(SDL2_FOUND)
         add_test(NAME kadoka_tetris_sdl_max_pieces_invalid_smoke
                  COMMAND kadoka_tetris_sdl_max_pieces_smoke_tests $<TARGET_FILE:kadoka_tetris_sdl_app> invalid)
         set_tests_properties(kadoka_tetris_sdl_max_pieces_valid_smoke kadoka_tetris_sdl_max_pieces_invalid_smoke
+                             PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+        # {
+        #   責務: [--versus の勝者・DRAW の煙テストを ctest に登録する（勝者の対戦と引き分けの対戦を、各1件ずつ終了コード 0 で確かめる）]
+        #   処理: [1: テスト実行ファイルを定義する 2: SDL アプリへの依存を明示する 3: アプリのパスと mode を渡して2件を登録し、dummy ドライバを設定する]
+        #   引数: [なし]
+        #   戻り値: [なし]
+        # }
+        add_executable(kadoka_tetris_sdl_versus_result_smoke_tests tests_cpp/sdl_versus_result_smoke_test.cpp)
+        add_dependencies(kadoka_tetris_sdl_versus_result_smoke_tests kadoka_tetris_sdl_app)
+        add_test(NAME kadoka_tetris_sdl_versus_winner_smoke
+                 COMMAND kadoka_tetris_sdl_versus_result_smoke_tests $<TARGET_FILE:kadoka_tetris_sdl_app> winner)
+        add_test(NAME kadoka_tetris_sdl_versus_draw_smoke
+                 COMMAND kadoka_tetris_sdl_versus_result_smoke_tests $<TARGET_FILE:kadoka_tetris_sdl_app> draw)
+        set_tests_properties(kadoka_tetris_sdl_versus_winner_smoke kadoka_tetris_sdl_versus_draw_smoke
                              PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
     endif()
 else()

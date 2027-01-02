@@ -17,6 +17,7 @@
 #include "kadoka/tetris/runtime/input_bindings.hpp"
 #include "kadoka/tetris/runtime/input_config.hpp"
 #include "kadoka/tetris/runtime/input_file_loader.hpp"
+#include "kadoka/tetris/runtime/versus_response.hpp"
 #include "sdl_cpu_settings.hpp"
 
 #include <algorithm>
@@ -25,6 +26,7 @@
 #include <deque>
 #include <exception>
 #include <filesystem>
+#include <iostream>
 #include <limits>
 #include <optional>
 #include <string>
@@ -485,6 +487,27 @@ static void draw_winner_text(SDL_Renderer* renderer, const std::string& text, in
 
 /*
 {
+  "責務": "--versus の終了時に、対戦の結果（勝者または引き分け）を標準出力へ1行で出す",
+  "処理": [
+    "引数の MatchResult（最初に勝者・引き分けが決まった時点の結果。main が保持する）を受け取る",
+    "runtime の versus_response_to_json で1行の JSON に組み立てる（ベンチ CLI と同じ 1 行 JSON の流儀）",
+    "組み立てた文字列と改行を std::cout へ出す"
+  ],
+  "引数": {
+    "match": "対戦の結果。勝者・引き分けが最初に決まった時点の MatchResult"
+  },
+  "戻り値": "なし",
+  "副作用": "標準出力へ1行書く。盤面や対戦の状態は変えない",
+  "エラー": "versus_response_to_json が例外を投げた場合は、呼び出し元（main）へそのまま伝える",
+  "補足": "出力形式は {\"ok\":true,\"winner\":0,\"draw\":false}（勝者 0）、{\"ok\":true,\"winner\":1,\"draw\":false}（勝者 1）、{\"ok\":true,\"winner\":null,\"draw\":true}（引き分け）。未決定（--frames で先に終わった）のときは winner が null で draw が false になる"
+}
+*/
+static void print_versus_result_line(const kadoka::tetris::VersusSession::MatchResult& match) {
+    std::cout << kadoka::tetris::runtime::versus_response_to_json(match) << '\n';
+}
+
+/*
+{
   "責務": "SDL の初期化、ウィンドウとレンダラの作成、描画ループの実行、後始末までを行う",
   "処理": [
     "input.json を読み、使えれば player 0 のキー割当に使う（使えなければ既定の割当）",
@@ -635,6 +658,8 @@ int main(int argc, char* argv[]) {
     std::vector<rt::SemanticAction> human_actions;
     // 対戦の勝者。最初に勝者が決まったフレームの値を保持し、同時敗北や未決定の間は空のまま
     std::optional<int> versus_winner;
+    // 対戦の結果の最初の決着（勝者または引き分け）。決まったフレームで1回だけ保持し、終了時の1行出力に使う（後から盤面が進んでも変えない）
+    std::optional<kadoka::tetris::VersusSession::MatchResult> versus_decided;
     // 盤面の上に描く勝者の文字列（P0 WIN など）。勝者が決まったフレームに設定し、勝者なしのときは空のまま
     std::string winner_text;
     if (versus_enabled || versus_human_enabled) {
@@ -696,9 +721,15 @@ int main(int argc, char* argv[]) {
                     winner_text = winner_label;
                 }
             }
+            // 配置上限は --max-pieces の値（既定は view::kVersusMaxPieces の 100）を使う。最初に決着した結果を1回だけ保持する
+            if (!versus_decided.has_value()) {
+                const auto current = versus_session->outcome(versus_max_pieces);
+                if (current.status != kadoka::tetris::VersusSession::MatchStatus::undecided) {
+                    versus_decided = current;
+                }
+            }
             // 引き分け（上限到達）で決着したら DRAW を画面に出す。同時敗北と未決定は出さない
             if (winner_text.empty()) {
-                // 配置上限は --max-pieces の値（既定は view::kVersusMaxPieces の 100）を使う。両者が上限に達して決着しなければ DRAW になる
                 const auto match = versus_session->outcome(versus_max_pieces);
                 const bool simultaneous_loss = versus_session->game(0).game_over() && versus_session->game(1).game_over();
                 winner_text = kadoka::tetris::view::versus_draw_label(
@@ -816,6 +847,11 @@ int main(int argc, char* argv[]) {
         if (frame_limit > 0 && frames_drawn >= frame_limit) {
             break;
         }
+    }
+
+    // --versus のときは、終了時点の対戦の結果を標準出力へ1行で出す（勝者または引き分け）
+    if (versus_enabled && versus_session.has_value()) {
+        print_versus_result_line(versus_decided.value_or(versus_session->outcome(versus_max_pieces)));
     }
 
     // 作成したリソースを逆順に破棄する

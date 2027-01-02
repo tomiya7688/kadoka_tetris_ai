@@ -195,21 +195,21 @@ action の値は**大文字小文字を区別する完全一致**で照合しま
 - 勝敗の材料は、観測の `game_over`（`kt_observation` の `game_over`）だけです。
 - 参考: C++ の `runtime/include/kadoka/tetris/runtime/versus_autoplay.hpp` の `VersusAutoplayResult` は `winner`（`std::optional<int>`、empty なら引き分け）を持ちます。これは自動対戦の結果型で、JSONL の応答ではありません。
 
-### 追加する項目（予定・未実装）
+### 追加する項目（応答の形は実装済み・JSONL 経路への接続は未実装）
 
-対戦が終了した時の応答に、次の2項目を載せる予定です。既存の応答項目（`ok`、`error`）と同じく、JSON のキーは小文字の snake_case とし、真偽値は JSON の `true` / `false` で書きます。
+対戦が終了した時の応答に、次の2項目を載せます。既存の応答項目（`ok`、`error`）と同じく、JSON のキーは小文字の snake_case とし、真偽値は JSON の `true` / `false` で書きます。応答は `{"ok":true,"winner":N|null,"draw":bool}` の平らな形で、`versus` で包むことも、`ticks_used` を載せることもしません（`ticks_used` はベンチの JSON にだけ残ります）。
 
 | 項目 | 型 | 値 | 状態 |
 | --- | --- | --- | --- |
-| `winner` | 整数または null | 勝者のプレイヤー番号。`0` か `1`。引き分けなら `null` | 未実装 |
-| `draw` | 真偽値 | 引き分けなら `true`、勝者がいれば `false` | 未実装 |
+| `winner` | 整数または null | 勝者のプレイヤー番号。`0` か `1`。引き分けなら `null` | 応答の関数は実装済み（`versus_response_to_json`）。JSONL 経路への接続は未実装（S106） |
+| `draw` | 真偽値 | 引き分けなら `true`、勝者がいれば `false` | 応答の関数は実装済み（`versus_response_to_json`）。JSONL 経路への接続は未実装（S106） |
 
-- 規則: `draw` が `true` のとき `winner` は `null`、`draw` が `false` のとき `winner` は `0` か `1` とします。
-- 未実装の理由: 対戦の終了判定と、JSONL 応答への組み込みはまだありません。予定の応答は、実装と検証の後に本節の状態を「実装済み」へ変えます。
+- 規則: `draw` が `true` のとき `winner` は `null`、`draw` が `false` のとき `winner` は `0` か `1` とします。不正な勝者番号は `std::invalid_argument` になります。
+- 未接続の理由: 対戦の結果を JSONL の要求処理（`jsonl_dispatch.cpp`）へ渡す経路が、まだありません（S106 で接続します）。それまで、TCP の要求に対する応答にこの 2 項目は現れません。
 
-### 利用者向けの例（予定・未実装）
+### 利用者向けの例（応答の形）
 
-対戦が player 0 の勝ちで終わった時の応答の例です。実装前は、この形の応答は返りません。
+対戦が player 0 の勝ちで終わった時の応答の例です。関数の出力と完全一致することをテストで確かめています（`tests_cpp/versus_response_test.cpp`）。
 
 ```json
 {"ok":true,"winner":0,"draw":false}
