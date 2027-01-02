@@ -113,7 +113,7 @@
 | 現在と入れ替え後の比較 | 現在のミノを先に評価し、入れ替え後は `score > best` の時だけ採用する（同点は現在） | `swapped_placement->score > decision.placement->score` の時だけ `hold` を真にする（同点は現在） | 差分なし |
 | 評価の方法 | 即時評価に、乱数ロールアウトの平均を割引 0.5 で加える（ロールアウト 8 回を既定とする） | `choose_placement` の探索の深さに応じた先読み評価 | 差分あり（評価の方法が違う。旧版はモンテカルロ、C++ は探索の深さによる先読み） |
 | 攻守モードの重み | 無し。`VisibleBoardEvaluator` の固定の評価を使う | `select_versus_mode` と `scale_board_weights` で決めた重みを、現在と入れ替え後の両方に使う | 差分あり（C++ だけ攻守モードの重みを使う。旧版は攻守モードを持たない） |
-| ホールド可否 | 判定しない。保有が空でも `next[0]` の Hold 候補を常に作る | `HoldContext.can_hold` が偽なら Hold しない | 差分あり（旧版は可否を判定しない） |
+| ホールド可否 | 判定しない。保有が空でも `next[0]` の Hold 候補を常に作る | `HoldContext.can_hold` が偽なら Hold しない | 差分あり（旧版は可否を判定しない）。判断: 仕様として残す（理由: [TETR.IO準拠ルール](TETRIO準拠ルール.md) の Hold「1 piece、1 placementにつき1回」に合わせ、C++ の `can_hold` 判定は変えない。旧版の欠落は旧版側の差） |
 | 強さによる抑止 | 無し（強さの段階を持たない） | `CpuStrength::Easy` では Hold しない（保守的な既定） | 差分あり（旧版は強さに関係なく Hold 候補を使う） |
 | 現在のミノに配置が無い時 | 現在の候補が無くても、Hold 候補に配置があれば選ぶ | 現在の配置が無ければ Hold しない | 差分あり（旧版は Hold 候補を選べる。C++ は選ばない） |
 | 置ける候補が無い時 | `ValueError('no legal visible placement')` を送出する | 空の `placement` を返し、例外を送出しない | 差分あり（例外の有無が違う） |

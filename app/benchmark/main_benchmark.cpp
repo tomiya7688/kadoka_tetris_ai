@@ -2,6 +2,7 @@
 #include "kadoka/tetris/search_profile.hpp"
 #include "kadoka/tetris/runtime/benchmark_report.hpp"
 #include "kadoka/tetris/runtime/benchmark_runner.hpp"
+#include "kadoka/tetris/runtime/mirrored_versus.hpp"
 #include "kadoka/tetris/runtime/versus_autoplay.hpp"
 
 #include <charconv>
@@ -49,6 +50,7 @@ struct CliOptions {
     int max_pieces = 100;
     bool show_help = false;
     bool versus = false;
+    bool versus_mirrored = false; // --versus-mirrored が指定されたら真。座席反転の2局対戦を1行の JSON で出す
     bool games_given = false;
     std::optional<std::uint64_t> max_ticks{};
 };
@@ -207,6 +209,12 @@ CliOptions parse_args(int argc, char** argv) {
             continue;
         }
 
+        // --versus-mirrored も値を取らない単独の指定なので、値の読み取りより先に処理する
+        if (arg == "--versus-mirrored") {
+            options.versus_mirrored = true;
+            continue;
+        }
+
         // "--key=value" の形式なら = で分け、そうでなければ次の引数を値とする
         std::string_view key = arg;
         std::string_view value;
@@ -219,6 +227,9 @@ CliOptions parse_args(int argc, char** argv) {
         }
         if (key == "--versus") {
             throw std::invalid_argument("--versus は値を取りません");
+        }
+        if (key == "--versus-mirrored") {
+            throw std::invalid_argument("--versus-mirrored は値を取りません");
         }
         if (!has_value) {
             if (i + 1 >= argc) {
@@ -244,6 +255,12 @@ CliOptions parse_args(int argc, char** argv) {
     }
     if (options.versus && options.games_given) {
         throw std::invalid_argument("--versus と --games は同時に指定できません");
+    }
+    if (options.versus_mirrored && options.games_given) {
+        throw std::invalid_argument("--versus-mirrored と --games は同時に指定できません");
+    }
+    if (options.versus && options.versus_mirrored) {
+        throw std::invalid_argument("--versus と --versus-mirrored は同時に指定できません");
     }
     return options;
 }
@@ -451,6 +468,98 @@ int run_versus_cli(const CliOptions& options) {
     return 0;
 }
 
+/*
+{
+  "責務": { "leg_to_json": "座席反転対戦の1局の結果を、JSON のオブジェクト1つの文字列へ変換する" },
+  "処理": [
+    "winner は勝者のプレイヤー番号、引き分けなら null にする",
+    "total_pieces、outgoing_attack（添字がプレイヤー番号）、ticks_used を順に入れる"
+  ],
+  "引数": { "leg": "1局の結果（VersusAutoplayResult）" },
+  "戻り値": { "json": "改行を含まない JSON オブジェクトの文字列" },
+  "副作用": "なし",
+  "エラー": "なし",
+  "補足": ["mirrored_versus_report_to_json の normal と mirrored に使う"]
+}
+*/
+std::string leg_to_json(const kadoka::tetris::runtime::VersusAutoplayResult& leg) {
+    const std::string winner = leg.winner ? std::to_string(*leg.winner) : std::string("null");
+    std::string json = "{";
+    json += "\"winner\":" + winner + ",";
+    json += "\"total_pieces\":" + std::to_string(leg.total_pieces) + ",";
+    json += "\"outgoing_attack\":[" + std::to_string(leg.outgoing_attack[0]) + "," +
+            std::to_string(leg.outgoing_attack[1]) + "],";
+    json += "\"ticks_used\":" + std::to_string(leg.ticks_used);
+    json += "}";
+    return json;
+}
+
+/*
+{
+  "責務": { "mirrored_versus_report_to_json": "座席反転の2局対戦の結果を、版付きの1行の JSON 文字列へ変換する" },
+  "処理": [
+    "mirrored_versus_benchmark_schema_version は 1、mode は cpu-mirrored-versus とする",
+    "level、seed、max_pieces、max_ticks は versus_report_to_json と同じ形にする（max_ticks は省略時 null）",
+    "normal と mirrored の各局を leg_to_json で並べる",
+    "tally は tally_seats の結果（first_wins、second_wins、draws）を入れる"
+  ],
+  "引数": {
+    "options": "実行条件（強さ、seed、max_pieces、max_ticks を使う）",
+    "result": "座席反転の2局対戦の結果（run_mirrored_versus の戻り値）"
+  },
+  "戻り値": { "json": "改行を含まない JSON の1行（末尾の改行は含まない）" },
+  "副作用": "なし",
+  "エラー": { "std::invalid_argument": "強さが定義外の場合（strength_name から伝播する）" },
+  "補足": ["文字列には JSON の特殊文字を含まないため、エスケープは行わない"]
+}
+*/
+std::string mirrored_versus_report_to_json(const CliOptions& options,
+                                           const kadoka::tetris::runtime::MirroredVersusResult& result) {
+    const kadoka::tetris::runtime::SeatTally tally = kadoka::tetris::runtime::tally_seats(result);
+    const std::string max_ticks = options.max_ticks ? std::to_string(*options.max_ticks) : std::string("null");
+    std::string json = "{";
+    json += "\"mirrored_versus_benchmark_schema_version\":1,";
+    json += "\"mode\":\"cpu-mirrored-versus\",";
+    json += "\"level\":\"" + strength_name(options.strength) + "\",";
+    json += "\"seed\":" + std::to_string(options.seed) + ",";
+    json += "\"max_pieces\":" + std::to_string(options.max_pieces) + ",";
+    json += "\"max_ticks\":" + max_ticks + ",";
+    json += "\"normal\":" + leg_to_json(result.normal) + ",";
+    json += "\"mirrored\":" + leg_to_json(result.mirrored) + ",";
+    json += "\"tally\":{\"first_wins\":" + std::to_string(tally.first_wins) +
+            ",\"second_wins\":" + std::to_string(tally.second_wins) + ",\"draws\":" + std::to_string(tally.draws) + "}";
+    json += "}";
+    return json;
+}
+
+/*
+{
+  "責務": { "run_mirrored_versus_cli": "--versus-mirrored の指定で、座席反転の2局対戦を実行して JSON を1行出す" },
+  "処理": [
+    "run_mirrored_versus を seed、強さ、max_pieces、max_ticks（省略時は無制限）で1回実行する",
+    "結果を mirrored_versus_report_to_json で JSON にし、末尾に改行を付けて標準出力へ出す"
+  ],
+  "引数": { "options": "検査済みの実行条件（versus_mirrored が真）" },
+  "戻り値": { "exit_code": "成功なら0、実行時の例外なら1" },
+  "副作用": { "標準出力": "JSON を1行出す", "標準エラー": "実行時の例外のメッセージを出す" },
+  "エラー": { "終了コード1": "実行時に例外が発生した場合" },
+  "補足": ["同じ引数には同じ出力を返す"]
+}
+*/
+int run_mirrored_versus_cli(const CliOptions& options) {
+    try {
+        // 上限が省略されたら、tick の上限を無制限（uint64 の最大値）にする
+        const std::uint64_t max_ticks = options.max_ticks.value_or(std::numeric_limits<std::uint64_t>::max());
+        const auto result =
+            kadoka::tetris::runtime::run_mirrored_versus(options.seed, options.strength, options.max_pieces, max_ticks);
+        std::cout << mirrored_versus_report_to_json(options, result) << '\n';
+    } catch (const std::exception& e) {
+        std::cerr << "座席反転対戦の実行に失敗しました: " << e.what() << '\n';
+        return 1;
+    }
+    return 0;
+}
+
 } // namespace
 
 /*
@@ -485,6 +594,10 @@ int main(int argc, char** argv) {
 
     if (options.versus) {
         return run_versus_cli(options);
+    }
+
+    if (options.versus_mirrored) {
+        return run_mirrored_versus_cli(options);
     }
 
     try {

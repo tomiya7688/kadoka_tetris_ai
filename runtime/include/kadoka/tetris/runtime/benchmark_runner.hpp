@@ -1,6 +1,7 @@
 #pragma once
 
 #include "kadoka/tetris/benchmark_metrics.hpp"
+#include "kadoka/tetris/board_evaluator.hpp"
 #include "kadoka/tetris/search_profile.hpp"
 
 #include <cstdint>
@@ -44,7 +45,8 @@ struct BenchmarkGameResult {
   "引数": {
     "seed": "ミノ列を決める乱数の seed。同じ値なら同じ結果になる。相手と保留おじゃまの穴列にも派生して使う",
     "strength": "CPUの強さの段階（自分と相手で同じ強さ）",
-    "max_pieces": "置くミノ数の上限。1以上"
+    "max_pieces": "置くミノ数の上限。1以上",
+    "weights": "盤面評価に使う重み（BoardWeights）。省略時は BoardWeights の既定値を使う。自分と相手の両方に同じ重みを使う"
   },
   "戻り値": { "result": "1ゲームのベンチマーク結果（BenchmarkGameResult）" },
   "副作用": { "なし": "外部状態を変更しない。ゲーム状態は関数内部に閉じる" },
@@ -53,7 +55,7 @@ struct BenchmarkGameResult {
     "伝播": "decide_cpu・cpu_decision_to_commands から std::invalid_argument が伝播する場合がある"
   },
   "補足": [
-    "盤面は GameState の既定（幅10・可視20行・隠し2行・NEXT 5個）、評価の重みは BoardWeights の既定値を使う",
+    "盤面は GameState の既定（幅10・可視20行・隠し2行・NEXT 5個）を使う。評価の重みは weights を使う（省略時は既定値）",
     "攻守の判定に使う状況は、自分の列高・受けるおじゃま量と、相手の列高・相手に届くおじゃま量を入れる",
     "相手は同じ強さの CPU を別シードで動かし、その攻撃量を受けるおじゃまとして自分へ渡す",
     "ホールドは扱わない",
@@ -61,6 +63,7 @@ struct BenchmarkGameResult {
   ]
 }
 */
-[[nodiscard]] BenchmarkGameResult run_benchmark_game(std::uint64_t seed, CpuStrength strength, int max_pieces);
+[[nodiscard]] BenchmarkGameResult run_benchmark_game(std::uint64_t seed, CpuStrength strength, int max_pieces,
+                                                     const BoardWeights& weights = BoardWeights{});
 
 } // namespace kadoka::tetris::runtime

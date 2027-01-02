@@ -113,14 +113,18 @@
 | S108 | 実装（検査） | 完了（文書の探索をソースルート基準にした。テストの期待値は不変） | kadoka_tetris_human_versus_key_table_tests の既存の失敗（docs/機能説明/SDL2画面設計.md が無い）を解消する。文書の所在か参照先のどちらが正かを決めて直す | 無し |
 | S109 | 実装（検査） | 完了（テストの作業ディレクトリをソースルートにした） | kadoka_tetris_sdl_cpu_strength_default_tests の既存の失敗（配布入口の切替計画.md の参照）を解消する | 無し |
 | S110 | 実装（検査） | 完了（dataset_registry.py の 25 件を JSON 化。基準から解消、新規 0） | tools/check_json_comments.py の既存の違反 66 件（tools/learning・tools/*trust*）を、有効な JSON コメントに直す。コードの挙動は変えない | 無し |
-| S112 | 実装（完成経路） | 未着手（CLI とテストは作成済み。CMake 登録と重みの sweep が残る。テストは CLI の実行ファイルを呼ぶ） | 残作業 R53（CPU の強さ比較と重みの sweep）を C++ の CLI に移す。旧版の standard_cpu_comparison.py の項目と出力形式を、既存の benchmark の JSON 形式に合わせる | 無し |
-| S118 | 実装（完成経路） | 未着手 | R53 の残り（重みの sweep）を CLI に足し、同じ seed で 2 回の結果が一致することを確かめる | S112 |
-| S119 | 実装（完成経路） | 未着手 | S112 の CLI を CMake の実行ファイルとして登録し、cpu_strength_compare_test を CTest に登録する | S112 |
-| S120 | 実装（完成経路） | 未着手 | S113 の mirrored 対戦を、--versus 経路（benchmark CLI）から呼べるようにする | S113 |
-| S121 | 実装（完成経路） | 未着手 | S114 の HUD の値（得点・残ライン・レベル）を、SDL の描画呼出しまで接続したテストを足す | S114 |
-| S122 | 判断（完成経路） | 未着手 | R39 の差分 9 件のうち、Hold 判断の差分 1 件を C++ で直すか、仕様として残すか決めて記録する | S116 |
-| S123 | 実装（完成経路） | 未着手 | R55 の差分 12 件のうち、計測項目 1 件（旧版にある計測）を C++ に追加する。差分の表を更新する | S117 |
-| S124 | 調査（完成経路） | 未着手 | 未検証の値（落下間隔・リセット上限）の一次資料を、公式の仕様ページで 1 件探し、出典を未検証一覧に書く | 無し |
+| S112 | 実装（完成経路） | 完了（CLI とテストを作成。CMake 登録は S119） | 残作業 R53（CPU の強さ比較と重みの sweep）を C++ の CLI に移す。旧版の standard_cpu_comparison.py の項目と出力形式を、既存の benchmark の JSON 形式に合わせる | 無し |
+| S118 | 実装（完成経路） | 未着手（重み引数は S118b で追加済み。CLI の重み sweep が残る） | R53 の残り（重みの sweep）を CLI に足し、同じ seed で 2 回の結果が一致することを確かめる | S112 |
+| S119 | 実装（完成経路） | 未着手（S112 の CLI を CMake の実行ファイルとして登録し、テストを CTest に登録する） | S112 の CLI を CMake の実行ファイルとして登録し、cpu_strength_compare_test を CTest に登録する | S112 |
+| S120 | 実装（完成経路） | 未着手（CLI の --versus-mirrored は作成済み。CMake 登録と c_api 接続が残る） | S113 の mirrored 対戦を、--versus 経路（benchmark CLI）から呼べるようにする | S113 |
+| S121 | 実装（完成経路） | 完了（hud_sdl_wiring_test を CTest に登録） | S114 の HUD の値（得点・残ライン・レベル）を、SDL の描画呼出しまで接続したテストを足す | S114 |
+| S122 | 判断（完成経路） | 完了（R39 の Hold 可否の差分は仕様として残す。理由を備考に記録） | R39 の差分 9 件のうち、Hold 判断の差分 1 件を C++ で直すか、仕様として残すか決めて記録する | S116 |
+| S123 | 実装（完成経路） | 未着手（対象は benchmarks_cpp/headless_runtime_benchmark.cpp。最初の 1 件は roundtrip_slowdown_vs_native） | R55 の差分 12 件のうち、計測項目 1 件（旧版にある計測）を C++ に追加する。差分の表を更新する | S117 |
+| S124 | 調査（完成経路） | 完了（落下間隔は未検証のまま。リセット上限 15 は tetris.wiki で一致。公式ではない） | 未検証の値（落下間隔・リセット上限）の一次資料を、公式の仕様ページで 1 件探し、出典を未検証一覧に書く | 無し |
+| S125 | 実装（完成経路） | 未着手 | R55 の worker_scaling（single/parallel の games per second、speedup）を benchmarks_cpp/headless_runtime_benchmark.cpp に追加する。別スレッドの計測が要るため、S123 の後 | S123 |
+| S126 | 実装（完成経路） | 未着手 | R55 の batch_speedup_vs_serial_bridge を benchmarks_cpp/headless_runtime_benchmark.cpp に追加する | S123 |
+| S127 | 実装（完成経路） | 未着手 | R55 の matching_trace を benchmarks_cpp/headless_runtime_benchmark.cpp に追加し、旧版と同じ比較を確かめる | S123 |
+| S128 | 調査（完成経路） | 未着手 | R55 の worker 計測（S125）の旧版の計測方法を、旧版 runtime_bridge_benchmark.py から読み、C++ の計測方法の案を設計書に書く | S123 |
 | S113 | 実装（完成経路） | 完了（mirrored_versus.hpp と mirrored_versus_test を CTest に登録） | 残作業 R54（対戦ベンチマーク、mirrored 対戦）の対戦の扱いを benchmark_runner.cpp に移す。旧版 standard_cpu_versus_benchmark.py と versus_result.py の項目に合わせ、未確認の項目は未確認と書く | 無し |
 | S114 | 実装（完成経路） | 完了（hud_values_draw_test を CTest に登録） | 残作業 R48（得点・残ライン・レベルの HUD）の値の描画を、hud_layout.cpp の値から描く部分まで確かめるテストを足す（SDL の実描画は見ない） | 無し |
 | S115 | 設計（完成経路） | 完了（R20 の設計節を追加。未検証の値は明記） | 残作業 R20（相殺のキュー）の C++ 側の設計を書く。TETRIO準拠ルール.md の queue・packet・タイミングの項目を対応づけ、実装は後の単位にする | 無し |

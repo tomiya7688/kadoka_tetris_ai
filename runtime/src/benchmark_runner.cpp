@@ -68,7 +68,7 @@ void apply_action(GameState& game, SemanticAction action) {
   "責務": { "step_cpu_player": "VersusSession の指定プレイヤーについて、CPU の1手を決めて盤面へ適用する" },
   "処理": [
     "自分の列高と、相手の文脈（受けるおじゃま量・相手の列高・相手に届くおじゃま量）を VersusModeInput へ入れる",
-    "decide_cpu で1回分の決定を得る。置ける候補が無ければ false を返す",
+    "decide_cpu で1回分の決定を得る。評価の重みは weights を使う。置ける候補が無ければ false を返す",
     "cpu_decision_to_commands で指令列へ変換し、順に GameState へ適用する（HardDrop で置いてロックする）",
     "行動間隔ごとに tick を進める"
   ],
@@ -76,6 +76,7 @@ void apply_action(GameState& game, SemanticAction action) {
     "session": "対戦セッション。盤面の操作先であり、受けるおじゃま量などの集計元",
     "player": "CPU を動かすプレイヤー番号（0 または 1）",
     "strength": "CPUの強さの段階",
+    "weights": "盤面評価に使う重み（BoardWeights）。呼び出し側から受け取った値をそのまま使う",
     "tick": "行動の時刻。行動間隔ごとに進める",
     "next_sequence": "指令の連番。指令ごとに進める"
   },
@@ -90,8 +91,8 @@ void apply_action(GameState& game, SemanticAction action) {
   "補足": ["相手の文脈は VersusSession の集計から読むだけで、相手の盤面は変えない"]
 }
 */
-bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, std::uint64_t& tick,
-                     std::uint64_t& next_sequence) {
+bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, const BoardWeights& weights,
+                     std::uint64_t& tick, std::uint64_t& next_sequence) {
     const int opponent = 1 - player;
     GameState& game = session.game(player);
     const GameState& opponent_game = session.game(opponent);
@@ -102,9 +103,8 @@ bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, s
     situation.opponent_height = board_metrics(opponent_game.board()).stack_height;
     situation.opponent_incoming_garbage = session.result(opponent).incoming_garbage;
 
-    const BoardWeights base_weights{};
     const CpuDecision decision =
-        decide_cpu(game.board(), game.active().kind, game.next_pieces(), base_weights, strength, situation);
+        decide_cpu(game.board(), game.active().kind, game.next_pieces(), weights, strength, situation);
     // 置ける候補が無ければ、呼び出し側へ知らせる
     if (!decision.placement.has_value()) {
         return false;
@@ -136,7 +136,8 @@ bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, s
   "引数": {
     "seed": "ミノ列を決める乱数の seed。同じ値なら同じ結果になる。相手と保留おじゃまの穴列にも派生して使う",
     "strength": "CPUの強さの段階（自分と相手で同じ強さ）",
-    "max_pieces": "置くミノ数の上限。1以上"
+    "max_pieces": "置くミノ数の上限。1以上",
+    "weights": "盤面評価に使う重み（BoardWeights）。省略時は BoardWeights の既定値を使う。自分と相手の両方に同じ重みを使う"
   },
   "戻り値": { "result": "1ゲームのベンチマーク結果（BenchmarkGameResult）" },
   "副作用": { "なし": "外部状態を変更しない。ゲーム状態は関数内部に閉じる" },
@@ -145,7 +146,7 @@ bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, s
     "伝播": "decide_cpu・cpu_decision_to_commands から std::invalid_argument が伝播する場合がある"
   },
   "補足": [
-    "盤面は GameState の既定（幅10・可視20行・隠し2行・NEXT 5個）、評価の重みは BoardWeights の既定値を使う",
+    "盤面は GameState の既定（幅10・可視20行・隠し2行・NEXT 5個）を使う。評価の重みは weights を使う（省略時は既定値）",
     "相手は同じ強さの CPU を別シードで動かし、その攻撃量を受けるおじゃまとして自分へ渡す",
     "相手がゲームオーバーになった後は相手の手を進めず、攻撃も増えない",
     "ホールドは扱わない",
@@ -153,7 +154,8 @@ bool step_cpu_player(VersusSession& session, int player, CpuStrength strength, s
   ]
 }
 */
-BenchmarkGameResult run_benchmark_game(std::uint64_t seed, CpuStrength strength, int max_pieces) {
+BenchmarkGameResult run_benchmark_game(std::uint64_t seed, CpuStrength strength, int max_pieces,
+                                       const BoardWeights& weights) {
     if (max_pieces <= 0) {
         throw std::invalid_argument("max_pieces must be positive");
     }
@@ -172,14 +174,14 @@ BenchmarkGameResult run_benchmark_game(std::uint64_t seed, CpuStrength strength,
     // ゲームオーバーでなく、配置数が上限に達するまで1手ずつ進める
     while (!session.game(0).game_over() && session.game(0).pieces_locked() < piece_limit) {
         // 自分の CPU が置けなければ、ゲームオーバーとして終了する
-        if (!step_cpu_player(session, 0, strength, tick, next_sequence)) {
+        if (!step_cpu_player(session, 0, strength, weights, tick, next_sequence)) {
             no_placement = true;
             break;
         }
 
         // 相手が生存していれば、相手も1手進めて攻撃を発生させる
         if (!session.game(1).game_over()) {
-            (void)step_cpu_player(session, 1, strength, opponent_tick, opponent_next_sequence);
+            (void)step_cpu_player(session, 1, strength, weights, opponent_tick, opponent_next_sequence);
         }
 
         session.advance();
