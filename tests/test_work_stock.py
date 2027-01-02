@@ -295,6 +295,69 @@ class WorkStockTests(unittest.TestCase):
             ):
                 self.assertEqual(work_stock.main(), 0)
 
+    # {
+    #   "責務": ["test_unknown_state_warning_text: 語彙外の行ごとに、ID・状態列・語彙を含む警告の文言を固定する"],
+    #   "処理": ["語彙外の 2 行と既知の 1 行を含む表で、警告の一覧を完全一致で比較する"],
+    #   "引数": ["self: テストインスタンス"],
+    #   "戻り値": ["なし"]
+    # }
+    def test_unknown_state_warning_text(self) -> None:
+        text = _HEADER + (
+            "| S01 | 実装 | 未着手 | 項目A | なし |\n"
+            "| S02 | 実装 | 保留 | 項目B | なし |\n"
+            "| S03 | 実装 | 完了済み | 項目C | なし |\n"
+        )
+        self.assertEqual(
+            work_stock.unknown_state_warnings(text),
+            [
+                "警告: 語彙外の状態 S02「保留」（件数に含めていません。語彙: 未着手・完了・取消）",
+                "警告: 語彙外の状態 S03「完了済み」（件数に含めていません。語彙: 未着手・完了・取消）",
+            ],
+        )
+
+    # {
+    #   "責務": ["test_no_warning_without_unknown_states: 語彙外が無ければ警告を出さない"],
+    #   "処理": ["語彙内の状態だけの表で警告の一覧が空であることを確認する"],
+    #   "引数": ["self: テストインスタンス"],
+    #   "戻り値": ["なし"]
+    # }
+    def test_no_warning_without_unknown_states(self) -> None:
+        text = _HEADER + (
+            "| S01 | 実装 | 未着手 | 項目A | なし |\n"
+            "| S02 | 実装 | 完了（補足） | 項目B | なし |\n"
+            "| S03 | 実装 | 取消 | 項目C | なし |\n"
+        )
+        self.assertEqual(work_stock.unknown_state_warnings(text), [])
+
+    # {
+    #   "責務": ["test_main_warns_unknown_states_without_changing_exit: main が語彙外を標準エラーに警告し、件数と終了コードを変えない"],
+    #   "処理": ["語彙外 1 件と未着手 2 件の一時表で、警告の標準エラー、件数の標準出力、終了コード 0 を確認する"],
+    #   "引数": ["self: テストインスタンス"],
+    #   "戻り値": ["なし"]
+    # }
+    def test_main_warns_unknown_states_without_changing_exit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            stock = Path(directory) / "WORK_STOCK.md"
+            stock.write_text(
+                "| S01 | 実装 | 未着手 | 項目A | なし |\n"
+                "| S02 | 実装 | 未着手 | 項目B | なし |\n"
+                "| S03 | 実装 | 未着手済 | 項目C | なし |\n",
+                encoding="utf-8",
+            )
+            out = StringIO()
+            err = StringIO()
+            with (
+                patch.object(work_stock, "STOCK_PATH", stock),
+                patch("sys.argv", ["work_stock.py", "--minimum", "2"]),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                self.assertEqual(work_stock.main(), 0)
+            self.assertIn("未着手・進行中の在庫: 2 件", out.getvalue())
+            self.assertNotIn("警告", out.getvalue())
+            self.assertIn("警告: 語彙外の状態 S03「未着手済」", err.getvalue())
+            self.assertEqual(err.getvalue().count("警告"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
