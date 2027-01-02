@@ -75,9 +75,8 @@ void test_draw_at_tick_limit(int& failures) {
     check(!autoplay.winner.has_value(), "上限1 tick は引き分け（勝者なし）", failures);
     check(autoplay.ticks_used <= 1, "上限1 tick の経過 tick は上限以下", failures);
 
-    const std::string json = versus_response_to_json(to_match_result(autoplay), autoplay.ticks_used);
-    check(json == "{\"ok\":true,\"versus\":{\"winner\":null,\"draw\":true,\"ticks_used\":" +
-                      std::to_string(autoplay.ticks_used) + "}}",
+    const std::string json = versus_response_to_json(to_match_result(autoplay));
+    check(json == "{\"ok\":true,\"winner\":null,\"draw\":true}",
           "上限1 tick の応答は winner null と draw true", failures);
     check(json.find('\n') == std::string::npos, "上限1 tick の応答は改行を含まない", failures);
 }
@@ -105,9 +104,8 @@ void test_winner_without_limit(int& failures) {
     }
     check(*autoplay.winner == 0 || *autoplay.winner == 1, "勝者番号は0か1", failures);
 
-    const std::string json = versus_response_to_json(to_match_result(autoplay), autoplay.ticks_used);
-    const std::string expected = "{\"ok\":true,\"versus\":{\"winner\":" + std::to_string(*autoplay.winner) +
-                                 ",\"draw\":false,\"ticks_used\":" + std::to_string(autoplay.ticks_used) + "}}";
+    const std::string json = versus_response_to_json(to_match_result(autoplay));
+    const std::string expected = "{\"ok\":true,\"winner\":" + std::to_string(*autoplay.winner) + ",\"draw\":false}";
     check(json == expected, "勝者の応答は winner 付きで draw が false", failures);
     check(json.find('\n') == std::string::npos, "勝者の応答は改行を含まない", failures);
 }

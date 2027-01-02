@@ -62,28 +62,44 @@ void expect_throws_invalid(Action action, const char* label, int& failures) {
 void test_winner_response(int& failures) {
     const VersusSession::MatchResult win0{VersusSession::MatchStatus::winner, 0};
     const VersusSession::MatchResult win1{VersusSession::MatchStatus::winner, 1};
-    const std::string json0 = versus_response_to_json(win0, 120);
-    const std::string json1 = versus_response_to_json(win1, 7);
-    check(json0 == "{\"ok\":true,\"versus\":{\"winner\":0,\"draw\":false,\"ticks_used\":120}}", "勝者0の応答", failures);
-    check(json1 == "{\"ok\":true,\"versus\":{\"winner\":1,\"draw\":false,\"ticks_used\":7}}", "勝者1の応答", failures);
+    const std::string json0 = versus_response_to_json(win0);
+    const std::string json1 = versus_response_to_json(win1);
+    check(json0 == "{\"ok\":true,\"winner\":0,\"draw\":false}", "勝者0の応答", failures);
+    check(json1 == "{\"ok\":true,\"winner\":1,\"draw\":false}", "勝者1の応答", failures);
     check(json0.find('\n') == std::string::npos, "勝者0の応答は改行を含まない", failures);
     check(json1.find('\n') == std::string::npos, "勝者1の応答は改行を含まない", failures);
 }
 
 // {
-//   責務: [test_draw_response: 引き分けの応答で draw が true になることを確認する]
+//   責務: [test_draw_response: 引き分けの応答で winner が null、draw が true になることを確認する]
 //   処理: [DRAW の結果を変換し、期待する JSON と比べる]
 //   引数: [failures: 失敗数の集計先]
 //   戻り値: [なし]
 //   副作用: [failures を増やす]
 //   エラー: [例外を送出しない]
-//   補足: [ticks_used の最大値も含めて確認する]
+//   補足: [未決定は winner null・draw false になることも確認する]
 // }
 void test_draw_response(int& failures) {
     const VersusSession::MatchResult draw{VersusSession::MatchStatus::draw, std::nullopt};
-    check(versus_response_to_json(draw, 0) == "{\"ok\":true,\"versus\":{\"winner\":null,\"draw\":true,\"ticks_used\":0}}", "引き分けの応答", failures);
-    const std::string max_json = versus_response_to_json(draw, std::numeric_limits<std::uint64_t>::max());
-    check(max_json == "{\"ok\":true,\"versus\":{\"winner\":null,\"draw\":true,\"ticks_used\":18446744073709551615}}", "ticks_used 最大値の応答", failures);
+    check(versus_response_to_json(draw) == "{\"ok\":true,\"winner\":null,\"draw\":true}", "引き分けの応答", failures);
+    const VersusSession::MatchResult undecided{VersusSession::MatchStatus::undecided, std::nullopt};
+    check(versus_response_to_json(undecided) == "{\"ok\":true,\"winner\":null,\"draw\":false}", "未決定の応答", failures);
+}
+
+// {
+//   責務: [test_spec_example_exact: 仕様例（JSONL API仕様の対戦結果）と完全一致することを確認する]
+//   処理: [勝者0の結果を変換し、仕様の例 {"ok":true,"winner":0,"draw":false} と完全一致するか比べる]
+//   引数: [failures: 失敗数の集計先]
+//   戻り値: [なし]
+//   副作用: [failures を増やす]
+//   エラー: [例外を送出しない]
+//   補足: [ticks_used 相当の値を持つ経路が無いことも、出力の完全一致で確かめる]
+// }
+void test_spec_example_exact(int& failures) {
+    const VersusSession::MatchResult win0{VersusSession::MatchStatus::winner, 0};
+    check(versus_response_to_json(win0) == "{\"ok\":true,\"winner\":0,\"draw\":false}", "仕様例の勝者0と完全一致", failures);
+    check(versus_response_to_json(win0).find("ticks_used") == std::string::npos, "応答に ticks_used を含まない", failures);
+    check(versus_response_to_json(win0).find("versus") == std::string::npos, "応答は versus で包まない", failures);
 }
 
 // {
@@ -93,12 +109,12 @@ void test_draw_response(int& failures) {
 //   戻り値: [なし]
 //   副作用: [failures を増やす]
 //   エラー: [例外は判定に使い、外へ送出しない]
-//   補足: [検証は versus_result_to_json に委ね、ここでは伝播を確認する]
+//   補足: [versus_result_to_json と同じ条件で拒否することを確認する]
 // }
 void test_invalid_winner_response(int& failures) {
-    expect_throws_invalid([] { (void)versus_response_to_json(VersusSession::MatchResult{VersusSession::MatchStatus::winner, 2}, 1); }, "勝者番号2は拒否", failures);
-    expect_throws_invalid([] { (void)versus_response_to_json(VersusSession::MatchResult{VersusSession::MatchStatus::winner, -1}, 1); }, "勝者番号-1は拒否", failures);
-    expect_throws_invalid([] { (void)versus_response_to_json(VersusSession::MatchResult{VersusSession::MatchStatus::winner, std::nullopt}, 1); }, "勝者番号なしは拒否", failures);
+    expect_throws_invalid([] { (void)versus_response_to_json(VersusSession::MatchResult{VersusSession::MatchStatus::winner, 2}); }, "勝者番号2は拒否", failures);
+    expect_throws_invalid([] { (void)versus_response_to_json(VersusSession::MatchResult{VersusSession::MatchStatus::winner, -1}); }, "勝者番号-1は拒否", failures);
+    expect_throws_invalid([] { (void)versus_response_to_json(VersusSession::MatchResult{VersusSession::MatchStatus::winner, std::nullopt}); }, "勝者番号なしは拒否", failures);
 }
 
 } // namespace
@@ -107,6 +123,7 @@ int main() {
     int failures = 0;
     test_winner_response(failures);
     test_draw_response(failures);
+    test_spec_example_exact(failures);
     test_invalid_winner_response(failures);
 
     if (failures == 0) {
