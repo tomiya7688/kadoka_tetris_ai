@@ -39,6 +39,10 @@ class HasPyinstallerCallTest(unittest.TestCase):
     def test_colon_colon_comment_is_ignored(self):
         self.assertFalse(has_pyinstaller_call(":: -m PyInstaller\n"))
 
+    def test_pyinstaller_only_after_legacy_label_is_after(self):
+        text = "@echo off\ngoto :legacy\nexit /b 0\n:legacy\n\"%PYTHON%\" -m PyInstaller\n"
+        self.assertFalse(has_pyinstaller_call(text))
+
     def test_case_insensitive_call_is_before(self):
         self.assertTrue(has_pyinstaller_call("python -m pyinstaller --onedir\n"))
 
