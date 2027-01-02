@@ -97,7 +97,7 @@
 | S84 | 実装（完成経路） | 完了 | 人間対 CPU の入力（既定キー 14 件）が runtime の入力設定と一致することを、統合テストで固定する | S44 完了 |
 | S85 | 文書（検査） | 完了 | 人間対 CPU 確認手順.md の TCP 節が設計書 JSONL_TCP待ち受け.md の手順と一致することを検査スクリプトで確かめる | S73 完了 |
 | S86 | 実装（段階 2） | 完了 | plan_tcp_startup の結果を SDL の起動経路で使い、--api-port 無しでは TCP を起動しないことを統合テストで固定する | S69 完了 |
-| S87 | 実装（完成経路） | 未着手（組立は完了、応答経路への接続が残る） | versus_result_to_json を TCP の応答経路へ接続し、勝者・DRAW・ticks_used を含む応答の統合テストを足す | S75 完了 |
+| S87 | 実装（完成経路） | 完了（versus_result を TCP・C API の要求処理へ接続。S106 で実施） | versus_result_to_json を TCP の応答経路へ接続し、勝者・DRAW・ticks_used を含む応答の統合テストを足す | S75 完了 |
 | S88 | 実装（段階 1） | 完了 | standard_cpu.json の強さを対戦 CPU の強さへ反映するか決め（決定を設計書に記録）、反映する場合は既定との差をテストで固定する | S78 完了 |
 | S89 | 文書（段階 1） | 完了 | 配布入口の切替計画の段階 1 に、S82 の出典の限界（SDL2 の README は DLL 配置を書いていない）と Windows 実機の未確認を明記する | S82 完了 |
 | S90 | 判断（段階 3） | 完了 | build.bat の切替パッチ（S58）は旧版の PyInstaller 呼出しを残すため、切替後の判定が「切替前」になる（S81 の失敗）。段階 3 で旧版の呼出しを残すか（既定は C++、旧版は明示の指定でのみ）を決め、検査の判定基準を設計書に書く | S81 |
@@ -106,7 +106,7 @@
 | S103 | 実装（検査） | 完了（語彙外の状態を標準エラーに 1 行警告。件数・終了コードは不変） | tools/work_stock.py に語彙外の状態の検出（find_unknown_states）を足し、scratchpad の test_work_stock_vocabulary.py（S98 の失敗。「未着手（...）」も数える）を tests に戻す | S98 |
 | S104 | 実装（完成経路） | 完了（--versus の終了時に勝者・DRAW を 1 行 JSON で標準出力へ） | main_sdl.cpp の --versus の終了時に、勝者または DRAW を標準出力に 1 行出す。scratchpad の test_sdl_versus_smoke.py（S100 の失敗）を tests に戻す | S100 |
 | S105 | 文書（完成経路） | 完了（仕様書の対戦節を応答の形に合わせた。JSONL 経路への接続は S106）| JSONL API仕様.md の対戦の節に、要求形式 {"action":"versus_result","seed":N,"max_pieces":N} と応答（平らな形）を書く | S102 |
-| S106 | 実装（完成経路） | 未着手 | 対戦応答（S102 で平らな形）を TCP の応答経路に接続する（S87 の再起動）。tcp_versus_response_path_test（S87 の停止分）を新規で書く | S102, S105 |
+| S106 | 実装（完成経路） | 完了（jsonl_dispatch の versus_result 分岐。テスト 4 件、ctest 27/27） | 対戦応答（S102 で平らな形）を TCP の応答経路に接続する（S87 の再起動）。tcp_versus_response_path_test（S87 の停止分）を新規で書く | S102, S105 |
 | S98 | 実装（検査） | 完了（tools/work_stock.py と tests/test_work_stock.py 15 件） | 在庫表の状態語彙（未着手・完了・取消）を tools/work_stock.py が扱い、テストで固定する | 無し |
 | S99 | 実装（完成経路） | 完了 | 対戦の上限到達（DRAW）を、versus_response と versus_autoplay の統合テストで確かめる | S87 |
 | S100 | 実装（完成経路） | 未着手（終了コードの煙テストは完了。勝者・DRAW の表示確認は S104） | SDL の勝者・DRAW 表示を、--versus の実行結果（dummy 駆動）で 1 回ずつ確かめる煙テストを CTest に登録する | S76 完了 |
@@ -117,6 +117,8 @@
 | S113 | 実装（完成経路） | 未着手 | 残作業 R54（対戦ベンチマーク、mirrored 対戦）の対戦の扱いを benchmark_runner.cpp に移す。旧版 standard_cpu_versus_benchmark.py と versus_result.py の項目に合わせ、未確認の項目は未確認と書く | 無し |
 | S114 | 実装（完成経路） | 未着手 | 残作業 R48（得点・残ライン・レベルの HUD）の値の描画を、hud_layout.cpp の値から描く部分まで確かめるテストを足す（SDL の実描画は見ない） | 無し |
 | S115 | 設計（完成経路） | 未着手 | 残作業 R20（相殺のキュー）の C++ 側の設計を書く。TETRIO準拠ルール.md の queue・packet・タイミングの項目を対応づけ、実装は後の単位にする | 無し |
+| S116 | 調査（完成経路） | 未着手 | 残作業 R39（CPU の Hold 判断）の未確認の部分を、旧版 monte_carlo_planner.py の Hold 候補と C++ の decide_cpu_with_hold の対応として確かめ、対応表を設計書に書く。対応しない項目は未確認と書く | 無し |
+| S117 | 調査（完成経路） | 未着手 | 残作業 R55（ランタイム橋のベンチマーク）の計測項目の対応を、旧版 runtime_bridge_benchmark.py と kadoka_tetris_runtime_benchmark の項目で比べ、対応表を書く。対応しない項目は未確認と書く | 無し |
 
 ## 外部依存（在庫の対象外・実機または利用者の判断が必要）
 
