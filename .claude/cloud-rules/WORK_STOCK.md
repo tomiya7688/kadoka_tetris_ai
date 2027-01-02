@@ -105,7 +105,7 @@
 | S102 | 実装（完成経路） | 完了（平らな形 {"ok":true,"winner":N|null,"draw":bool}。versus 系 12/13 成功、残り 1 件は既存の失敗） | 対戦応答を JSONL API 仕様の形（平らな {"ok":true,"winner":N|null,"draw":bool}）に合わせる。versus で包む形と ticks_used は応答から外し、ベンチの JSON にだけ残す。テストは scratchpad の test_versus_response_spec.py（S97 の失敗）を戻す | S97 |
 | S103 | 実装（検査） | 未着手 | tools/work_stock.py に語彙外の状態の検出（find_unknown_states）を足し、scratchpad の test_work_stock_vocabulary.py（S98 の失敗。「未着手（...）」も数える）を tests に戻す | S98 |
 | S104 | 実装（完成経路） | 未着手 | main_sdl.cpp の --versus の終了時に、勝者または DRAW を標準出力に 1 行出す。scratchpad の test_sdl_versus_smoke.py（S100 の失敗）を tests に戻す | S100 |
-| S105 | 文書（完成経路） | 未着手 | JSONL API仕様.md の対戦の節に、要求形式 {"action":"versus_result","seed":N,"max_pieces":N} と応答（平らな形）を書く | S102 |
+| S105 | 文書（完成経路） | 完了（仕様書の対戦節を応答の形に合わせた。JSONL 経路への接続は S106）| JSONL API仕様.md の対戦の節に、要求形式 {"action":"versus_result","seed":N,"max_pieces":N} と応答（平らな形）を書く | S102 |
 | S106 | 実装（完成経路） | 未着手 | 対戦応答（S102 で平らな形）を TCP の応答経路に接続する（S87 の再起動）。tcp_versus_response_path_test（S87 の停止分）を新規で書く | S102, S105 |
 | S98 | 実装（検査） | 完了（tools/work_stock.py と tests/test_work_stock.py 15 件） | 在庫表の状態語彙（未着手・完了・取消）を tools/work_stock.py が扱い、テストで固定する | 無し |
 | S99 | 実装（完成経路） | 完了 | 対戦の上限到達（DRAW）を、versus_response と versus_autoplay の統合テストで確かめる | S87 |
