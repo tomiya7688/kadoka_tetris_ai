@@ -303,6 +303,9 @@ if(BUILD_TESTING)
     kadoka_add_cpp_test(kadoka_tetris_tcp_multiline_integration_tests tests_cpp/tcp_multiline_integration_test.cpp
         kadoka_tetris_runtime kadoka_tetris_bridge Threads::Threads)
     kadoka_add_cpp_test(kadoka_tetris_sdl_cpu_strength_default_tests tests_cpp/sdl_cpu_strength_default_test.cpp kadoka_tetris_view)
+    # 決定の文書を親ディレクトリへ辿って探すため、作業ディレクトリをリポジトリ内に置く
+    set_tests_properties(kadoka_tetris_sdl_cpu_strength_default_tests PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     kadoka_add_cpp_test(kadoka_tetris_listen_options_tests tests_cpp/listen_options_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_standard_cpu_loader_tests tests_cpp/standard_cpu_loader_test.cpp kadoka_tetris_runtime)
     kadoka_add_cpp_test(kadoka_tetris_tcp_socket_integration_tests tests_cpp/tcp_socket_integration_test.cpp
